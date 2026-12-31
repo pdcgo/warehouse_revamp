@@ -9,14 +9,15 @@ import { asRoot, call, login, signInAs, today } from "../shared/metric_ground";
 // a WAREHOUSE OF ITS OWN, where that person
 // reported 2 units of product X found on rack A themselves, with a note. They take it back as the reporter does: Found
 // Stock → *Withdraw* (from the request's row) → the
-// confirm *Withdraw Found Stock #N* (*You reported it. Nothing is posted; say why you take it back.*), whose Withdraw
+// confirm *Withdraw Found Stock #N* (the found, *Waiting → Withdrawn*, *The stock does not change. Say why you take this
+// report back.*), whose Withdraw
 // stays off until a reason is typed → FoundRequestReject (business rules: opname.md §found,
 // the-reporter-may-withdraw-their-found — *the reporter, while the request waits — staff, Admin or Owner*, *a reason, as
 // every reject*, *rejected, decided by the reporter — shown as withdrawn by*; staff-may-report-a-found;
 // an-adjust-found-waits-for-the-owner-or-admin — *on reject: nothing posts*).
 //
 // So that *no debt changes* is not empty, the ground has something to move: the batch's old lost of 2 on rack A, not
-// found yet, so the waiting request would CLAIM it back (*Claimed back Rp 20.000*) and an approve would lower the
+// found yet, so the waiting request would CLAIM it back (*Loss claim Rp 20.000*) and an approve would lower the
 // warehouse's debt — the withdrawal must post none of it.
 //
 //   34 (own found report waiting · reason) — 5 received at Rp 10.000, 2 adjusted LOST on rack A (StockAdjust: 3 left, the
@@ -24,9 +25,9 @@ import { asRoot, call, login, signInAs, today } from "../shared/metric_ground";
 //      at the withdrawal. Beside them in the warehouse, another warehouse OWNER (the *watcher*): one who could decide it.
 //     then: status withdrawn, cancelled by the reporter — the answer REJECTED with the reason, decided by the role's person,
 //           who is also its reporter; the role's Found Stock: off Waiting, and on the Rejected tab the row reads
-//           *Withdrawn*, decided by them (*Withdrawn by <them> · …*), *Why: <reason>*, no Approve or Withdraw left, its
-//           Rincian *Reported by <them>* and *Withdrawn by <them>*; the WATCHER (before: Waiting, Approve on, the menu's
-//           count 1) reads it the same — FoundRequestList REJECTED decided by the reporter with the reason, the menu's
+//           *Withdrawn*, decided by them (Decided: *by <them>*), the reason in its Reason column, no Approve or Withdraw
+//           left, its Rincian *Reported … by <them>* and *Withdrawn … by <them>*; the WATCHER (before: Waiting, Approve
+//           on, the menu's count 1) reads it the same — FoundRequestList REJECTED decided by the reporter with the reason, the menu's
 //           count gone, the Rejected tab's row *Withdrawn* and its Rincian *Withdrawn by <the reporter>*, never
 //           *Rejected by*.
 //     then: no stock or debt changes — no transaction in the answer; ready 3 (ProductStockSummary), rack A 3 (RackStock
@@ -262,10 +263,13 @@ async function withdrawnShown(page: Page, b: Ground, reason: string) {
   const row = page.getByTestId(`found-request-${b.found}`);
   await expect(row).toBeVisible();
   await expect(row.getByTestId("found-request-status-3")).toHaveText("Withdrawn");
-  await expect(page.getByTestId(`found-request-reject-reason-${b.found}`)).toHaveText(`Why: ${reason}`);
-  const decided = page.getByTestId(`found-request-decided-${b.found}`);
-  await expect(decided).toContainText(b.me.name);
-  await expect(decided.locator("span[title]").first()).toHaveAttribute("title", new RegExp(`^Withdrawn by ${esc(b.me.name)} · `));
+  // the-found-lists-columns: on Ditolak the value's column says the reason instead — headed *Reason*, the reason alone
+  await expect(page.getByRole("columnheader", { name: "Reason", exact: true })).toBeVisible();
+  await expect(page.getByTestId(`found-request-reject-reason-${b.found}`)).toHaveText(reason);
+  // the-found-lists-columns: the status is a column of its own (*Withdrawn*, above); the Decided column is when, and
+  // *by <them>* under it
+  await expect(row.getByTestId(`found-request-decided-${b.found}`)).not.toBeEmpty();
+  await expect(row.getByTestId(`found-request-decided-${b.found}-by`)).toHaveText(`by ${b.me.name}`);
   await expect(page.getByTestId(`found-request-claimed-${b.found}`)).toHaveCount(0);
   await expect(page.getByTestId(`found-request-approve-${b.found}`)).toHaveCount(0);
   await expect(page.getByTestId(`found-request-reject-${b.found}`)).toHaveCount(0);
@@ -273,10 +277,12 @@ async function withdrawnShown(page: Page, b: Ground, reason: string) {
   const detail = page.getByTestId("found-detail");
   await expect(detail).toBeVisible();
   await expect(detail.getByTestId("found-request-status-3")).toHaveText("Withdrawn");
-  await expect(detail.getByTestId("found-detail-reported")).toContainText(`Reported by ${b.me.name}`);
-  await expect(detail.getByTestId("found-detail-decided")).toContainText(`Withdrawn by ${b.me.name}`);
-  await expect(detail.getByTestId("found-detail-decided")).not.toContainText("Rejected by");
-  await expect(detail.getByTestId("found-detail-reject-reason")).toHaveText(`Why: ${reason}`);
+  // the-found-lists-columns (the Rincian redrawn): each fact its label over its when, *by <them>* under it — the decided
+  // one labelled *Withdrawn*, never *Decided* or *Rejected*; the reason under *Why it was withdrawn*
+  await expect(detail.getByTestId("found-detail-reported")).toHaveText(new RegExp(`^Reported.*by ${esc(b.me.name)}$`));
+  await expect(detail.getByTestId("found-detail-decided")).toHaveText(new RegExp(`^Withdrawn.*by ${esc(b.me.name)}$`));
+  await expect(detail.getByTestId("found-detail-decided")).not.toContainText("Rejected");
+  await expect(detail.getByTestId("found-detail-reject-reason")).toHaveText(new RegExp(`^Why it was withdrawn\\s*${esc(reason)}$`));
   await expect(detail.getByTestId("found-detail-approve")).toHaveCount(0);
   await expect(detail.getByTestId("found-detail-reject")).toHaveCount(0);
 }
@@ -357,11 +363,16 @@ test.describe(`${GIVEN} (${CASE})`, () => {
         await expect(row).toBeVisible();
         await expect(row.getByTestId("found-request-status-1")).toHaveText("Waiting");
         await expect(page.getByTestId(`found-request-reported-${b.found}`)).toContainText(b.me.name);
-        await expect(row.getByTestId(`found-request-claimed-${b.found}`)).toHaveText(/^Claimed back Rp\s?20\.000$/);
+        // the-found-lists-columns: *Diklaim kembali* reads *Klaim hilang* (en Loss claim), a badge with its value beside it
+        await expect(row.getByTestId(`found-request-claimed-${b.found}`)).toHaveText(/^Loss claim\s?Rp\s?20\.000$/);
         // #208: a blocked row draws no Approve at all, the reason stays
         // (context_decision.md#a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click).
         await expect(page.getByTestId(`found-request-approve-${b.found}`)).toHaveCount(0);
-        await expect(page.getByTestId(`found-request-block-${b.found}`)).toHaveText("You reported it — another Owner or Admin approves it.");
+        // the-found-lists-columns: why is a short badge under the status, the whole sentence its tooltip
+        const block = page.getByTestId(`found-request-block-${b.found}`);
+        await expect(block).toHaveText("Your report");
+        await block.hover();
+        await expect(page.getByTestId(`found-request-block-${b.found}-tip`)).toHaveText("You reported it — another Owner or Admin approves it.");
 
         // WHEN — Withdraw from the row's ⋯ (#208 put it there) → the confirm, a reason → Withdraw.
         await page.getByTestId(`found-request-actions-${b.found}`).click();
@@ -370,7 +381,11 @@ test.describe(`${GIVEN} (${CASE})`, () => {
         await withdraw.click();
         const confirm = page.getByRole("alertdialog", { name: `Withdraw Found Stock #${b.found}` });
         await expect(confirm).toBeVisible();
-        await expect(confirm).toContainText("You reported it. Nothing is posted; say why you take it back.");
+        // the-found-lists-columns: the confirm is led by the found's identity and says its status move — Waiting →
+        // Withdrawn, the reporter's own (an-act-names-its-record-and-its-status-move); its words: nothing changes
+        await expect(confirm.getByTestId("found-reject-identity")).toContainText(b.product.name);
+        await expect(confirm.getByTestId("found-reject-status")).toHaveText(/Waiting.*Withdrawn/);
+        await expect(confirm).toContainText("The stock does not change. Say why you take this report back.");
         // a reason is required: the confirm's Withdraw stays off until one is typed
         await expect(confirm.getByTestId("confirm-action")).toBeDisabled();
         await expect(confirm.getByTestId("confirm-action")).toContainText("Withdraw");

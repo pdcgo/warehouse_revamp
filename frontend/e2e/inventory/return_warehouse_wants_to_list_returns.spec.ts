@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { ROOT_PASSWORD, ROOT_USERNAME, ROOT_USER_ID } from "../global-setup";
 import { signIn } from "../session";
 import { API_URL } from "../env";
@@ -38,6 +38,12 @@ import { pickRack, pickTeam } from "../shared/pickers";
 //   its own page (pages/return-detail) that keeps the order page's `warehouse-order-…` ids; terima-retur-is-terimas-own-body
 //   — the accept page is the shared accept body (ReceiveBoxView): its lines keyed by the PRODUCT (`accept-line-<pid>`,
 //   `accept-ordered-<pid>`, `accept-placement-<pid>-<n>`), `accept-ready-line-ready`, `accept-submit`.
+// - hfrada's cca28d773 merge (#582, docs/technical/frontend/returns_decision.md): the-cards-count-the-returns-not-the-tabs
+//   — the tabs carry no count (`return-list-tab-count-*` gone); the two cards do (`return-list-stat-waiting`,
+//   `return-list-stat-late`: every return waiting here, and of those the ones past a week), following the Team filter
+//   ALONE — never the tab, the search, the date or the Filter panel; a-phones-return-card-is-held-for-terima — a phone's
+//   card draws no Terima: HELD (lib/useHold, a long press) it opens a sheet whose item is `return-list-accept-<id>`, and a
+//   card with no act answers the hold with a toast saying why.
 //
 // WHO WRITES (pages/returns: `canWrite`): every warehouse role — Owner, Admin, Staff — accepts and receives; only a
 // MONITOR (the admin team reading a warehouse it is not in) reads without Accept or Receive a Return.
@@ -134,11 +140,28 @@ const rowIds = (page: Page) =>
     .locator('[data-testid^="return-list-row-"]')
     .evaluateAll((els) => els.map((el) => (el.getAttribute("data-testid") ?? "").replace("return-list-row-", "")));
 
-async function counts(page: Page, waiting: string, accepted: string, all: string) {
-  await expect(page.getByTestId("return-list-tab-count-waiting")).toHaveText(waiting);
-  await expect(page.getByTestId("return-list-tab-count-accepted")).toHaveText(accepted);
-  await expect(page.getByTestId("return-list-tab-count-all")).toHaveText(all);
+// the-cards-count-the-returns-not-the-tabs: the tabs carry no count any more — the two cards count every return waiting
+// here, and of those the ones past a week, following the Team filter ALONE (never the tab, the search, the date or the
+// Filter panel). R and S are this file's own warehouses, so the cards hold only this file's returns.
+async function cards(page: Page, waiting: string, late: string) {
+  await expect(page.getByTestId("return-list-stat-waiting-value")).toHaveText(waiting);
+  await expect(page.getByTestId("return-list-stat-late-value")).toHaveText(late);
 }
+
+// a-phones-return-card-is-held-for-terima: a phone's card draws no button — HELD (lib/useHold: a press kept past its
+// long-press time) it opens its acts, or a toast saying why it has none. Pressed until `held` shows the hold was heard,
+// then let go; the click that ends a hold is swallowed, so the card opens nothing.
+async function holdCard(card: Locator, held: () => Promise<void>) {
+  const box = await card.boundingBox();
+  expect(box, "the card is on screen").toBeTruthy();
+  const at = { button: 0, clientX: box!.x + 12, clientY: box!.y + 12, isPrimary: true };
+  await card.dispatchEvent("pointerdown", at);
+  await held();
+  await card.dispatchEvent("pointerup", at);
+  await card.dispatchEvent("click", at);
+}
+
+const toast = (page: Page, text: string) => page.locator('[data-scope="toast"][data-part="root"]').filter({ hasText: text });
 
 test.describe.configure({ mode: "serial" });
 
@@ -279,9 +302,11 @@ test("R's owner: both returns addressed here wait under Awaiting acceptance — 
   await page.getByTestId("return-list-search").fill(TOKEN);
   await expect(page).toHaveURL(new RegExp(`[?&]q=${TOKEN}(&|$)`));
 
-  // Waiting is the first tab, and the tabs count over the filters.
+  // Waiting is the first tab. the-cards-count-the-returns-not-the-tabs: the tabs carry no count (the Accepted / All
+  // counts are gone with them; each tab's rows are read below) — the waiting figure is the card's: A and B wait here
+  // (C, lost, is no return), and none has waited past a week.
   await expect(page.getByTestId("return-list-tab-waiting")).toHaveAttribute("aria-selected", "true");
-  await counts(page, "2", "0", "2");
+  await cards(page, "2", "0");
 
   // A (R shipped it) and B (R is its return warehouse) — newest first; C, lost, is not here.
   await expect.poll(() => rowIds(page)).toEqual([state.b, state.a]);
@@ -363,8 +388,9 @@ test("R's owner: Accept opens the accept page with the list's address; accepted,
   await expect(page).toHaveURL(new RegExp(`/inventories/returns\\?q=${TOKEN}$`));
   await expect(page.getByTestId("return-list-tab-waiting")).toHaveAttribute("aria-selected", "true");
 
-  // The counts move: one waiting (B), one accepted (A).
-  await counts(page, "1", "1", "2");
+  // The waiting card moves: one waiting (B) — the accepted A has left it (the-cards-count-the-returns-not-the-tabs: no
+  // tab counts; the Accepted tab's rows are read below).
+  await cards(page, "1", "0");
   await expect.poll(() => rowIds(page)).toEqual([state.b]);
 
   // Accepted: A, with when it was accepted, the tab's state, no Accept.
@@ -391,8 +417,9 @@ test("S's crew: the return it shipped back to R carries R's badge with no Accept
   await asTeam(page, state.s);
   await openList(page);
 
-  // Only B is S's (it shipped it); A and C never were.
-  await counts(page, "1", "0", "1");
+  // Only B is S's (it shipped it); A and C never were — the waiting card counts it alone
+  // (the-cards-count-the-returns-not-the-tabs: no tab counts).
+  await cards(page, "1", "0");
   await expect.poll(() => rowIds(page)).toEqual([state.b]);
   // the-retur-lists-columns: the resi in the Shipping column's copy pill; the units in the product cell (no *Jumlah*).
   await expect(page.getByTestId(`return-list-receipt-${state.b}`)).toContainText(RESI.B);
@@ -510,11 +537,13 @@ test("The tab, the search and the seller survive a reload; a marketplace of none
   await expect(page.getByTestId("return-list-search")).toHaveValue(TOKEN);
   await expect(page.getByTestId("return-list-tab-all")).toHaveAttribute("aria-selected", "true");
   await expect(page.getByTestId("return-list-team-filter").getByTestId("team-select-selected")).toContainText(SELLER_NAME);
-  await counts(page, "1", "1", "2");
+  // the-cards-count-the-returns-not-the-tabs: the cards follow the picked seller — its one return waiting (B).
+  await cards(page, "1", "0");
   await expect.poll(() => rowIds(page)).toEqual([state.b, state.a]);
 
   // A marketplace none of them came from: on a desktop it is a chip in the Filter panel, a draft until Terapkan
-  // (retur-filters-are-the-order-lists) — then the list empties, the counts with it.
+  // (retur-filters-are-the-order-lists) — then the list empties; the cards do not (the-cards-count-the-returns-not-the-tabs:
+  // what the warehouse owes does not shrink with the panel — only the team narrows them).
   const bar = "return-list-filters";
   await page.getByTestId(`${bar}-open`).click();
   const panel = page.getByTestId(`${bar}-sheet`);
@@ -529,7 +558,7 @@ test("The tab, the search and the seller survive a reload; a marketplace of none
   await expect(page.getByTestId(`${bar}-count`)).toHaveText("1");
   await expect(page.getByTestId("return-list-empty")).toBeVisible();
   await expect(page.locator('[data-testid^="return-list-row-"]')).toHaveCount(0);
-  await counts(page, "0", "0", "0");
+  await cards(page, "1", "0");
 
   // Clear filters: every filter goes, the tab stays.
   await page.getByTestId("return-list-filters-clear").click();
@@ -554,15 +583,34 @@ test("Phone: one block per return — Accept on the waiting one, the accepted on
   await expect(page.locator('[data-testid^="return-list-row-"]')).toHaveCount(0);
 
   const blockB = page.getByTestId(`return-list-block-${state.b}`);
-  await expect(blockB.getByTestId(`return-list-accept-${state.b}`)).toBeVisible();
   await expect(blockB.getByTestId(`return-list-qty-${state.b}`)).toContainText("3");
   await expect(blockB).toContainText(RESI.B);
+  // a-phones-return-card-is-held-for-terima: the card draws no Terima — a line over the cards says a hold opens it, and
+  // HELD, B (waiting here) opens a sheet whose item is its Accept (the sheet is a portal: read from the page).
+  await expect(blockB.getByTestId(`return-list-accept-${state.b}`)).toHaveCount(0);
+  await expect(page.getByTestId("return-list-hold-hint")).toBeVisible();
+  const sheetB = page.getByTestId(`return-list-row-menu-${state.b}`);
+  await holdCard(blockB, () => expect(sheetB).toBeVisible());
+  await expect(sheetB.getByTestId(`return-list-accept-${state.b}`)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sheetB).toBeHidden();
+  // The click that ended the hold was swallowed: the card did not open the return.
+  await expect(page).toHaveURL(/\/inventories\/returns\?/);
 
   const blockA = page.getByTestId(`return-list-block-${state.a}`);
   await expect(blockA.getByTestId(`return-list-accepted-${state.a}`)).toBeVisible();
-  await expect(blockA.getByTestId(`return-list-accept-${state.a}`)).toHaveCount(0);
   await expect(blockA.getByTestId(`return-list-qty-${state.a}`)).toContainText("2");
   await expect(blockA).toContainText(RESI.A);
+  // a-phones-return-card-is-held-for-terima: A, accepted, offers no Accept — HELD, it answers with a toast saying why,
+  // and no sheet.
+  const noAct = toast(page, `No actions for return #${state.a}`);
+  await holdCard(blockA, () => expect(noAct).toBeVisible());
+  await expect(noAct).toContainText("It is already accepted.");
+  await expect(page.getByTestId(`return-list-row-menu-${state.a}`)).toHaveCount(0);
+  await expect(page.getByTestId(`return-list-accept-${state.a}`)).toHaveCount(0);
+  // The toast lies over the list's last card (a-toast-can-be-closed): closed by its ×.
+  await noAct.locator('[data-part="close-trigger"]').click();
+  await expect(noAct).toHaveCount(0);
 
   await expect(page.getByTestId("return-list-receive")).toBeVisible();
 

@@ -37,9 +37,8 @@ async function openReceive(canvasElement: HTMLElement) {
     await userEvent.click(item);
   }
 
-  const input = await screen.findByTestId("receive-return-input");
-  await waitFor(() => expect(input).toBeVisible());
-  return input;
+  const manual = await screen.findByTestId("receive-return-manual");
+  await waitFor(() => expect(manual).toBeVisible());
 }
 
 /** RECEIVE A RETURN'S ACCEPT OPENS THE PAGE — the parcel found by its ref, Accept, the page; Back is Retur again. */
@@ -47,9 +46,9 @@ export const ReceiveOpensTheAcceptPage: Story = {
   name: "Receive opens it",
   render: () => <AtReturns />,
   play: async ({ canvasElement }) => {
-    const input = await openReceive(canvasElement);
+    await openReceive(canvasElement);
     // A scanner's burst — no timer between keys (pick-queue kit.tsx scan's note, #402).
-    await userEvent.type(input, `${ORDER.orderExternalRefId}{Enter}`, { delay: null });
+    await userEvent.keyboard(`${ORDER.orderExternalRefId}{Enter}`, { delay: null });
 
     await userEvent.click(await screen.findByTestId(`receive-return-accept-${ORDER.id}`));
 
@@ -67,8 +66,8 @@ export const ReceiveSaysWhereAnotherBuildingsGoes: Story = {
   render: () => <AtReturns />,
   beforeEach: withReturnWarehouse(MELATI.id, CABANG.id),
   play: async ({ canvasElement }) => {
-    const input = await openReceive(canvasElement);
-    await userEvent.type(input, `${ORDER.orderExternalRefId}{Enter}`, { delay: null });
+    await openReceive(canvasElement);
+    await userEvent.keyboard(`${ORDER.orderExternalRefId}{Enter}`, { delay: null });
 
     const elsewhere = await screen.findByTestId(`receive-return-elsewhere-${ORDER.id}`);
     await waitFor(() => expect(elsewhere).toHaveTextContent("This return goes to Gudang Cabang"));

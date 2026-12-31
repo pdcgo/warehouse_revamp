@@ -56,8 +56,9 @@ import { pickRack } from "../shared/pickers";
 // - selling — customer service works down Orders › Shipped: the order's row (the list narrowed by its Order ID), its row
 //   menu, Return Goods, confirmed. (The order page's own Return Goods button is pressed by orders.spec's return test.)
 // - warehouse — the parcel is in the crew's hands before anyone claimed it back: Retur › Receive a Return (Barang
-//   Masuk › Retur — the order list has no Receive a Return since hfrada's 3a8d1755), the label's resi typed and Enter,
-//   the found order's Force Return, confirmed — which opens Retur's accept page.
+//   Masuk › Retur — the order list has no Receive a Return since hfrada's 3a8d1755), Input Manual pressed (the dialog
+//   opens listening with no field since hfrada's cca28d773 — terima-retur-answers-with-one-card), the label's resi typed
+//   and Enter, the found order's Force Return, confirmed — which opens Retur's accept page.
 //
 // How each then is read:
 // - `status changed from <s> to return` — the order's own record says ORDER_STATUS_RETURN; on the seller's Orders it has
@@ -203,6 +204,17 @@ async function openReceiveReturn(page: Page) {
   await expect(page.getByTestId("return-list-page")).toBeVisible({ timeout: 15_000 });
   await page.getByTestId("return-list-receive").click();
   await expect(page.getByTestId("receive-return-dialog")).toBeVisible();
+}
+
+// The label's resi typed in Receive a Return. terima-retur-answers-with-one-card: the dialog opens LISTENING with no
+// field — Input Manual is a button that brings the field; Enter searches and folds the field back to its button.
+async function searchReceiveReturn(page: Page, code: string) {
+  await page.getByTestId("receive-return-manual").click();
+  const input = page.getByTestId("receive-return-input");
+  await input.fill(code);
+  await input.press("Enter");
+  await expect(input).toHaveCount(0);
+  await expect(page.getByTestId("receive-return-manual")).toBeVisible();
 }
 
 // A person on a page of their own (a fresh context: the form sign-in), working in `teamId`.
@@ -551,8 +563,8 @@ test.describe("warehouse:owner wants to return an order (status: shipped · 1 or
     await openReceiveReturn(page);
     const dialog = page.getByTestId("receive-return-dialog");
     await expect(dialog).toBeVisible();
-    await page.getByTestId("receive-return-input").fill(resiOf(slot));
-    await page.getByTestId("receive-return-input").press("Enter");
+    await searchReceiveReturn(page, resiOf(slot));
+    // terima-retur-answers-with-one-card: the found parcel is ONE card — its foot the one thing to do (Force Return here).
     const found = page.getByTestId(`receive-return-row-${orderId}`);
     await expect(found).toBeVisible({ timeout: 15_000 });
     await found.getByTestId(`receive-return-force-${orderId}`).click();
@@ -649,11 +661,11 @@ test.describe("regression: Receive a Return on a packed order", () => {
     const wh = await pageAs(browser, userOf("whstf"), ground.ship);
     try {
       await openReceiveReturn(wh);
-      await wh.getByTestId("receive-return-input").fill(resiOf("g5pick"));
-      await wh.getByTestId("receive-return-input").press("Enter");
+      await searchReceiveReturn(wh, resiOf("g5pick"));
+      // terima-retur-answers-with-one-card: the found parcel is ONE card — its foot says why there is nothing to do.
       const found = wh.getByTestId(`receive-return-row-${orderId}`);
       await expect(found).toBeVisible({ timeout: 15_000 });
-      await expect(wh.getByTestId(`receive-return-reason-${orderId}`)).toBeVisible();
+      await expect(found.getByTestId(`receive-return-reason-${orderId}`)).toBeVisible();
       await expect(wh.getByTestId(`receive-return-force-${orderId}`)).toHaveCount(0);
       await expect(wh.getByTestId(`receive-return-accept-${orderId}`)).toHaveCount(0);
 

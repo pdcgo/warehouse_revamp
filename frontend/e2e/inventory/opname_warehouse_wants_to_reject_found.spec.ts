@@ -8,14 +8,14 @@ import { asRoot, call, login, signInAs, today } from "../shared/metric_ground";
 // e2e-tests-one-role, #445 realign — who may act is the Go acceptance tests' job), signed in as a person of that role in
 // a WAREHOUSE OF ITS OWN, where a warehouse STAFF of the same
 // warehouse reported 2 units of product X found on rack A, with a note (staff-may-report-a-found). The role rejects it as
-// an owner or admin does: Found Stock → *Reject* (from the request's row) → the confirm *Reject Found Stock #N* (*Nothing
-// is posted. <reporter>, who reported it, reads your reason.*),
+// an owner or admin does: Found Stock → *Reject* (from the request's row) → the confirm *Reject Found Stock #N* (the
+// found, Waiting → Rejected, *The stock does not change. <reporter>, who reported it, can read this reason.*),
 // whose Reject stays off until a reason is typed → FoundRequestReject (business rules: opname.md §found,
 // an-adjust-found-waits-for-the-owner-or-admin — *on reject: nothing posts*; the-reporter-may-withdraw-their-found —
 // *a reason, as every reject*; found-stock-sits-after-stock-opname-with-its-count — staff see the reports they made).
 //
 // So that *no debt changes* is not empty, the ground has something to move: the batch's old lost of 2 on rack A, not
-// found yet, so the waiting request would CLAIM it back (its row reads *Claimed back Rp 20.000*) and approving would
+// found yet, so the waiting request would CLAIM it back (its row reads *Loss claim Rp 20.000*) and approving would
 // lower the warehouse's debt — the rejection must post none of it.
 //
 //   33 (found report waiting · reason) — 5 received at Rp 10.000, 2 adjusted LOST on rack A (StockAdjust: 3 left, the
@@ -23,10 +23,10 @@ import { asRoot, call, login, signInAs, today } from "../shared/metric_ground";
 //      role's, typed at the reject.
 //     then: status rejected, the reason shown to the reporter — the answer REJECTED, decided by the role's person, with
 //           the reason; the role's Found Stock: off Waiting and off the menu's count, the Rejected tab's row *Rejected*,
-//           decided by them, *Why: <reason>*, no Approve or Reject left; the REPORTER (the staff, signed in on a page of
-//           their own): FoundRequestList REJECTED carries the reason and the decider, and on their Found Stock the
-//           Rejected tab's row reads *Rejected* (not *Withdrawn* — they did not take it back), *Why: <reason>*, its
-//           Rincian *Rejected by <the role's person>* and *Why: <reason>*.
+//           decided *by* them, the reason in its Reason column, no Approve or Reject left; the REPORTER (the staff,
+//           signed in on a page of their own): FoundRequestList REJECTED carries the reason and the decider, and on their
+//           Found Stock the Rejected tab's row reads *Rejected* (not *Withdrawn* — they did not take it back), the reason,
+//           its Rincian *Rejected*, *Decided … by <the role's person>* and *Why it was rejected* <reason>.
 //     then: no stock or debt changes — ready 3 (ProductStockSummary), rack A 3 (RackStock and the rack page), the
 //           product page's On hand 3, the one batch still 3 ready at Rp 10.000, no batch minted; the pair still −20.000
 //           with exactly its entries before; no transaction in the answer.
@@ -256,12 +256,15 @@ async function foundStock(page: Page, b: Ground, who: Person, tab: "waiting" | "
 }
 
 // The rejected request as `page` shows it on the Rejected tab — its row, then its Rincian — decided by the role's person.
+const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 async function rejectedShown(page: Page, b: Ground, reason: string) {
   const row = page.getByTestId(`found-request-${b.found}`);
   await expect(row).toBeVisible();
   await expect(row.getByTestId("found-request-status-3")).toHaveText("Rejected");
-  await expect(page.getByTestId(`found-request-reject-reason-${b.found}`)).toHaveText(`Why: ${reason}`);
-  await expect(page.getByTestId(`found-request-decided-${b.found}`)).toContainText(b.me.name);
+  // the-found-lists-columns: on Rejected the value's column says the reason itself (was *Why: <reason>*), and the
+  // Decided cell *by <who>* under its time — its own id
+  await expect(row.getByTestId(`found-request-reject-reason-${b.found}`)).toHaveText(reason);
+  await expect(row.getByTestId(`found-request-decided-${b.found}-by`)).toHaveText(`by ${b.me.name}`);
   await expect(page.getByTestId(`found-request-claimed-${b.found}`)).toHaveCount(0);
   await expect(page.getByTestId(`found-request-approve-${b.found}`)).toHaveCount(0);
   await expect(page.getByTestId(`found-request-reject-${b.found}`)).toHaveCount(0);
@@ -269,9 +272,11 @@ async function rejectedShown(page: Page, b: Ground, reason: string) {
   const detail = page.getByTestId("found-detail");
   await expect(detail).toBeVisible();
   await expect(detail.getByTestId("found-request-status-3")).toHaveText("Rejected");
-  await expect(detail.getByTestId("found-detail-reported")).toContainText(`Reported by ${b.staff.name}`);
-  await expect(detail.getByTestId("found-detail-decided")).toContainText(`Rejected by ${b.me.name}`);
-  await expect(detail.getByTestId("found-detail-reject-reason")).toHaveText(`Why: ${reason}`);
+  // the-found-lists-columns: the Rincian's facts read label · when · *by <who>* (was *Reported by …* / *Rejected by …*,
+  // the status its title's badge), its reason a note under *Why it was rejected* (was *Why: <reason>*)
+  await expect(detail.getByTestId("found-detail-reported")).toHaveText(new RegExp(`^Reported.+by ${escaped(b.staff.name)}$`));
+  await expect(detail.getByTestId("found-detail-decided")).toHaveText(new RegExp(`^Decided.+by ${escaped(b.me.name)}$`));
+  await expect(detail.getByTestId("found-detail-reject-reason")).toHaveText(new RegExp(`^Why it was rejected\\s*${escaped(reason)}$`));
   await expect(detail.getByTestId("found-detail-approve")).toHaveCount(0);
   await expect(detail.getByTestId("found-detail-reject")).toHaveCount(0);
 }
@@ -337,8 +342,9 @@ test.describe(`${GIVEN} (${CASE})`, () => {
       await expect(row).toBeVisible();
       await expect(row.getByTestId("found-request-status-1")).toHaveText("Waiting");
       await expect(page.getByTestId(`found-request-reported-${b.found}`)).toContainText(b.staff.name);
-      // what approving WOULD post — the claim this rejection must not make
-      await expect(row.getByTestId(`found-request-claimed-${b.found}`)).toHaveText(/^Claimed back Rp\s?20\.000$/);
+      // what approving WOULD post — the claim this rejection must not make (the-found-lists-columns: *Loss claim*, was
+      // *Claimed back*, a badge with its money beside it)
+      await expect(row.getByTestId(`found-request-claimed-${b.found}`)).toHaveText(/^Loss claimRp\s?20\.000$/);
       await expect(page.getByTestId("nav-count-/inventories/found-stock")).toHaveText("1");
 
       // WHEN — Reject from the row's ⋯ (#208 put it there) → the confirm, a reason → Reject.
@@ -348,7 +354,16 @@ test.describe(`${GIVEN} (${CASE})`, () => {
       await reject.click();
       const confirm = page.getByRole("alertdialog", { name: `Reject Found Stock #${b.found}` });
       await expect(confirm).toBeVisible();
-      await expect(confirm).toContainText(`Nothing is posted. ${b.staff.name}, who reported it, reads your reason.`);
+      // the-found-lists-columns (the confirms, an-act-names-its-record-and-its-status-move): the found's identity card and
+      // Waiting → Rejected; the message's words changed (was *Nothing is posted. <reporter>, who reported it, reads your
+      // reason.*)
+      const identity = confirm.getByTestId("found-reject-identity");
+      await expect(identity.getByTestId("found-reject-identity-title")).toHaveText(b.product.name);
+      await expect(identity).toContainText(b.rack.code);
+      await expect(identity.getByTestId("found-reject-identity-status")).toHaveText(`${FOUND} pcs`);
+      await expect(confirm.getByTestId("found-reject-status-from")).toHaveText("Waiting");
+      await expect(confirm.getByTestId("found-reject-status-to")).toHaveText("Rejected");
+      await expect(confirm).toContainText(`The stock does not change. ${b.staff.name}, who reported it, can read this reason.`);
       // a reason is required: the confirm's Reject stays off until one is typed
       await expect(confirm.getByTestId("confirm-action")).toBeDisabled();
       await confirm.getByTestId("found-request-reject-reason").fill(reason);

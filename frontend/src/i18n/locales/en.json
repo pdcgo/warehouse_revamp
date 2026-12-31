@@ -416,6 +416,7 @@
     },
     "searchPlaceholder": "Search order ID, resi or customer",
     "tab": {
+      "nav": "Return status",
       "waiting": "Waiting",
       "accepted": "Accepted",
       "all": "All"
@@ -433,6 +434,12 @@
     "noReturnWarehouse": "No return warehouse set",
     "accept": "Accept",
     "acceptLabel": "Accept return #{{id}}",
+    "noAct": {
+      "title": "No actions for return #{{id}}",
+      "accepted": "It is already accepted.",
+      "elsewhere": "Only {{warehouse}} can accept it.",
+      "noWarehouse": "{{seller}} has no return warehouse set."
+    },
     "empty": {
       "waiting": "No return is waiting to be accepted.",
       "accepted": "No return has been accepted yet.",
@@ -3796,7 +3803,6 @@
     },
     "receive": {
       "title": "Receive a Return",
-      "intro": "Scan the label on the parcel, or type its order ref or tracking number and press Enter.",
       "scanHint": "Scan the label of a parcel that came back — its order is looked up in this warehouse, no click needed.",
       "finds": {
         "title": "What a scan can find",
@@ -3819,10 +3825,15 @@
       "resultsFor": "Results for {{term}}",
       "notFound": "No order of this warehouse matches {{term}}.",
       "notFoundHint": "Check the number on the label. A parcel whose order does not ship from this warehouse is not found here — ask customer service.",
-      "ref": "Ref",
+      "ref": "Order ID",
       "tracking": "Tracking",
       "shop": "Shop",
       "customer": "Customer",
+      "goods": "Contents",
+      "next": {
+        "return": "Count its goods, then rack them.",
+        "force": "Not in return yet — force it first, then accept it."
+      },
       "notLeft": "Order #{{id}} is still \"{{status}}\" — its goods never left the warehouse, so it cannot come back as a return.",
       "alreadyAccepted": "Order #{{id}} is already accepted as a return.",
       "cancelled": "Order #{{id}} was cancelled before it shipped — there is nothing to return.",
@@ -6910,7 +6921,7 @@
   },
   "foundRequest": {
     "title": "Found Stock",
-    "subtitle": "Units found on a rack outside a stock count wait here. Nothing is posted — no stock, no batch, no money — until the warehouse Owner or Admin approves.",
+    "subtitle": "Goods found on a rack wait here. Their stock is added once the warehouse Owner or Admin approves.",
     "selectTeam": "Pick a warehouse to see its found stock.",
     "notForYou": "Found stock is the warehouse's — its Owner, Admin and Staff read it.",
     "tabs": {
@@ -6934,68 +6945,68 @@
       "historyLine": "Approved, rejected, withdrawn and count-settled found stock is kept here."
     },
     "card": {
-      "units_one": "{{count}} unit on {{rack}}",
-      "units_other": "{{count}} units on {{rack}}",
-      "reported": "Reported by {{name}} · {{when}}",
-      "approved": "Approved by {{name}} · {{when}}",
-      "rejected": "Rejected by {{name}} · {{when}}",
       "noNote": "No note",
       "wouldTitle": "If approved",
       "postedTitle": "Posted in transaction #{{id}}",
-      "claimed": "Claimed back {{amount}}",
-      "minted": "New stock {{amount}}",
-      "rejectReason": "Why: {{reason}}",
-      "withdrawn": "Withdrawn by {{name}} · {{when}}",
-      "settledBy": "Closed by {{name}}'s finalize · {{when}}",
       "settledByCount": "Settled by count #{{id}}",
-      "settledLine": "The count counted these units on the rack and posted them itself — nothing more posts.",
-      "fromOrder": "From lost order #{{id}}"
+      "settledLine": "The count counted these units on the rack and posted them itself — nothing more posts."
     },
     "lines": {
-      "type": "Posts",
-      "batch": "Batch",
+      "type": "Kind",
       "units": "Units",
       "price": "Price",
       "amount": "Amount",
       "newBatch": "New batch",
-      "newBatchId": "New batch #{{id}}",
-      "claims": "loss #{{id}} of {{date}}",
-      "orderBatch": "New batch, at the order's cost",
-      "orderBatchId": "New batch #{{id}}, at the order's cost"
+      "claims": "Loss #{{id}} of {{date}}",
+      "batchId": "Batch #{{id}}",
+      "orderCost": "At the order's cost"
     },
     "table": {
       "no": "No.",
       "product": "Product",
-      "owner": "Owner",
-      "found": "Found",
+      "owner": "Team",
       "reported": "Reported",
       "decided": "Decided",
       "value": "Value",
       "actions": "Actions",
-      "units_one": "{{count}} unit",
-      "units_other": "{{count}} units",
-      "order": "Order #{{id}}"
+      "units_one": "{{count}} pcs",
+      "units_other": "{{count}} pcs",
+      "order": "Order #{{id}}",
+      "by": "by {{name}}",
+      "byCount": "by count #{{id}}",
+      "reason": "Reason",
+      "rack": "Rack",
+      "unit": "Units",
+      "status": "Status"
     },
     "detail": {
-      "title": "Found #{{id}} Details"
+      "title": "Found #{{id}} Details",
+      "note": "Reporter's note",
+      "lostOrder": "From a lost order",
+      "rejectReason": "Why it was rejected",
+      "withdrawReason": "Why it was withdrawn"
     },
     "post": {
       "unspecified": "—",
-      "claim": "Claimed back",
+      "claim": "Loss claim",
       "mint": "New stock",
-      "orderMint": "Back from the order"
+      "orderMint": "Back from the order",
+      "totalClaim": "Total loss claim",
+      "totalMint": "Total new stock"
     },
     "block": {
       "ownReport": "You reported it — another Owner or Admin approves it.",
-      "beingCounted": "Stock count #{{id}} is counting this product on {{rack}} — approve it once the count is finalized or cancelled."
+      "beingCounted": "Stock count #{{id}} is counting this product on {{rack}} — approve it once the count is finalized or cancelled.",
+      "ownReportShort": "Your report",
+      "beingCountedShort": "Count #{{id}}"
     },
     "approve": "Approve",
     "reject": "Reject",
     "approveTitle": "Approve Found Stock #{{id}}",
-    "approveMessage": "{{count}} × {{product}} on {{rack}} posts now: claimed back {{claimed}}, new stock {{minted}}. This cannot be undone here.",
+    "approveMessage": "The stock goes onto {{rack}} now and cannot be undone here.",
     "approvedToast": "Found stock #{{id}} approved — transaction #{{tx}}",
     "rejectTitle": "Reject Found Stock #{{id}}",
-    "rejectMessage": "Nothing is posted. {{name}}, who reported it, reads your reason.",
+    "rejectMessage": "The stock does not change. {{name}}, who reported it, can read this reason.",
     "rejectReason": "Reason",
     "rejectReasonPlaceholder": "e.g. order #900's parcel waiting for its pick — not extra stock",
     "rejectedToast": "Found stock #{{id}} rejected",
@@ -7004,10 +7015,31 @@
     "staffSubtitle": "The founds you reported. Each waits for the warehouse Owner or Admin; you may withdraw yours while it waits.",
     "withdraw": "Withdraw",
     "withdrawTitle": "Withdraw Found Stock #{{id}}",
-    "withdrawMessage": "You reported it. Nothing is posted; say why you take it back.",
+    "withdrawMessage": "The stock does not change. Say why you take this report back.",
     "withdrawnToast": "Found stock #{{id}} withdrawn",
     "rowMenuTitle": "Found #{{id}}",
-    "rowActions": "Found stock actions"
+    "rowActions": "Found stock actions",
+    "subtitleShort": "Found goods, waiting for approval",
+    "staffSubtitleShort": "The founds you reported",
+    "stat": {
+      "waiting": "Waiting",
+      "waitingNote": "Not approved or rejected yet",
+      "report": "From Reports",
+      "reportNote": "Reported from a rack",
+      "count": "From Counts",
+      "countNote": "Its rack is being counted",
+      "order": "From Orders",
+      "orderNote": "A lost order's parcel",
+      "unit": "found"
+    },
+    "pending": {
+      "stats": {
+        "label": "Summary",
+        "reason": "No read of its own yet — the founds waiting are read (200 at most) and counted on the screen."
+      }
+    },
+    "cardHint": "Tap a card to see its details, approve or reject",
+    "cardHintOwn": "Tap a card to see its details or withdraw it"
   },
   "serverError": {
     "canceled": "The request was cancelled.",

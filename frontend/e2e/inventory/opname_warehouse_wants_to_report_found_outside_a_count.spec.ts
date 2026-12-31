@@ -196,12 +196,16 @@ test("Found: the Admin reports two units on the Adjust dialog — nothing posts,
   await page.goto("/inventories/found-stock");
   await expect(page.getByTestId("found-requests-page")).toBeVisible();
   await expect(page.getByTestId("nav-count-/inventories/found-stock")).toHaveText("1");
-  // One request a row (the-found-list-is-a-table): what was found is its own cell.
-  await expect(page.getByTestId(`found-request-units-${state.request}`)).toContainText("2 units");
+  // One request a row (the-found-list-is-a-table): what was found is its own cell — in pcs (the-found-lists-columns).
+  await expect(page.getByTestId(`found-request-units-${state.request}`)).toHaveText("2 pcs");
   // #208: a blocked row draws no Approve at all, the reason stays; Withdraw is in the row's ⋯
   // (context_decision.md#a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click).
   await expect(page.getByTestId(`found-request-approve-${state.request}`)).toHaveCount(0);
-  await expect(page.getByTestId(`found-request-block-${state.request}`)).toContainText("You reported it");
+  // the-found-lists-columns: the reason is a short badge under the status, the whole sentence its tooltip
+  const block = page.getByTestId(`found-request-block-${state.request}`);
+  await expect(block).toHaveText("Your report");
+  await block.hover();
+  await expect(page.getByTestId(`found-request-block-${state.request}-tip`)).toContainText("You reported it");
   await page.getByTestId(`found-request-actions-${state.request}`).click();
   await expect(page.getByTestId(`found-request-reject-${state.request}`)).toHaveText("Withdraw");
   await page.keyboard.press("Escape");

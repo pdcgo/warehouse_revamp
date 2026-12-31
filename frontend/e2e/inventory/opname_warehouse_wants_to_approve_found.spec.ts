@@ -18,14 +18,14 @@ import { asRoot, call, login, signInAs, today } from "../shared/metric_ground";
 //   29 (2 of product X found on rack A · an old lost of 2 product X not found yet · the warehouse owes the selling team)
 //      — 5 received at Rp 10.000, 2 adjusted LOST on rack A (StockAdjust: 3 left, the warehouse owes Rp 20.000).
 //     then: status approved — the answer APPROVED with its transaction; Waiting lists it no more (and the menu count is
-//           gone); the Approved tab's row reads *Approved*, decided by the role's person; its Rincian *Approved by …* and
-//           *Posted in transaction #T*; FoundRequestList APPROVED, decided by them.
+//           gone); the Approved tab's row reads *Approved*, decided *by* the role's person; its Rincian *Approved*, *Decided
+//           … by …* and *Posted in transaction #T*; FoundRequestList APPROVED, decided by them.
 //     then: ready stock of product X on rack A increases by 2 — ready 3 → 5 (ProductStockSummary), rack A 3 → 5
 //           (RackStock and the rack page), the product page's On hand 5.
-//     then: the units claim the old loss, back into its batch at its price — before approving, the row reads *Claimed back
-//           Rp 20.000* and no new stock, the Rincian's one line *Claimed back* · *#<batch> · loss #<problem> of …* · 2 ·
-//           Rp 10.000 · Rp 20.000, the confirm *claimed back Rp 20.000, new stock Rp 0*; after, still the one batch, its
-//           ready 5 at Rp 10.000, its history +2 with 5 after.
+//     then: the units claim the old loss, back into its batch at its price — before approving, the row reads *Loss claim
+//           Rp 20.000* and no new stock, the Rincian's one line *Loss claim* *Batch #<batch>* *Loss #<problem> of …* · 2 ·
+//           Rp 10.000 · Rp 20.000, the confirm (the found, Waiting → Approved) *Loss claim Rp 20.000* and no new stock;
+//           after, still the one batch, its ready 5 at Rp 10.000, its history +2 with 5 after.
 //     then: the warehouse's debt to the selling team decreases — the pair −20.000 → 0, its one new entry a FOUND reversal
 //           +Rp 20.000 on the approve's transaction (*Goods found again · movement #T* on the liability page).
 //   30 (2 of product X found on rack A · an old lost of 2 product X not found yet · the warehouse's debt for the 2 lost
@@ -37,15 +37,15 @@ import { asRoot, call, login, signInAs, today } from "../shared/metric_ground";
 //   31 (2 of product X found on rack A · no old loss · product X's newest batch here at Rp 10.000) — 2 at Rp 8.000,
 //      then 3 at Rp 10.000.
 //     then: a new batch at Rp 10.000 — before, the row reads *New stock Rp 20.000*, no claim, the Rincian's one line *New
-//           stock* · *New batch* · 2 · Rp 10.000 · Rp 20.000; after, a third batch: arrived 2, ready 2, unit cost Rp 10.000
-//           (BatchDetail and its page), the Rincian naming it *New batch #<id>*.
+//           stock* *New batch* · 2 · Rp 10.000 · Rp 20.000; after, a third batch: arrived 2, ready 2, unit cost Rp 10.000
+//           (BatchDetail and its page), the Rincian's line naming it *New stock* *Batch #<id>*.
 //     then: ready stock of product X increases by 2 — 5 → 7 (ProductStockSummary, rack A, the product page's On hand).
 //     then: no debt between the warehouse and the selling team changes — the pair's balance and entries unchanged.
 //   32 (this owner or admin reported it) — the role reported the 2 found on rack A itself (FoundRequestCreate as them).
-//     then: cannot approve their own report — on Found Stock the row's Approve is disabled, *You reported it — another
-//           Owner or Admin approves it.*, its other button reads Withdraw; the Rincian's Approve disabled with the same
-//           words; FoundRequestList marks it OWN_REPORT for them (not for another owner of the warehouse); the server
-//           refuses their FoundRequestApprove; it stays WAITING and ready stays 5.
+//     then: cannot approve their own report — on Found Stock the row has no Approve, its badge *Your report* says why (the
+//           whole *You reported it — another Owner or Admin approves it.* its tooltip), its ⋯ reads Withdraw; the
+//           Rincian's Approve disabled with the same words; FoundRequestList marks it OWN_REPORT for them (not for another
+//           owner of the warehouse); the server refuses their FoundRequestApprove; it stays WAITING and ready stays 5.
 //
 // The ground (root, once): a selling team with an operational account and a category. Per (given, role) a warehouse
 // with its fee, rack A, product X restocked, the role's person, the staff reporter, another owner (given 32) and the given.
@@ -375,14 +375,16 @@ async function openFoundStock(page: Page, b: Ground) {
   const row = page.getByTestId(`found-request-${b.found}`);
   await expect(row).toBeVisible();
   await expect(row.getByTestId("found-request-status-1")).toHaveText("Waiting");
-  await expect(page.getByTestId(`found-request-units-${b.found}`)).toContainText(`${FOUND} units`);
-  await expect(page.getByTestId(`found-request-units-${b.found}`)).toContainText(b.rack.code);
+  // the-found-lists-columns: the units in pcs, the rack its own column
+  await expect(row.getByTestId(`found-request-units-${b.found}`)).toHaveText(`${FOUND} pcs`);
+  await expect(row.getByTestId(`found-request-rack-${b.found}`)).toHaveText(b.rack.code);
   await expect(page.getByTestId("nav-count-/inventories/found-stock")).toHaveText("1");
 
   return row;
 }
 
-// The request's Rincian, opened from its row: its posting lines, each its cells Posts · Batch · Units · Price · Amount.
+// The request's Rincian, opened from its row: its posting lines, each its cells Kind · Units · Price · Amount — the kind
+// cell its kind and its batch, two badges, the loss it claims under them, read as one text (the-found-lists-columns).
 async function openDetail(page: Page, b: Ground): Promise<{ dialog: Locator; cells: string[][] }> {
   await page.getByTestId(`found-request-reported-${b.found}`).click();
   const dialog = page.getByTestId("found-detail");
@@ -390,7 +392,7 @@ async function openDetail(page: Page, b: Ground): Promise<{ dialog: Locator; cel
   await expect(dialog.getByTestId("found-detail-lines")).toBeVisible();
   const rows = dialog.getByTestId("found-detail-lines").locator("tbody tr");
   const cells: string[][] = [];
-  for (let i = 0; i < (await rows.count()); i++) cells.push((await rows.nth(i).locator("td").allInnerTexts()).map((s) => s.trim()));
+  for (let i = 0; i < (await rows.count()); i++) cells.push((await rows.nth(i).locator("td").allTextContents()).map((s) => s.trim()));
 
   return { dialog, cells };
 }
@@ -399,14 +401,32 @@ interface Approved {
   foundRequest?: Found;
   transactionId?: string;
 }
-// WHEN — Approve in the Rincian → the confirm naming what posts → Approve: FoundRequestApprove. Returns the answer.
+// WHEN — Approve in the Rincian → the confirm naming the found, its status move and what posts → Approve:
+// FoundRequestApprove. Returns the answer.
 async function approve(page: Page, b: Ground, dialog: Locator, claimed: number, minted: number): Promise<Approved> {
   await expect(dialog.getByTestId("found-detail-approve")).toBeEnabled();
   await dialog.getByTestId("found-detail-approve").click();
   const confirm = page.getByRole("alertdialog", { name: `Approve Found Stock #${b.found}` });
   await expect(confirm).toBeVisible();
-  await expect(confirm).toContainText(`${FOUND} × ${b.product.name} on ${b.rack.code} posts now`);
-  await expect(confirm).toContainText(new RegExp(`claimed back Rp\\s?${claimed.toLocaleString("id-ID").replace(/\./g, "\\.")}, new stock Rp\\s?${minted.toLocaleString("id-ID").replace(/\./g, "\\.")}\\.`));
+  // the-found-lists-columns (the confirms, an-act-names-its-record-and-its-status-move): the found's identity card — the
+  // product, its rack, its units — and Waiting → Approved, where the message named *2 × <product> on <rack> posts now*.
+  const identity = confirm.getByTestId("found-approve-identity");
+  await expect(identity.getByTestId("found-approve-identity-title")).toHaveText(b.product.name);
+  await expect(identity).toContainText(b.rack.code);
+  await expect(identity.getByTestId("found-approve-identity-status")).toHaveText(`${FOUND} pcs`);
+  await expect(confirm.getByTestId("found-approve-status-from")).toHaveText("Waiting");
+  await expect(confirm.getByTestId("found-approve-status-to")).toHaveText("Approved");
+  await expect(confirm).toContainText(`The stock goes onto ${b.rack.code} now and cannot be undone here.`);
+  // …and what posts, a line per kind with its money (was *claimed back Rp X, new stock Rp Y*): a kind posting Rp 0 draws
+  // no line.
+  for (const [key, kind, amount] of [
+    ["claim", "Loss claim", claimed],
+    ["mint", "New stock", minted],
+  ] as const) {
+    const total = confirm.getByTestId(`found-total-${key}`);
+    if (amount > 0) await expect(total).toHaveText(new RegExp(`^${kind}Rp\\s?${amount.toLocaleString("id-ID").replace(/\./g, "\\.")}$`));
+    else await expect(total).toHaveCount(0);
+  }
   const answer = page.waitForResponse((res) => res.url().includes("FoundRequestService/FoundRequestApprove"));
   await confirm.getByTestId("confirm-action").click();
   const res = await answer;
@@ -504,7 +524,8 @@ test.describe(`${GIVEN} (${CASE[29]})`, () => {
 
       const row = await openFoundStock(page, b);
       // What approving would post, on the row and in the Rincian, before it is approved.
-      await expect(row.getByTestId(`found-request-claimed-${b.found}`)).toHaveText(/^Claimed back Rp\s?20\.000$/);
+      // the-found-lists-columns: the kind a badge, *Loss claim* (was *Claimed back*), its money beside it
+      await expect(row.getByTestId(`found-request-claimed-${b.found}`)).toHaveText(/^Loss claimRp\s?20\.000$/);
       await expect(row.getByTestId(`found-request-minted-${b.found}`)).toHaveCount(0);
       const waiting = (await listed(b.me.token, b.warehouse)).get(b.found);
       const { dialog, cells } = await openDetail(page, b);
@@ -520,11 +541,12 @@ test.describe(`${GIVEN} (${CASE[29]})`, () => {
         expect([num(waiting?.claimedAmount), num(waiting?.mintedAmount)]).toEqual([20000, 0]);
         await expect(dialog).toContainText("If approved");
         expect(cells).toHaveLength(1);
-        expect(cells[0]![0]).toBe("Claimed back");
-        expect(cells[0]![1]).toMatch(new RegExp(`^#${batch} · loss #${problemId} of `));
-        expect(cells[0]![2]).toBe("2");
-        expect(cells[0]![3]).toMatch(RP(10000));
-        expect(cells[0]![4]).toMatch(RP(20000));
+        // the-found-lists-columns: the kind (*Loss claim*, was *Claimed back*) and its batch are two badges in one cell, the
+        // loss it claims under them (was *#<batch> · loss #<problem> of …* a column of its own)
+        expect(cells[0]![0]).toMatch(new RegExp(`^Loss claimBatch #${batch}Loss #${problemId} of `));
+        expect(cells[0]![1]).toBe("2");
+        expect(cells[0]![2]).toMatch(RP(10000));
+        expect(cells[0]![3]).toMatch(RP(20000));
 
         done = await approve(page, b, dialog, 20000, 0);
         // back into ITS batch, at its price: still the one batch, 5 ready at Rp 10.000, the +2 on its own history
@@ -559,11 +581,16 @@ test.describe(`${GIVEN} (${CASE[29]})`, () => {
         const row = page.getByTestId(`found-request-${b.found}`);
         await expect(row).toBeVisible();
         await expect(row.getByTestId("found-request-status-2")).toHaveText("Approved");
-        await expect(page.getByTestId(`found-request-decided-${b.found}`)).toContainText(b.me.name);
+        // the-found-lists-columns: the Decided cell reads when, and *by <who>* under it — its own id
+        await expect(row.getByTestId(`found-request-decided-${b.found}-by`)).toHaveText(`by ${b.me.name}`);
         await expect(page.getByTestId(`found-request-approve-${b.found}`)).toHaveCount(0);
         await page.getByTestId(`found-request-reported-${b.found}`).click();
         const detail = page.getByTestId("found-detail");
-        await expect(detail.getByTestId("found-detail-decided")).toContainText(`Approved by ${b.me.name}`);
+        // the-found-lists-columns: the Rincian says *Approved* in its title's badge, and *Decided … by <who>* (was
+        // *Approved by <who>*)
+        await expect(detail.getByTestId("found-request-status-2")).toHaveText("Approved");
+        await expect(detail.getByTestId("found-detail-decided")).toContainText("Decided");
+        await expect(detail.getByTestId("found-detail-decided")).toContainText(`by ${b.me.name}`);
         await expect(detail).toContainText(`Posted in transaction #${tx}`);
         await expect(detail.getByTestId("found-detail-approve")).toHaveCount(0);
       });
@@ -602,7 +629,8 @@ test.describe(`${GIVEN} (${CASE[30]})`, () => {
       expect(pairBefore.logs.filter((l) => l.sourceType === "LIABILITY_SOURCE_TYPE_LOST_GOOD").map((l) => num(l.amount))).toEqual([-20000]);
 
       const row = await openFoundStock(page, b);
-      await expect(row.getByTestId(`found-request-claimed-${b.found}`)).toHaveText(/^Claimed back Rp\s?20\.000$/);
+      // the-found-lists-columns: *Loss claim* (was *Claimed back*), its money beside it
+      await expect(row.getByTestId(`found-request-claimed-${b.found}`)).toHaveText(/^Loss claimRp\s?20\.000$/);
       const { dialog } = await openDetail(page, b);
       const done = await approve(page, b, dialog, 20000, 0);
       expect(done.foundRequest?.status).toBe("FOUND_REQUEST_STATUS_APPROVED");
@@ -646,7 +674,8 @@ test.describe(`${GIVEN} (${CASE[31]})`, () => {
       const pairBefore = await warehousePair(b);
 
       const row = await openFoundStock(page, b);
-      await expect(row.getByTestId(`found-request-minted-${b.found}`)).toHaveText(/^New stock Rp\s?20\.000$/);
+      // the-found-lists-columns: the kind a badge, its money beside it
+      await expect(row.getByTestId(`found-request-minted-${b.found}`)).toHaveText(/^New stockRp\s?20\.000$/);
       await expect(row.getByTestId(`found-request-claimed-${b.found}`)).toHaveCount(0);
       const waiting = (await listed(b.me.token, b.warehouse)).get(b.found);
       const { dialog, cells } = await openDetail(page, b);
@@ -658,9 +687,10 @@ test.describe(`${GIVEN} (${CASE[31]})`, () => {
         ]);
         expect([num(waiting?.claimedAmount), num(waiting?.mintedAmount)]).toEqual([0, 20000]);
         expect(cells).toHaveLength(1);
-        expect(cells[0]!.slice(0, 3)).toEqual(["New stock", "New batch", "2"]);
-        expect(cells[0]![3]).toMatch(RP(10000));
-        expect(cells[0]![4]).toMatch(RP(20000));
+        // the-found-lists-columns: the kind and its batch, two badges in one cell — *New batch* until it is minted
+        expect(cells[0]!.slice(0, 2)).toEqual(["New stockNew batch", "2"]);
+        expect(cells[0]![2]).toMatch(RP(10000));
+        expect(cells[0]![3]).toMatch(RP(20000));
 
         done = await approve(page, b, dialog, 0, 20000);
         const ids = await batchIds(b.me.token, b.warehouse, b.product.id);
@@ -668,10 +698,11 @@ test.describe(`${GIVEN} (${CASE[31]})`, () => {
         expect(minted).toHaveLength(1);
         const m = await batchOf(b, minted[0]!);
         expect([num(m.arrived), num(m.ready), num(m.unitCost)]).toEqual([2, 2, 10000]);
-        // the Rincian of the approved request names the new batch
+        // the Rincian of the approved request names the new batch — the-found-lists-columns: its line's kind *New stock*
+        // and its batch *Batch #<id>* (was *New batch #<id>*)
         await page.goto("/inventories/found-stock?status=approved");
         await page.getByTestId(`found-request-reported-${b.found}`).click();
-        await expect(page.getByTestId("found-detail").getByTestId("found-detail-lines")).toContainText(`New batch #${minted[0]}`);
+        await expect(page.getByTestId("found-detail").getByTestId("found-detail-line-0").locator("td").first()).toHaveText(`New stockBatch #${minted[0]}`);
         await page.goto(`/inventories/batches/${minted[0]}`);
         await expect(page.getByTestId("batch-detail-unit-cost")).toContainText("Rp 10.000");
         await expect(page.getByTestId("batch-detail-arrived")).toHaveText("2");
@@ -711,7 +742,14 @@ test.describe(`${GIVEN} (${CASE[32]})`, () => {
         // #208: a blocked row draws no Approve at all, the reason stays; Withdraw is in the row's ⋯
         // (context_decision.md#a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click).
         await expect(page.getByTestId(`found-request-approve-${b.found}`)).toHaveCount(0);
-        await expect(page.getByTestId(`found-request-block-${b.found}`)).toHaveText(own);
+        // the-found-lists-columns: the reason is a short badge under the status, *Your report* (was the whole sentence);
+        // the whole sentence is the badge's tooltip
+        const block = row.getByTestId(`found-request-block-${b.found}`);
+        await expect(block).toHaveText("Your report");
+        await block.hover();
+        const tip = page.getByTestId(`found-request-block-${b.found}-tip`);
+        await expect(tip).toBeVisible();
+        await expect(tip).toHaveText(own);
         await page.getByTestId(`found-request-actions-${b.found}`).click();
         await expect(page.getByTestId(`found-request-reject-${b.found}`)).toHaveText("Withdraw");
         await expect(page.getByTestId(`found-request-approve-${b.found}-menu`)).toHaveCount(0);

@@ -71,7 +71,7 @@ import { asRoot, call, login, root, signInAs, today } from "../shared/metric_gro
 //   35 (found report of 2 product X on rack A waiting · the count found product X on rack A 2 over) — the counter
 //      reported 2 found on rack A before the count (FoundRequestCreate, waiting); counted 7 of the book's 5.
 //     then: found report closed, settled by the count — the request SETTLED_BY_COUNT by this count, decided by the
-//           role's person; Found Stock › All shows *Settled by count* and *Settled by count #N*, Waiting lists it no more;
+//           role's person; Found Stock › All shows *Settled by count* and a link *by count #N*, Waiting lists it no more;
 //     then: ready stock of product X rises by 2 once, through the count, not again through the report — 5 → 7, one new
 //           batch of 2; approving the request after is refused and ready stays 7, two batches.
 //
@@ -1016,7 +1016,11 @@ test.describe(`${GIVEN} (${CASE[35]})`, () => {
         await page.goto("/inventories/found-stock?status=all");
         const row = page.getByTestId(`found-request-${b.found}`);
         await expect(row.getByTestId("found-request-status-4")).toHaveText("Settled by count");
-        await expect(page.getByTestId(`found-request-settled-link-${b.found}`)).toHaveText(`Settled by count #${b.session}`);
+        // the-found-lists-columns: the status column says *Settled by count*; the Decided cell's link to the count reads
+        // *by count #N* (was *Settled by count #N*)
+        const link = row.getByTestId(`found-request-settled-link-${b.found}`);
+        await expect(link).toHaveText(`by count #${b.session}`);
+        await expect(link).toHaveAttribute("href", `/inventories/opname/sessions/${b.session}`);
         const listed = page.waitForResponse((res) => res.url().includes("FoundRequestService/FoundRequestList"));
         await page.goto("/inventories/found-stock");
         await listed;

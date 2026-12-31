@@ -1,14 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Text } from "@chakra-ui/react";
-import { expect, waitFor, within } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 
 import { batchAsCreatedForStory } from "../../../../.storybook/batchStub";
-import { LocationProbe, asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import i18n from "../../../i18n/config";
 import { userEvent } from "../../../lib/userEventStory";
-import { SellingBatchesPage } from "../index";
+import { SELLING_BATCHES_META, loaded } from "./kit";
 
 // PRODUK ▸ BATCH — WHERE A BATCH IS CREATED, AND HOW A CREATED ONE READS (the-selling-owner-creates-a-batch, point 5 parts 1
 // and 3, A): *Buat Batch* at the right of the title for the selling Owner and up, its icon alone on a phone; after Terima
@@ -21,44 +19,17 @@ import { SellingBatchesPage } from "../index";
 
 const CREATED = 7003n;
 
-// Built ONCE, at module scope — a router built inside `render` is a fresh history on every re-render (pageStory.tsx).
-const Routed = routedPage(
-  [
-    {
-      path: "/products/batches",
-      element: (
-        <>
-          <SellingBatchesPage createBatchTo="/products/batches/new" />
-          <LocationProbe hidden />
-        </>
-      ),
-    },
-    marker("/products/batches/new", "at-create-batch"),
-    { path: "/inventories/restock/:requestId", element: <Text data-testid="at-restock-detail">at-restock-detail</Text> },
-  ],
-  "/products/batches",
-);
-
 const meta = {
   title: "Pages/Selling/Products/Batches/List/Create Batch",
-  component: Routed,
-  // No "padded" layout: a page story is framed by its shell's gutter (a-page-story-has-its-shells-gutter).
-  parameters: { signedIn: true, dataRouter: true },
+  ...SELLING_BATCHES_META,
   beforeEach: () => {
-    asTeam(15n)();
-    asRole(Role.SELLING_OWNER)();
+    SELLING_BATCHES_META.beforeEach();
     batchAsCreatedForStory(CREATED, CREATED);
   },
 } satisfies Meta;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-async function loaded(canvasElement: HTMLElement) {
-  const canvas = within(canvasElement);
-  await canvas.findByTestId("selling-batches-row-7003", {}, { timeout: 5000 });
-  return canvas;
-}
 
 /**
  * THE OWNER'S LIST — *Buat Batch* at the right of the title, the brand fill with its plus (the *Restok Baru* look), level

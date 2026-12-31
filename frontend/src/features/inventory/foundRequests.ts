@@ -4,6 +4,7 @@ import { foundRequestClient } from "../../api/clients";
 import { key, listQuery } from "../../api/queryClient";
 import {
   type FoundRequest,
+  FoundRequestApproveBlock,
   FoundRequestListDataType,
   type FoundRequestListResponse,
   FoundRequestStatus,
@@ -122,6 +123,42 @@ export function useFoundWaitingCount(teamId: bigint | undefined, enabled: boolea
       });
 
       return Number(res.pageInfo?.totalItems ?? 0n);
+    },
+  });
+}
+
+/** The founds waiting, by where each came from; the three parts add up to `waiting`. */
+export interface FoundWaitingSources {
+  waiting: number;
+  /** Reported at a rack — neither of the two below. */
+  report: number;
+  /** A stock count holds the product on that rack now. */
+  count: number;
+  /** A lost order's parcel. */
+  order: number;
+}
+
+/**
+ * WHAT WAITS, BY WHERE IT CAME FROM — the list's summary. No read counts them, so the waiting ones are read (the newest 200,
+ * one page's most) and counted here (an-interim-read-is-marked). Under `key.foundRequests`, as the list.
+ */
+export function useFoundWaitingSources(teamId: bigint | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: key.foundRequests(teamId, { waitingSources: true }),
+    enabled: enabled && teamId !== undefined,
+    queryFn: async (): Promise<FoundWaitingSources> => {
+      const res = await foundRequestClient.foundRequestList({
+        teamId: teamId!,
+        filter: { status: FoundRequestStatus.WAITING },
+        dataRequest: [FoundRequestListDataType.REQUEST],
+        page: { page: 1, limit: 200 },
+      });
+      const waiting = Number(res.pageInfo?.totalItems ?? 0n);
+      const requests = foundRequestsFromList(res);
+      const order = requests.filter((r) => r.orderId > 0n).length;
+      const count = requests.filter((r) => r.orderId === 0n && r.block === FoundRequestApproveBlock.BEING_COUNTED).length;
+
+      return { waiting, report: waiting - order - count, count, order };
     },
   });
 }

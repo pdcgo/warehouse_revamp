@@ -1137,6 +1137,12 @@ function enteredAt(o: (typeof orders)[number], status: OrderStatus): bigint {
       ? o.status === OrderStatus.RETURN_COMPLETED
       : status !== OrderStatus.COMPLETED && (LINE_RANK[o.status] ?? 0) > (LINE_RANK[status] ?? 99);
 
+  // A return already accepted waited before that, never after: a story reads a fixture of any status as accepted, and its
+  // own status date is often earlier than the six days a return takes.
+  if (passed && status === OrderStatus.RETURN && o.statusAtUnix < o.createdAtUnix + BigInt(STATUS_OFFSET[status] ?? 0)) {
+    return (o.createdAtUnix + o.statusAtUnix) / 2n;
+  }
+
   return passed ? o.createdAtUnix + BigInt(STATUS_OFFSET[status] ?? 0) : 0n;
 }
 

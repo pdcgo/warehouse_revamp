@@ -16,6 +16,7 @@ import { DESKTOP, SELLING_META as INBOUND_SELLING_META, sellingAt as inboundSell
 import { fitsTheScreen } from "../../../features/warehouseTransfer/storyPhone";
 import { holdCard, holdForActs } from "../../../lib/holdStory";
 import { userEvent } from "../../../lib/userEventStory";
+import { loaded } from "./kit";
 
 // BOTH CUSTOM-SHIPMENT LISTS — A ROW'S ACTS ARE ITS MENU (backlog #207,
 // a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click). None of a parcel's acts on these lists is the
@@ -46,12 +47,6 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-async function loaded(canvasElement: HTMLElement, first = "custom-shipment-row-801") {
-  const canvas = within(canvasElement);
-  await canvas.findByTestId(first, {}, { timeout: 4000 });
-  return canvas;
-}
 
 /** The colour reads as red — the error tone's foreground, whatever the exact shade. */
 const isRed = (el: HTMLElement) => {
@@ -110,7 +105,7 @@ export const SellingEditCost: Story = {
   },
 };
 
-/** BATALKAN — last on 801's menu, after a rule, in red; it opens the cancel's confirm (the write: index.stories). */
+/** BATALKAN — last on 801's menu, after a rule, in red; it opens the cancel's confirm (the write: *a row cancels from its menu*, below). */
 export const SellingCancelIsLastAndRed: Story = {
   name: "Selling — Batalkan last, red, after a rule",
   play: async ({ canvasElement }) => {
@@ -129,6 +124,56 @@ export const SellingCancelIsLastAndRed: Story = {
     await pickRowMenuItem(menu, "custom-shipment-action-cancel-801");
     await waitFor(() => expect(screen.getByTestId("confirm-action")).toBeVisible(), { timeout: 5000 });
     await expect(canvas.queryByTestId("custom-shipment-detail-page")).toBeNull();
+  },
+};
+
+// THE ROW'S ⋯ OFFERS WHAT THE STEP ALLOWS (sellingActions), after Ubah Tag: a requested parcel — Edit Shipping Cost, whoever
+// pays, then Cancel, last after a rule; a picked one — Edit Shipping Cost (no cancel once the goods are in the basket); a
+// handed-over one — Ubah Tag alone.
+export const EachRowOffersWhatItsStepAllows: Story = {
+  name: "Selling — each row offers what its step allows",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const order = async (id: string) => {
+      const { menu } = await rightClickRow(canvas.getByTestId(`custom-shipment-row-${id}`), `custom-shipment-row-menu-${id}`);
+      const ids = rowMenuOrder(menu);
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByTestId(`custom-shipment-row-menu-${id}`)).toBeNull());
+      return ids;
+    };
+
+    await expect(await order("801")).toEqual([
+      "custom-shipment-row-menu-801-title",
+      "custom-shipment-action-edit-tags-801",
+      "custom-shipment-action-edit-cost-801",
+      "custom-shipment-row-menu-801-rule",
+      "custom-shipment-action-cancel-801",
+    ]);
+    await expect(await order("802")).toEqual([
+      "custom-shipment-row-menu-802-title",
+      "custom-shipment-action-edit-tags-802",
+      "custom-shipment-action-edit-cost-802",
+    ]);
+    await expect(await order("804")).toEqual(["custom-shipment-row-menu-804-title", "custom-shipment-action-edit-tags-804"]);
+  },
+};
+
+// A CANCEL FROM THE ROW'S MENU — the server's write, and the list re-reads: 801 moves to Cancelled where it stands.
+export const ARowCancelsFromItsMenu: Story = {
+  name: "Selling — a row cancels from its menu",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    const { menu } = await rightClickRow(canvas.getByTestId("custom-shipment-row-801"), "custom-shipment-row-menu-801");
+    await pickRowMenuItem(menu, "custom-shipment-action-cancel-801");
+    await userEvent.click(await screen.findByTestId("confirm-action"));
+
+    await waitFor(() =>
+      expect(within(canvas.getByTestId("custom-shipment-row-801")).getByTestId("custom-shipment-status-cancelled")).toBeVisible(),
+    );
+    await expect(customShipmentScenario.calls.filter((c) => c.rpc === "CustomShipmentCancel").map((c) => c.req)).toEqual([
+      expect.objectContaining({ teamId: 12n, id: 801n }),
+    ]);
   },
 };
 

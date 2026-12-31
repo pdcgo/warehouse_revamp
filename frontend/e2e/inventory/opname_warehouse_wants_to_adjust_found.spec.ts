@@ -329,7 +329,11 @@ test.describe(`${GIVEN} (${CASE})`, () => {
         // #208: a blocked row draws no Approve at all, the reason stays; Withdraw is in the row's ⋯
         // (context_decision.md#a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click).
         await expect(page.getByTestId(`found-request-approve-${id}`)).toHaveCount(0);
-        await expect(page.getByTestId(`found-request-block-${id}`)).toContainText("You reported it");
+        // the-found-lists-columns: why Setujui is off is a short badge under the status, the whole sentence its tooltip
+        const block = page.getByTestId(`found-request-block-${id}`);
+        await expect(block).toHaveText("Your report");
+        await block.hover();
+        await expect(page.getByTestId(`found-request-block-${id}-tip`)).toContainText("You reported it");
         await page.getByTestId(`found-request-actions-${id}`).click();
         await expect(page.getByTestId(`found-request-reject-${id}`)).toHaveText("Withdraw");
         await expect(page.getByTestId(`found-request-approve-${id}-menu`)).toHaveCount(0);
@@ -367,8 +371,9 @@ test.describe(`${GIVEN} (${CASE})`, () => {
           await page.goto("/inventories/found-stock");
           const row = page.getByTestId(`found-request-${id}`);
           await expect(row.getByTestId("found-request-status-1")).toHaveText("Waiting");
-          await expect(page.getByTestId(`found-request-units-${id}`)).toContainText("2 units");
-          await expect(page.getByTestId(`found-request-units-${id}`)).toContainText(b.rack.code);
+          // the-found-lists-columns: the units in pcs, the rack its own column
+          await expect(page.getByTestId(`found-request-units-${id}`)).toHaveText("2 pcs");
+          await expect(page.getByTestId(`found-request-rack-${id}`)).toHaveText(b.rack.code);
 
           // Ready stock the same: 5 ready, rack A 5, the one batch — and on the sender's own screens.
           expect(await readyOf(b)).toBe(5);

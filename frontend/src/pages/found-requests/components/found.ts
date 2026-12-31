@@ -48,17 +48,3 @@ export function blockTextOf(r: FoundRequest, t: TFunction): string {
       return "";
   }
 }
-
-/** The decided line — who approved, rejected, withdrew or closed it by a count's finalize, and when. */
-export function decidedTextOf(r: FoundRequest, t: TFunction, name: string, when: string): string {
-  const key =
-    r.status === FoundRequestStatus.APPROVED
-      ? "foundRequest.card.approved"
-      : r.status === FoundRequestStatus.SETTLED_BY_COUNT
-        ? "foundRequest.card.settledBy"
-        : isWithdrawn(r)
-          ? "foundRequest.card.withdrawn"
-          : "foundRequest.card.rejected";
-
-  return t(key, { name, when });
-}

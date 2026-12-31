@@ -65,6 +65,7 @@ and priced, is the business record: [batch.md](../../business/inventory/batch.md
 | [a-phones-expiry-card-stands-tall](#a-phones-expiry-card-stands-tall) | on a phone the batch list's Kedaluwarsa figure stands two rows high at the right |
 | [a-placement-is-a-line-of-a-list](#a-placement-is-a-line-of-a-list) | on a batch's page Penempatan is a list, not a table — the rack's pill, its last count, how many |
 | [the-create-batch-prototype-is-accepted](#the-create-batch-prototype-is-accepted) | the create-batch prototype (#559) is accepted as drawn: the button on Produk ▸ Batch, the trimmed form page, the teal Buat Batch badge on the restock lists and as the batch source, both refusal words; #561 builds it live |
+| [the-selling-batch-strip-is-one-line](#the-selling-batch-strip-is-one-line) | on the selling team's Batch list the expiry filter folds behind Filter, so the strip is one line on a laptop with Reset at its end; what is folded is named under it |
 
 ## the-batches-follow-the-screen-rules
 
@@ -1580,3 +1581,30 @@ In the live row, *Tiba* is the moment of creation, by the Owner who created it.
 ⛔ Not built — backlog #561, after #560's green.
 
 ✅ **Built 2026-12-29 — backlog #561** (the live screens, on #560's server). *Buat Batch* on *Produk ▸ Batch* (the Owner and up, `canCreateBatch`) opens `/products/batches/new` — `pages/batch-create`, the restock form in its created-batch mode — which sends `RestockRequestCreate` with `kind CREATE_BATCH`, no paying account and no parcel, each line's `price_unit` as typed, then says *Batch dibuat — menunggu Terima di gudang* and goes back to *Produk ▸ Batch*. The open-loss notice under a line reads `CreatedBatchOpenLosses` (one read per warehouse and product set, `useCreatedBatchOpenLosses`). Both restock lists draw the teal badge over *tanpa pengiriman* from `RestockRequest.kind`; both batch lists, the phone card and both batch pages' pill draw *Buat Batch #N* from `StockBatch.origin`. The optional props and the story stand-ins (`createBatchStory.ts`) are gone: the stories feed a created batch through the stubs (`restockAsCreatedBatchForStory`, `batchAsCreatedForStory`). The two refusal strings carry the accepted words. ⚠ my spec, the owner may correct it: (1) the selling Admin or CS, or a monitored team, opening `/products/batches/new` lands on *Produk ▸ Batch*; (2) a created batch's ⋯ (list and page) offers *Ubah Baris* and *Batalkan* to the Owner and up while it waits at *Tiba*, nothing to anyone else; its edit is the restock's edit route in the created-batch mode — title *Ubah Buat Batch*, lines at their stored unit price, the arrived lines' rules kept, its banner and hints naming no box or payment; (3) its cancel asks no money question — *Batalkan Buat Batch #N* and *Tidak ada uang yang kembali — batch ini tidak membayar apa pun.*; (4) what the server refuses on a created batch is not drawn — *Catat Resolusi* (*Tandai Selesai* stays) and the Terima page's courier's-charge part; (5) the notice names the warehouse from the warehouse picker's own list, and also shows on the edit; (6) the ledgers name its movement *Buat Batch* (green, units in), offered in the *Kegiatan* filter after *Diterima*.
+
+## the-selling-batch-strip-is-one-line
+
+> Owner, 2026-12-31 — as understood: start the selling team's Batch list again, and accept it as drawn.
+
+```
+before, at 1366                                                    now
+[⌕ …   ⚠1] [Semua gudang ⌄] [Semua kedaluwarsa ⌄ ⚠2] [Tiba ⌄ ⚠3]   [⌕ …        ⚠1] [Semua gudang ⌄] [Tiba ⌄ ⚠2] [⚙ Filter] [↺ Reset]
+[↺ Reset]                          ← alone on a second line        Filter aktif  (Kedaluwarsa: ≤ 30 hari ×)
+```
+
+```mermaid
+flowchart LR
+  S["the strip"] --> K["search · warehouse · dates"]
+  S --> P["Filter ⚠3 — the expiry as chips, a draft until Terapkan"]
+  P --> L["named under the strip, with its own ×"]
+```
+
+| | |
+| --- | --- |
+| the panel | [retur-filters-are-the-order-lists](returns_decision.md#retur-filters-are-the-order-lists)'s: chips, Reset and Terapkan at its foot |
+| a phone | the sheet as before; the warehouse, the dates and the expiry picked in it are named under the search |
+| the search | `SettledSearch`: the page reads the word once typing pauses |
+| the marks | in reading order now — search 1, dates 2, expiry 3, the expiring card 4 |
+| unchanged | the row and the phone card: they are the warehouse list's too (`BatchRowCells`) |
+| the warehouse's list | keeps the expiry on its strip, where Reset still wraps on a laptop — not asked |
+| pinned by | *Pages/Selling/Products/Batches/List/Filters* |

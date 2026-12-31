@@ -31,14 +31,16 @@ import { NotImplemented } from "../../features/pending/NotImplemented";
 import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
 import { CompactActions } from "../../components/chrome/CompactActions";
 import { RowMenu, RowMenuDots, type RowMenuItem } from "../../components/chrome/RowMenu";
-import { FilterBar, FilterField, FilterSearch } from "../../components/chrome/FilterBar";
+import { type AppliedFilter, FilterBar, FilterField, FilterMore, SettledSearch } from "../../components/chrome/FilterBar";
+import { FilterChips } from "../../components/chrome/FilterChips";
+import { FilterGroup } from "../../components/chrome/FilterPanel";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { HoldHint } from "../../components/chrome/HoldHint";
 import { TeamSelect } from "../../components/teams/TeamSelect";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
-import { ALL_DATES, DateRangePicker, isAllDates } from "../../components/datetime/DateRangePicker";
+import { ALL_DATES, dateRangeLabel, DateRangePicker, isAllDates } from "../../components/datetime/DateRangePicker";
 import { useIsMobile } from "../../layouts/shell";
 import { fromHere } from "../../lib/cameFrom";
 import { formatRupiah } from "../../lib/money";
@@ -67,24 +69,24 @@ function Marked({ children, mark }: { children: ReactNode; mark: ReactNode }) {
   );
 }
 
-// SellingBatchesPage is a SELLING team's Batch list (owner: *"di selling product ada batch"*, then *"halaman yang mirip
-// dengan batch di gudang"*, the-selling-team-has-a-batch-list) — every delivery of the team's goods, in every warehouse
-// holding them, under Produk beside My Product, Discover and Bundles. The warehouse's own list (BatchesPage) drawn for the
-// team that OWNS the goods: whose goods is always this team, so the Tim column and filter become the WAREHOUSE; the racks
-// are the warehouse's, so there is no Rak column; the row's ⋯ is the owner's act on a batch, Koreksi Harga, never the
-// warehouse's four adjust reasons; and a row opens the batch's page drawn for this team (SellingBatchDetailPage) — the
-// warehouse's batch page is the warehouse's.
+// SellingBatchesPage is a SELLING team's Batch list (the-selling-team-has-a-batch-list) — every delivery of the team's
+// goods, in every warehouse holding them, under Produk beside My Product, Discover and Bundles. The warehouse's own list
+// (BatchesPage) drawn for the team that OWNS the goods: whose goods is always this team, so the Tim column and filter become
+// the WAREHOUSE; the racks are the warehouse's, so there is no Rak column; the row's ⋯ is the owner's act on a batch, Koreksi
+// Harga, never the warehouse's four adjust reasons; and a row opens the batch's page drawn for this team
+// (SellingBatchDetailPage) — the warehouse's batch page is the warehouse's.
 //
 //   Batch ⓘ
 //   Stok tim ini yang masuk bersamaan dengan harga yang sama — … di gudang mana pun.
 //   [⚠ Belum tersedia (4) ⌄]                                                       ← what it cannot do yet
 //   [Batch 82] [Nilai siap Rp 59.576.190] [Kedaluwarsa ≤ 30 hari ⚠4  0]
-//   [⌕ Cari batch, restok, resi, produk ⚠1] [🏭 Semua gudang ⌄] [⧗ Semua kedaluwarsa ⌄ ⚠2] [📅 Tiba ⌄ ⚠3] [↺ Reset]
+//   [⌕ Cari batch, restok, resi, produk    ⚠1] [🏭 Semua gudang ⌄] [📅 Tiba · Semua tanggal ⌄ ⚠2] [⚙ Filter] [↺ Reset]
+//   Filter aktif  (Kedaluwarsa: ≤ 30 hari ×)                                       ← the expiry, folded behind Filter ⚠3
 //          Asal           Gudang         Produk             Tiba              Siap      Biaya/pcs  Nilai siap   ⋯
 //   #7003  Restok #7003   Gudang Pusat   Minyak Goreng …    5 Okt 13:05       24        Rp 46.500  Rp 1.116.000
 //          (🚚 Restok)    [WH-01]        SL-03-ANG-001 ⧉    (⧗ 5 Okt 2027)    Tersedia
 //
-// On a phone the filters are a sheet and each batch is a block.
+// On a phone the filters are a sheet, what they hold named under the search, and each batch is a block.
 //
 // BUAT BATCH AT THE RIGHT OF THE TITLE (the-selling-owner-creates-a-batch, point 5 part 1, A) — the restock list's *Restok
 // Baru* look (brand, the theme's 36 px, the plus), its icon alone on a phone; for the selling Owner and up only
@@ -96,7 +98,7 @@ export function SellingBatchesPage({ createBatchTo }: { createBatchTo?: string }
   const { current } = useTeam();
   const navigate = useNavigate();
   const location = useLocation();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const isMobile = useIsMobile();
   const money = useBatchMoney();
 
@@ -147,7 +149,49 @@ export function SellingBatchesPage({ createBatchTo }: { createBatchTo?: string }
       setDateField(BatchDateField.ARRIVED);
     });
 
-  // A ROW OPENS ITS BATCH'S PAGE (owner: *"sesuaikan juga detailnya"*) — this team's, SellingBatchDetailPage — carrying
+  // THE EXPIRY IS BEHIND THE FILTER BUTTON (the-selling-batch-strip-is-one-line), so the strip stays one line on a laptop —
+  // the search, the warehouse and the dates are the ones reached for every visit. Its panel is a draft (a chip changes
+  // nothing until Terapkan), and what it applied is named under the strip, with an × that sets it back.
+  const [expiryDraft, setExpiryDraft] = useState<BatchExpiryFilter>(BatchExpiryFilter.UNSPECIFIED);
+  const expiryOptions = [
+    { value: BatchExpiryFilter.EXPIRING_SOON, label: t("batches.expirySoon") },
+    { value: BatchExpiryFilter.NO_EXPIRY, label: t("batches.expiryNone") },
+  ];
+  const applied: AppliedFilter[] = [
+    // On a phone the warehouse and the dates are in the sheet too, so the line under the search names them as well.
+    ...(isMobile && warehouseId !== 0n
+      ? [
+          {
+            id: "warehouse",
+            group: t("sellingBatches.colWarehouse"),
+            label: warehouseName(warehouseId),
+            onRemove: () => refilter(() => setWarehouseId(0n)),
+          },
+        ]
+      : []),
+    ...(isMobile && !isAllDates(dateRange)
+      ? [
+          {
+            id: "date",
+            group: t(dateField === BatchDateField.EXPIRING ? "batches.dateExpiring" : "batches.dateArrived"),
+            label: dateRangeLabel(dateRange, t, i18n.language),
+            onRemove: () => refilter(() => setDateRange(ALL_DATES)),
+          },
+        ]
+      : []),
+    ...(expiry !== BatchExpiryFilter.UNSPECIFIED
+      ? [
+          {
+            id: "expiry",
+            group: t("batches.expiryLabel"),
+            label: expiryOptions.find((o) => o.value === expiry)?.label ?? "",
+            onRemove: () => refilter(() => setExpiry(BatchExpiryFilter.UNSPECIFIED)),
+          },
+        ]
+      : []),
+  ];
+
+  // A ROW OPENS ITS BATCH'S PAGE (a-selling-teams-batch-has-its-own-page) — this team's, SellingBatchDetailPage — carrying
   // this list, so its back returns here with the filters (a-form-returns-where-it-was-opened). The address names the
   // batch's product too: the page reads the batch through its product's batches.
   const open = (b: StockBatch) =>
@@ -346,7 +390,7 @@ export function SellingBatchesPage({ createBatchTo }: { createBatchTo?: string }
 
       {/* THE FIGURES over the whole filtered set (a-list-summary-is-the-order-lists-card-strip) — how many batches, what
           their ready units are worth, and the warehouse list's third card, how many expire within 30 days: a 0 standing in,
-          marked (owner: *"pasang, tapi 0 saja"*, pending: expiringCount). */}
+          marked (pending: expiringCount). */}
       <BatchSummary
         list="selling-batches"
         count={loading ? "—" : total.toString()}
@@ -355,12 +399,19 @@ export function SellingBatchesPage({ createBatchTo }: { createBatchTo?: string }
         expiringMark={<NotImplemented list={SELLING_BATCHES_PENDING} id="expiringCount" />}
       />
 
-      {/* THE SHARED FILTER STRIP, the warehouse list's — the search filling the strip, Reset at its end
-          (a-list-search-fills-the-strip-and-reset-ends-it); on a phone the rest are a sheet. */}
-      <FilterBar testId="selling-batches-filter" active={filtering > 0} count={filtering} onClear={clearFilters} reset>
-        <FilterSearch
-          value={search}
-          onChange={(value) => refilter(() => setSearch(value))}
+      {/* THE SHARED FILTER STRIP — the search filling the strip, Reset at its end (a-list-search-fills-the-strip-and-reset-
+          ends-it), the expiry folded behind Filter so the strip never breaks into a second line; on a phone all but the
+          search are a sheet. */}
+      <FilterBar
+        testId="selling-batches-filter"
+        active={filtering > 0}
+        count={filtering}
+        applied={applied}
+        onClear={clearFilters}
+      >
+        <SettledSearch
+          word={search}
+          onSearch={(word) => refilter(() => setSearch(word))}
           placeholder={t("batches.searchPlaceholder")}
           testId="selling-batches-search"
           fill
@@ -379,11 +430,6 @@ export function SellingBatchesPage({ createBatchTo }: { createBatchTo?: string }
             onChange={(id) => refilter(() => setWarehouseId(id))}
           />
         </FilterField>
-        <FilterField w="16rem" testId="selling-batches-expiry-field">
-          <Marked mark={<NotImplemented list={SELLING_BATCHES_PENDING} id="expiry" />}>
-            <ExpirySelect value={expiry} onChange={(v) => refilter(() => setExpiry(v))} />
-          </Marked>
-        </FilterField>
         <FilterField w="auto">
           <Marked mark={<NotImplemented list={SELLING_BATCHES_PENDING} id="dateRange" />}>
             <DateRangePicker
@@ -400,6 +446,38 @@ export function SellingBatchesPage({ createBatchTo }: { createBatchTo?: string }
             />
           </Marked>
         </FilterField>
+        <FilterMore
+          count={expiry === BatchExpiryFilter.UNSPECIFIED ? 0 : 1}
+          onOpen={() => setExpiryDraft(expiry)}
+          onApply={() => refilter(() => setExpiry(expiryDraft))}
+          onReset={() => setExpiryDraft(BatchExpiryFilter.UNSPECIFIED)}
+        >
+          {isMobile ? (
+            // A PHONE'S SHEET — the picker, applied as it changes (a-phone-filters-from-a-sheet).
+            <FilterField testId="selling-batches-expiry-field">
+              <Marked mark={<NotImplemented list={SELLING_BATCHES_PENDING} id="expiry" />}>
+                <ExpirySelect value={expiry} onChange={(v) => refilter(() => setExpiry(v))} />
+              </Marked>
+            </FilterField>
+          ) : (
+            // A DESKTOP'S PANEL — every answer a chip, the pick the draft until Terapkan.
+            <FilterGroup
+              label={t("batches.expiryLabel")}
+              mark={<NotImplemented list={SELLING_BATCHES_PENDING} id="expiry" />}
+              testId="selling-batches-expiry-field"
+            >
+              <FilterChips
+                value={expiryDraft}
+                all={BatchExpiryFilter.UNSPECIFIED}
+                allLabel={t("common.all")}
+                options={expiryOptions}
+                ariaLabel={t("batches.expiryLabel")}
+                onChange={setExpiryDraft}
+                testId="selling-batches-expiry-chip"
+              />
+            </FilterGroup>
+          )}
+        </FilterMore>
       </FilterBar>
 
       {query.isError && (

@@ -21,10 +21,13 @@ and not on the warehouse order list, is
 | [the-return-summary-is-the-restocks-five-cards](#the-return-summary-is-the-restocks-five-cards) | Terima Retur's summary is Terima Restok's five cards — the same component (`BoxStatCards`), words and colouring: *Produk* (the lead), *Datang*, *Baik* with its racks, *Rusak* · *dibuang*, *Kurang* — then *Label dicetak* with a borrowed line · 🔄 2026-12-16: Baik, Rusak and Kurang's figures in their tone when above 0 ([a-box-cards-figure-is-coloured-when-there-is-one](restock_decision.md#a-box-cards-figure-is-coloured-when-there-is-one)) — 🔄 2026-12-24: [terima-retur-is-terimas-own-body](#terima-retur-is-terimas-own-body) |
 | [a-retur-row-opens-the-order-terima-is-its-button](#a-retur-row-opens-the-order-terima-is-its-button) | every Retur row opens the order's page — a waiting one too — where its Retur section reads it ([the-warehouse-order-page-has-a-retur-section](warehouse_order_detail_decision.md#the-warehouse-order-page-has-a-retur-section)); the accept page opens only from a button: the row's *Terima*, the order page's *Terima Retur*, the header's *Terima Retur* · 🔄 the row opens the return's own address now ([a-return-has-its-own-address](#a-return-has-its-own-address)) |
 | [a-return-has-its-own-address](#a-return-has-its-own-address) | a return is read at its own address, `/inbound/returns/:id` — the warehouse order page mounted as the return's: *Retur #101*, Retur leading the sections, Back to Retur's list, the menu on Retur; what every Retur row opens. An order that is not a return, asked there, lands on its order page — 🔄 2026-12-11 `/inventories/returns/:id`, [the-routes-are-back-under-inventories](context_decision.md#the-routes-are-back-under-inventories) — 🔄 2026-12-24: the address holds a page of its own now, not the order's — [a-return-page-folds-what-the-door-does-not-read](#a-return-page-folds-what-the-door-does-not-read) |
-| [the-retur-lists-columns](#the-retur-lists-columns) | Retur's table in the restock list's order — the seller, the parcel, the order id, the customer, the goods as the restock's; no shop, no *Jumlah*; two cards over it |
+| [the-retur-lists-columns](#the-retur-lists-columns) | Retur's table in the restock list's order — the seller, the parcel, the order id, the customer, the goods as the restock's; no shop, no *Jumlah*; two cards over it — 🔄 2026-12-31: a late row and its age are red, and a line under the cards says what narrows them, [the-cards-count-the-returns-not-the-tabs](#the-cards-count-the-returns-not-the-tabs) |
 | [a-return-page-folds-what-the-door-does-not-read](#a-return-page-folds-what-the-door-does-not-read) | a return's own page: the restock's table of goods; Kiriman and Info show what the door looks at and fold the rest — nothing folded on a phone |
 | [terima-retur-is-terimas-own-body](#terima-retur-is-terimas-own-body) | Terima Retur is the accept page the restocks, transfers and parcels share, with a return's own cards, labels and confirm lines |
 | [a-returned-line-offers-its-old-racks](#a-returned-line-offers-its-old-racks) | a returned line's put-away offers the racks its units were taken from, before any other |
+| [the-cards-count-the-returns-not-the-tabs](#the-cards-count-the-returns-not-the-tabs) | Retur's tabs carry no count; the two cards do, and a line under them says they follow the team filter alone; a return past a week is red — the row's ground, its age a badge, a phone card's edge |
+| [a-phones-return-card-is-held-for-terima](#a-phones-return-card-is-held-for-terima) | on a phone a return's card draws no button: a tap opens the return, a hold opens Terima Retur — and where there is none, a toast says why |
+| [terima-retur-answers-with-one-card](#terima-retur-answers-with-one-card) | *Terima Retur* opens listening with no field — Input Manual is a button; what a scan finds is one card: the parcel as its label names it, then the one thing to do with it, or why there is none |
 
 ## retur-header-actions-are-full-size
 
@@ -540,6 +543,78 @@ flowchart LR
 | before the others | a rack on both lists is said once, under *Diambil dari* |
 | another warehouse shipped it | nothing to offer: those racks are not here |
 | pinned by | *…/Returns/Accept/PutAway*: `Taken-from racks first` |
+
+## the-cards-count-the-returns-not-the-tabs
+
+> Owner, 2026-12-31 — as understood: redraw Retur's list as the warehouse's other lists.
+
+```
+ [Retur menunggu 7]  [Lewat 7 hari 2]
+ ⓘ Filter tim mempengaruhi statistik.
+ [⌕ …                    ] [Semua tim ⌄] [Menunggu · semua tanggal ⌄] [≡ Filter]
+ Menunggu │ Diterima │ Semua                                    ← no count on a tab; pills on a phone
+
+ #108  …  Menunggu  3 Sep 10:12                                 ← the row's ground pale red
+                    [⏱ 4 bulan yang lalu]
+```
+
+| | |
+| --- | --- |
+| the cards | every return waiting, and those past a week, whatever the search, the date and the panel hold — what the warehouse owes does not shrink with a filter. Only the team narrows them |
+| late | past seven days of waiting: the row pale red, a step darker under the pointer; its age a red badge with a clock; a phone card's edge red |
+| the family | [a-list-counts-the-statuses-still-open](context_decision.md#a-list-counts-the-statuses-still-open), the warehouse order list's caption and its overdue row |
+| pinned by | *Pages/Warehouse/Inventories/Returns/List/Filters*: `The cards follow the team alone` · *Rows*: `Past a week is late` |
+
+## a-phones-return-card-is-held-for-terima
+
+> Owner, 2026-12-31 — as understood: a held card with no act must say so, not answer with nothing.
+
+```mermaid
+flowchart TD
+  C["a return's card"] -->|"tap"| P["the return's page — Terima Retur at its foot"]
+  C -->|"hold"| Q{"may this warehouse accept it?"}
+  Q -->|"yes"| S["a sheet — Terima Retur"]
+  Q -->|"accepted already, another warehouse's, no return warehouse"| T["a toast — Tidak ada aksi untuk retur #N, and why"]
+```
+
+| | |
+| --- | --- |
+| the card | the warehouse order list's: whose it is and who bought it, the order id and where it goes, the courier and the resi with how much is in it |
+| the hint over the cards | only while a card on the page has Terima; a monitor has no hold and no toast |
+| ⚠ this list only | [a-phone-card-with-acts-is-held-for-them](context_decision.md#a-phone-card-with-acts-is-held-for-them) still says *no act, no hold* for the other lists |
+| pinned by | *…/Returns/List*: `Mobile` |
+
+## terima-retur-answers-with-one-card
+
+> Owner, 2026-12-31 — as understood: Input Manual is opened by a button first; the found parcel needed a better design.
+
+```
+ Terima Retur                                                          ✕
+ ▣ Hasil untuk SPX0945608681                        [⌨ Input Manual]
+ ┌──────────────────────────────────────────────────────────┐
+ │ [JNE]  SPX0945608681 ⧉                          [Retur]  │
+ │        JNE · #109                                        │
+ │ Order ID      Toko               Pelanggan     Isi       │
+ │ LZ-4471955 ⧉  [L] Melati Grosir  Bu Indah      4 pcs     │
+ ├──────────────────────────────────────────────────────────┤
+ │ (✓) Hitung barangnya, lalu taruh di rak.  [Terima Retur] │
+ └──────────────────────────────────────────────────────────┘
+```
+
+| the parcel | the card's foot |
+| --- | --- |
+| in return, to this warehouse | *Hitung barangnya, lalu taruh di rak.* · **Terima Retur** |
+| shipping, shipped, completed, in a problem | *Belum berstatus Retur — paksa dulu, lalu terima.* · **Paksa Retur** |
+| in return, to another warehouse or to none | where it goes, or whose team has set none · no button |
+| anything else | why it cannot be received · no button |
+
+| | |
+| --- | --- |
+| Input Manual | under the scan icon at first, beside the results after; Enter or the magnifier searches and folds the field back to its button, so the scanner is heard again |
+| nothing found | the app's empty hint, with the code that was searched |
+| replaces | the field that was there from the start, in [receive-a-return-says-what-a-scan-finds](warehouse_order_list_decision.md#receive-a-return-says-what-a-scan-finds); what a scan can find, said before the first one, stands |
+| built | `features/orders/ReceiveReturnDialog` |
+| pinned by | *…/Returns/List/Receive Return* |
 
 # Contradiction
 

@@ -237,8 +237,8 @@ export const ReceiveAReturnOpensTheDialog: Story = {
     await rowOf(canvasElement, 101n);
 
     await userEvent.click(canvas.getByTestId("return-list-receive"));
-    const input = await screen.findByTestId("receive-return-input");
-    await waitFor(() => expect(input).toBeVisible());
+    const manual = await screen.findByTestId("receive-return-manual");
+    await waitFor(() => expect(manual).toBeVisible());
   },
 };
 
@@ -308,7 +308,7 @@ export const TheProductsOpenTheirDialog: Story = {
   },
 };
 
-/** PAST A WEEK OF WAITING IS LATE — its age red, and the second card counts it; a fresh one stays quiet. */
+/** PAST A WEEK OF WAITING IS LATE — its row pale red, its age a red badge, and the second card counts it; a fresh one stays quiet. */
 export const PastAWeekIsLate: Story = {
   name: "Past a week is late",
   play: async ({ canvasElement }) => {
@@ -317,6 +317,8 @@ export const PastAWeekIsLate: Story = {
 
     const late = canvas.getByTestId("return-list-asked-108-ago");
     await expect(late).toHaveAttribute("data-late", "true");
+    await expect(canvas.getByTestId("return-list-row-108")).toHaveAttribute("data-late");
+    await expect(canvas.getByTestId("return-list-row-101")).not.toHaveAttribute("data-late");
     const ages = [...canvasElement.querySelectorAll("[data-testid^='return-list-asked-'][data-late]")];
     await waitFor(() => expect(canvas.getByTestId("return-list-stat-late")).toHaveTextContent(String(ages.length)));
   },

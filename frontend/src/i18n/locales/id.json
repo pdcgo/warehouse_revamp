@@ -410,6 +410,7 @@
     },
     "searchPlaceholder": "Cari Order ID, resi atau pelanggan",
     "tab": {
+      "nav": "Status retur",
       "waiting": "Menunggu",
       "accepted": "Diterima",
       "all": "Semua"
@@ -427,6 +428,12 @@
     "noReturnWarehouse": "Belum ada gudang retur",
     "accept": "Terima",
     "acceptLabel": "Terima retur #{{id}}",
+    "noAct": {
+      "title": "Tidak ada aksi untuk retur #{{id}}",
+      "accepted": "Retur ini sudah diterima.",
+      "elsewhere": "Hanya {{warehouse}} yang bisa menerimanya.",
+      "noWarehouse": "{{seller}} belum mengatur gudang retur."
+    },
     "empty": {
       "waiting": "Tidak ada retur yang menunggu diterima.",
       "accepted": "Belum ada retur yang diterima.",
@@ -3772,7 +3779,6 @@
     },
     "receive": {
       "title": "Terima Retur",
-      "intro": "Scan resi pada paket, atau ketik nomor pesanan atau resinya lalu tekan Enter.",
       "scanHint": "Scan resi paket yang kembali — pesanannya dicari di gudang ini, tanpa perlu klik apa pun.",
       "finds": {
         "title": "Yang bisa ditemukan",
@@ -3795,10 +3801,15 @@
       "resultsFor": "Hasil untuk {{term}}",
       "notFound": "Tidak ada pesanan gudang ini yang cocok dengan {{term}}.",
       "notFoundHint": "Periksa nomor pada resi. Paket yang pesanannya tidak dikirim dari gudang ini tidak ditemukan di sini — tanyakan ke customer service.",
-      "ref": "No. Pesanan",
+      "ref": "Order ID",
       "tracking": "Resi",
       "shop": "Toko",
       "customer": "Pelanggan",
+      "goods": "Isi",
+      "next": {
+        "return": "Hitung barangnya, lalu taruh di rak.",
+        "force": "Belum berstatus Retur — paksa dulu, lalu terima."
+      },
       "notLeft": "Pesanan #{{id}} masih \"{{status}}\" — barangnya belum keluar dari gudang, jadi tidak bisa kembali sebagai retur.",
       "alreadyAccepted": "Pesanan #{{id}} sudah diterima sebagai retur.",
       "cancelled": "Pesanan #{{id}} dibatalkan sebelum dikirim — tidak ada yang perlu diretur.",
@@ -6873,7 +6884,7 @@
   },
   "foundRequest": {
     "title": "Stok Ditemukan",
-    "subtitle": "Unit yang ditemukan di rak di luar stok opname menunggu di sini. Tidak ada yang diposting — tidak ada stok, batch, atau uang — sampai Owner atau Admin gudang menyetujuinya.",
+    "subtitle": "Barang yang ditemukan di rak menunggu di sini. Stoknya bertambah setelah Owner atau Admin gudang menyetujui.",
     "selectTeam": "Pilih gudang untuk melihat stok yang ditemukan.",
     "notForYou": "Stok ditemukan milik gudang — Owner, Admin, dan Staff-nya yang membacanya.",
     "tabs": {
@@ -6887,7 +6898,7 @@
       "waiting": "Menunggu",
       "approved": "Disetujui",
       "rejected": "Ditolak",
-      "settled": "Diselesaikan opname",
+      "settled": "Selesai opname",
       "withdrawn": "Ditarik"
     },
     "empty": {
@@ -6897,68 +6908,68 @@
       "historyLine": "Stok ditemukan yang disetujui, ditolak, ditarik, dan diselesaikan opname disimpan di sini."
     },
     "card": {
-      "units_one": "{{count}} unit di {{rack}}",
-      "units_other": "{{count}} unit di {{rack}}",
-      "reported": "Dilaporkan oleh {{name}} · {{when}}",
-      "approved": "Disetujui oleh {{name}} · {{when}}",
-      "rejected": "Ditolak oleh {{name}} · {{when}}",
       "noNote": "Tanpa catatan",
       "wouldTitle": "Jika disetujui",
       "postedTitle": "Diposting di transaksi #{{id}}",
-      "claimed": "Diklaim kembali {{amount}}",
-      "minted": "Stok baru {{amount}}",
-      "rejectReason": "Alasan: {{reason}}",
-      "withdrawn": "Ditarik oleh {{name}} · {{when}}",
-      "settledBy": "Ditutup oleh finalisasi {{name}} · {{when}}",
       "settledByCount": "Diselesaikan opname #{{id}}",
-      "settledLine": "Opname menghitung unit ini di rak dan mempostingnya sendiri — tidak ada lagi yang diposting.",
-      "fromOrder": "Dari pesanan hilang #{{id}}"
+      "settledLine": "Opname menghitung unit ini di rak dan mempostingnya sendiri — tidak ada lagi yang diposting."
     },
     "lines": {
-      "type": "Diposting",
-      "batch": "Batch",
+      "type": "Jenis",
       "units": "Unit",
       "price": "Harga",
       "amount": "Jumlah",
       "newBatch": "Batch baru",
-      "newBatchId": "Batch baru #{{id}}",
-      "claims": "kehilangan #{{id}} tanggal {{date}}",
-      "orderBatch": "Batch baru, harga pesanan",
-      "orderBatchId": "Batch baru #{{id}}, harga pesanan"
+      "claims": "Kehilangan #{{id}} tanggal {{date}}",
+      "batchId": "Batch #{{id}}",
+      "orderCost": "Dengan harga pesanan"
     },
     "table": {
       "no": "No.",
       "product": "Produk",
-      "owner": "Pemilik",
-      "found": "Ditemukan",
+      "owner": "Tim",
       "reported": "Dilaporkan",
       "decided": "Diputuskan",
       "value": "Nilai",
       "actions": "Aksi",
-      "units_one": "{{count}} unit",
-      "units_other": "{{count}} unit",
-      "order": "Pesanan #{{id}}"
+      "units_one": "{{count}} pcs",
+      "units_other": "{{count}} pcs",
+      "order": "Pesanan #{{id}}",
+      "by": "oleh {{name}}",
+      "byCount": "oleh opname #{{id}}",
+      "reason": "Alasan",
+      "rack": "Rak",
+      "unit": "Unit",
+      "status": "Status"
     },
     "detail": {
-      "title": "Rincian Temuan #{{id}}"
+      "title": "Rincian Temuan #{{id}}",
+      "note": "Catatan pelapor",
+      "lostOrder": "Dari pesanan hilang",
+      "rejectReason": "Alasan ditolak",
+      "withdrawReason": "Alasan ditarik"
     },
     "post": {
       "unspecified": "—",
-      "claim": "Diklaim kembali",
+      "claim": "Klaim hilang",
       "mint": "Stok baru",
-      "orderMint": "Kembali dari pesanan"
+      "orderMint": "Kembali dari pesanan",
+      "totalClaim": "Total klaim hilang",
+      "totalMint": "Total stok baru"
     },
     "block": {
       "ownReport": "Anda yang melaporkannya — Owner atau Admin lain yang menyetujuinya.",
-      "beingCounted": "Stok opname #{{id}} sedang menghitung produk ini di {{rack}} — setujui setelah opname difinalisasi atau dibatalkan."
+      "beingCounted": "Stok opname #{{id}} sedang menghitung produk ini di {{rack}} — setujui setelah opname difinalisasi atau dibatalkan.",
+      "ownReportShort": "Laporan Anda",
+      "beingCountedShort": "Opname #{{id}}"
     },
     "approve": "Setujui",
     "reject": "Tolak",
     "approveTitle": "Setujui Stok Ditemukan #{{id}}",
-    "approveMessage": "{{count}} × {{product}} di {{rack}} langsung diposting: diklaim kembali {{claimed}}, stok baru {{minted}}. Ini tidak bisa dibatalkan di sini.",
+    "approveMessage": "Stok langsung masuk ke {{rack}} dan tidak bisa dibatalkan di sini.",
     "approvedToast": "Stok ditemukan #{{id}} disetujui — transaksi #{{tx}}",
     "rejectTitle": "Tolak Stok Ditemukan #{{id}}",
-    "rejectMessage": "Tidak ada yang diposting. {{name}}, yang melaporkannya, membaca alasan Anda.",
+    "rejectMessage": "Stok tidak berubah. {{name}}, pelapornya, bisa membaca alasan ini.",
     "rejectReason": "Alasan",
     "rejectReasonPlaceholder": "Contoh: paket pesanan #900 yang menunggu diambil — bukan stok lebih",
     "rejectedToast": "Stok ditemukan #{{id}} ditolak",
@@ -6967,10 +6978,31 @@
     "staffSubtitle": "Temuan yang Anda laporkan. Masing-masing menunggu Owner atau Admin gudang; Anda boleh menarik laporan Anda selama masih menunggu.",
     "withdraw": "Tarik",
     "withdrawTitle": "Tarik Stok Ditemukan #{{id}}",
-    "withdrawMessage": "Anda yang melaporkannya. Tidak ada yang diposting; tulis alasan Anda menariknya.",
+    "withdrawMessage": "Stok tidak berubah. Tulis kenapa laporan ini Anda tarik.",
     "withdrawnToast": "Stok ditemukan #{{id}} ditarik",
     "rowMenuTitle": "Temuan #{{id}}",
-    "rowActions": "Aksi stok ditemukan"
+    "rowActions": "Aksi stok ditemukan",
+    "subtitleShort": "Barang temuan, menunggu disetujui",
+    "staffSubtitleShort": "Temuan yang Anda laporkan",
+    "stat": {
+      "waiting": "Menunggu",
+      "waitingNote": "Belum disetujui atau ditolak",
+      "report": "Dari Laporan",
+      "reportNote": "Dilaporkan dari rak",
+      "count": "Dari Opname",
+      "countNote": "Raknya sedang diopname",
+      "order": "Dari Pesanan",
+      "orderNote": "Paket pesanan yang hilang",
+      "unit": "temuan"
+    },
+    "pending": {
+      "stats": {
+        "label": "Ringkasan",
+        "reason": "Belum ada bacaan khusus untuk angka ini — temuan yang menunggu dibaca (paling banyak 200), lalu dihitung di layar."
+      }
+    },
+    "cardHint": "Ketuk kartu untuk melihat detail, terima atau tolak",
+    "cardHintOwn": "Ketuk kartu untuk melihat detail atau menariknya"
   },
   "serverError": {
     "canceled": "Permintaan dibatalkan.",

@@ -9,13 +9,13 @@ import { orderClient } from "../../../api/clients";
 import { Marketplace } from "../../../gen/warehouse/marketplace/v1/marketplace_pb";
 import { userEvent } from "../../../lib/userEventStory";
 import {
-  ACCEPTED_HERE,
   ASKED_LONG_AGO,
   KENANGA,
   RETURNS_META,
   WAITING_HERE,
-  counts,
+  cardsSay,
   listedIds,
+  lists,
   noRowOf,
   orderById,
   routedAt,
@@ -24,8 +24,8 @@ import {
 } from "./kit";
 
 // BARANG MASUK › RETUR — THE TABS AND THE FILTERS (the-retur-list-prototype-is-accepted: search, *Diminta* date, seller,
-// marketplace, courier; tabs and filters kept in the URL, a-lists-filters-live-in-the-url). Each narrows the rows AND the
-// tab counts — the list and the stat are sent one filter — and an address carrying them opens the same narrowed list: a
+// marketplace, courier; tabs and filters kept in the URL, a-lists-filters-live-in-the-url). Each narrows the rows, and the
+// seller alone the two cards as well; the tabs carry no count. An address carrying them opens the same narrowed list: a
 // reload, a bookmark, Back from a row. Laid out as the warehouse order list's (retur-filters-are-the-order-lists): the
 // search fills the strip, marketplace and courier sit in the Filter panel after the date, Reset is there from the start.
 
@@ -65,7 +65,7 @@ const KenangaAccepted = routedAt(`?state=accepted&team=${KENANGA}`);
 
 /**
  * …AND AN ADDRESS WITH THEM OPENS THE SAME LIST — a reload: Kenanga's one accepted return on Sudah diterima, the seller in
- * its field, the counts Kenanga's own.
+ * its field, the cards Kenanga's own.
  */
 export const AnAddressOpensTheSameList: Story = {
   name: "An address opens the same list",
@@ -76,7 +76,7 @@ export const AnAddressOpensTheSameList: Story = {
 
     await expect(canvas.getByTestId("return-list-tab-accepted")).toHaveAttribute("aria-selected", "true");
     await waitFor(() => expect(listedIds(canvasElement)).toEqual(["111"]));
-    await counts(canvasElement, 1, 1);
+    await cardsSay(canvasElement, 1, 0);
     await waitFor(() => expect(teamFilterInput(canvasElement)).toHaveValue("Toko Kenanga"));
   },
 };
@@ -102,22 +102,27 @@ export const TheFiltersComeBackFromTheAcceptPage: Story = {
     await rowOf(canvasElement, 101n);
     await expect(canvas.getByTestId("location-search")).toHaveTextContent("team=12");
     await noRowOf(canvasElement, 110n);
-    await counts(canvasElement, WAITING_HERE.length - 1, ACCEPTED_HERE.length - 1);
+    await lists(canvasElement, WAITING_HERE.length - 1);
     await waitFor(() => expect(teamFilterInput(canvasElement)).toHaveValue("Toko Melati"));
   },
 };
 
-/** THE CREW'S FILTERS narrow the rows and the tab counts alike — the seller here; a resi from a parcel's label below. */
-export const TheFiltersNarrowRowsAndCounts: Story = {
-  name: "The filters narrow rows and counts",
+/**
+ * THE CREW'S FILTERS narrow the rows; the cards follow the SELLER alone — a resi from a parcel's label leaves them, and the
+ * line under them says so.
+ */
+export const TheCardsFollowTheTeamAlone: Story = {
+  name: "The cards follow the team alone",
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await rowOf(canvasElement, 101n);
+    await cardsSay(canvasElement, WAITING_HERE.length, 1);
+    await expect(canvas.getByTestId("return-list-summary-caption")).toBeVisible();
 
     await pickTeam(canvas.getByTestId("return-list-team-filter"), "SL-02");
     await rowOf(canvasElement, 110n);
     await noRowOf(canvasElement, 101n);
-    await counts(canvasElement, 1, 1);
+    await cardsSay(canvasElement, 1, 0);
 
     // A resi from a parcel's label finds its one return.
     await userEvent.click(canvas.getByTestId("return-list-filters-clear"));
@@ -125,18 +130,18 @@ export const TheFiltersNarrowRowsAndCounts: Story = {
     await fillIn(canvas.getByTestId("return-list-search"), orderById(102n).receiptCode);
     await noRowOf(canvasElement, 101n);
     await rowOf(canvasElement, 102n);
-    await counts(canvasElement, 1, 0);
+    await lists(canvasElement, 1);
+    await cardsSay(canvasElement, WAITING_HERE.length, 1);
   },
 };
 
 /**
  * THE DATE WINDOW READS WHEN THE RETURN STARTED WAITING — the trigger says *Waiting* (Menunggu, named as the tab:
  * retur-dates-follow-the-tabs); the last month leaves out the return asked
- * 120 days ago, in the rows and the counts, and is kept in the URL. (Waiting returns only: the stub dates a fixture's
- * claim six days after it was placed, which for an accepted fixture order is still ahead.)
+ * 120 days ago, and is kept in the URL.
  */
-export const TheAskedWindowNarrowsRowsAndCounts: Story = {
-  name: "The asked window narrows rows and counts",
+export const TheAskedWindowNarrowsTheRows: Story = {
+  name: "The asked window narrows the rows",
   beforeEach: withReturns({ accepted: [] }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -150,15 +155,14 @@ export const TheAskedWindowNarrowsRowsAndCounts: Story = {
 
     await noRowOf(canvasElement, ASKED_LONG_AGO);
     await rowOf(canvasElement, 101n);
-    await counts(canvasElement, WAITING_HERE.length - 1, 0);
+    await lists(canvasElement, WAITING_HERE.length - 1);
     await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("range=1m"));
   },
 };
 
 /**
- * TWO DATES, NAMED AS THE TABS (owner: *"Diminta itu lebih cocok diproses dan ada tipe diterima"*, then *"atau sesuai tab
- * saja, menjadi menunggu"*, retur-dates-follow-the-tabs) — Menunggu, the default, and Diterima. ⚠ Diterima is not read yet:
- * it carries its mark, the screen's strip lists it, and with it picked the window is left out — the old return is back.
+ * TWO DATES, NAMED AS THE TABS (retur-dates-follow-the-tabs) — Menunggu, the default, and Diterima. ⚠ Diterima is not read
+ * yet: it carries its mark, the screen's strip lists it, and with it picked the window is left out — the old return is back.
  */
 export const TheDateIsWaitingOrAccepted: Story = {
   name: "The date is Waiting or Accepted",
@@ -237,7 +241,6 @@ export const MarketplaceAndCourierAreInThePanel: Story = {
     // Applied: Shopee by JNE is 101 waiting and 103 accepted; the button counts two, Reset is on.
     await waitFor(() => expect(canvas.getByTestId("location-search")).toHaveTextContent("courier=91"));
     await waitFor(() => expect([...listedIds(canvasElement)].sort()).toEqual(["101", "103"]));
-    await counts(canvasElement, 1, 1);
     await waitFor(() => expect(within(strip).getByTestId("return-list-filters-count")).toHaveTextContent("2"));
     await expect(resetButton).toBeEnabled();
 
@@ -272,7 +275,6 @@ export const TheMarketplaceAndCourierNarrow: Story = {
 
     await expect(canvas.getByTestId("return-list-tab-all")).toHaveAttribute("aria-selected", "true");
     await waitFor(() => expect(listedIds(canvasElement)).toEqual(["104"]));
-    await counts(canvasElement, 0, 1);
   },
 };
 
@@ -287,7 +289,7 @@ export const ATypedWordIsOneRead: Story = {
       search: "return-list-search",
       strip: "return-list-filters",
       word: "joko",
-      reads: [[orderClient, "orderList"], [orderClient, "orderStat"]],
+      reads: [[orderClient, "orderList"]],
     });
   },
 };

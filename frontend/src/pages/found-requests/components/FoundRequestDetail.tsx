@@ -1,44 +1,32 @@
-import type { ReactNode } from "react";
+import { type Ref, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Link as RouterLink } from "react-router-dom";
-import {
-  Alert,
-  Badge,
-  Box,
-  Button,
-  CloseButton,
-  Dialog,
-  Drawer,
-  HStack,
-  Icon,
-  Link,
-  Portal,
-  Span,
-  Stack,
-  Table,
-  Text,
-} from "@chakra-ui/react";
+import { Alert, Badge, Box, Button, Flex, HStack, Icon, Link, SimpleGrid, Span, Stack, Table, Text } from "@chakra-ui/react";
 import { Check, ClipboardCheck, Undo2, X } from "lucide-react";
 
+import { DialogSheet } from "../../../components/chrome/DialogSheet";
+import { InfoFact } from "../../../components/chrome/InfoFact";
+import { NoteAlert } from "../../../components/feedback/NoteAlert";
 import {
   type FoundRequest,
   FoundRequestApproveBlock,
+  type FoundRequestPostLine,
   FoundRequestPostType,
   FoundRequestStatus,
 } from "../../../gen/warehouse/inventory/v1/found_request_pb";
 import type { Product } from "../../../gen/warehouse/product/v1/product_pb";
 import type { Team } from "../../../gen/warehouse/team/v1/team_pb";
-import { TeamItem } from "../../../components/entity/TeamItem";
-import { ProductListItem } from "../../../components/products/ProductListItem";
 import { useIsMobile } from "../../../layouts/shell";
 import { formatUnixDateShort, formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../../lib/datetime";
 import { formatRupiahNumber } from "../../../lib/money";
-import { POST, blockTextOf, decidedTextOf, isWithdrawn, orderPathOf } from "./found";
+import { POST, blockTextOf, isWithdrawn, orderPathOf } from "./found";
+import { FoundIdentityCard, FoundTotals } from "./FoundRequestParts";
 import { FoundRequestStatusBadge } from "./FoundRequestStatusBadge";
 
 export interface FoundRequestDetailProps {
-  /** The request to read; null = shut. */
+  /** The request to read — kept while the window closes, so it does not empty on its way out. */
   request: FoundRequest | null;
+  open: boolean;
   product?: Product;
   team?: Team;
   nameOf: (id: bigint) => string;
@@ -49,65 +37,36 @@ export interface FoundRequestDetailProps {
   onReject: (r: FoundRequest) => void;
 }
 
-// THE REQUEST'S RINCIAN (the-found-list-is-a-table, a-breakdown-opens-from-rincian) — what the row leaves out: the
-// reporter's note, the decision's line, and what approving posts line by line — the oldest open losses claimed back at
-// their price, then what it mints (an-adjust-found-waits-for-the-owner-or-admin). A dialog on a desktop, a sheet from the
-// bottom on a phone. Setujui and Tolak are at its foot too: it is where the approver has read everything.
+// THE REQUEST'S RINCIAN (the-found-list-is-a-table) — what the row leaves out: the reporter's note, who decided, and what
+// approving posts line by line — the oldest open losses claimed back at their price, then what it mints. A dialog on a
+// desktop, a drawer on a phone. Setujui and Tolak are at its foot too: it is where the approver has read everything.
 export function FoundRequestDetail(props: FoundRequestDetailProps) {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
-  const { request: r, onClose } = props;
-  const open = r !== null;
+  const top = useRef<HTMLDivElement>(null);
+  const { request: r, open, onClose } = props;
+  if (!r) return null;
 
-  const title = r ? (
-    <HStack gap="2" wrap="wrap">
-      <Span>{t("foundRequest.detail.title", { id: r.id.toString() })}</Span>
-      <FoundRequestStatusBadge status={r.status} withdrawn={isWithdrawn(r)} />
-    </HStack>
-  ) : null;
-  const body = r ? <Body {...props} request={r} compact={isMobile} /> : null;
-  const foot = r ? <Foot {...props} request={r} /> : null;
-
-  if (isMobile) {
-    return (
-      <Drawer.Root open={open} onOpenChange={(e) => !e.open && onClose()} placement="bottom">
-        <Portal>
-          <Drawer.Backdrop />
-          <Drawer.Positioner>
-            <Drawer.Content roundedTop="l3" maxH="88dvh" data-testid="found-detail">
-              <Drawer.Header>
-                <Drawer.Title>{title}</Drawer.Title>
-              </Drawer.Header>
-              <Drawer.CloseTrigger asChild>
-                <CloseButton size="sm" />
-              </Drawer.CloseTrigger>
-              <Drawer.Body pb="4">{body}</Drawer.Body>
-              {foot && <Drawer.Footer>{foot}</Drawer.Footer>}
-            </Drawer.Content>
-          </Drawer.Positioner>
-        </Portal>
-      </Drawer.Root>
-    );
-  }
+  const decidable = r.status === FoundRequestStatus.WAITING && (props.canApprove || props.canReject);
 
   return (
-    <Dialog.Root open={open} onOpenChange={(e) => !e.open && onClose()} size="lg" scrollBehavior="inside">
-      <Portal>
-        <Dialog.Backdrop />
-        <Dialog.Positioner>
-          <Dialog.Content data-testid="found-detail">
-            <Dialog.Header>
-              <Dialog.Title>{title}</Dialog.Title>
-            </Dialog.Header>
-            <Dialog.CloseTrigger asChild>
-              <CloseButton size="sm" />
-            </Dialog.CloseTrigger>
-            <Dialog.Body pb="6">{body}</Dialog.Body>
-            {foot && <Dialog.Footer>{foot}</Dialog.Footer>}
-          </Dialog.Content>
-        </Dialog.Positioner>
-      </Portal>
-    </Dialog.Root>
+    <DialogSheet
+      sheet={isMobile}
+      open={open}
+      onOpenChange={(next) => !next && onClose()}
+      size="lg"
+      contentTestId="found-detail"
+      // It opens to be READ: the focus is on the text, not on its first button — Tolak.
+      initialFocusEl={() => top.current}
+      title={
+        <HStack gap="2" wrap="wrap">
+          <Span>{t("foundRequest.detail.title", { id: r.id.toString() })}</Span>
+          <FoundRequestStatusBadge status={r.status} withdrawn={isWithdrawn(r)} />
+        </HStack>
+      }
+      body={<Body {...props} request={r} phone={isMobile} top={top} />}
+      footer={decidable && <Foot {...props} request={r} phone={isMobile} />}
+    />
   );
 }
 
@@ -116,133 +75,73 @@ function Body({
   product,
   team,
   nameOf,
-  compact,
-}: FoundRequestDetailProps & { request: FoundRequest; compact: boolean }) {
+  phone,
+  top,
+}: FoundRequestDetailProps & { request: FoundRequest; phone: boolean; top: Ref<HTMLDivElement> }) {
   const { t } = useTranslation();
+  const waiting = r.status === FoundRequestStatus.WAITING;
   const approved = r.status === FoundRequestStatus.APPROVED;
-  const rejected = r.status === FoundRequestStatus.REJECTED;
   const settled = r.status === FoundRequestStatus.SETTLED_BY_COUNT;
-  const why = r.status === FoundRequestStatus.WAITING ? blockTextOf(r, t) : "";
+  const why = waiting ? blockTextOf(r, t) : "";
+  // The totals add up several lines of a kind — over one line each they would only say it again.
+  const kinds = Number(r.claimedAmount > 0) + Number(r.mintedAmount > 0);
 
-  const batchCell = (l: FoundRequest["lines"][number]) =>
-    l.type === FoundRequestPostType.ORDER_MINT
-      ? l.batchId > 0n
-        ? t("foundRequest.lines.orderBatchId", { id: l.batchId.toString() })
-        : t("foundRequest.lines.orderBatch")
-      : l.type === FoundRequestPostType.MINT
-      ? l.batchId > 0n
-        ? t("foundRequest.lines.newBatchId", { id: l.batchId.toString() })
-        : t("foundRequest.lines.newBatch")
-      : `#${l.batchId.toString()} · ${t("foundRequest.lines.claims", {
-          id: l.problemId.toString(),
-          // A table's date is short (a-table-date-is-short-and-every-time-is-wib).
-          date: formatUnixDateShort(l.problemCreatedAtUnix),
-        })}`;
-
-  let lines: ReactNode = null;
-  if (r.lines.length > 0) {
-    lines = compact ? (
-      // A phone reads each posting line as a block (a-phone-reads-each-line-as-a-block).
-      <Stack gap="2">
-        {r.lines.map((l, i) => (
-          <Stack key={i} gap="0" fontSize="sm" data-testid={`found-detail-line-${i}`}>
-            <HStack gap="2" wrap="wrap">
-              <Badge colorPalette={POST[l.type].color}>{t(POST[l.type].key)}</Badge>
-              <Span fontVariantNumeric="tabular-nums">
-                {l.stockCount.toString()} × {formatRupiahNumber(l.priceUnit)}
-              </Span>
-              <Span fontWeight="bold" fontVariantNumeric="tabular-nums">
-                {formatRupiahNumber(l.amount)}
-              </Span>
-            </HStack>
-            <Span fontSize="xs" color="fg.muted">
-              {batchCell(l)}
-            </Span>
-          </Stack>
-        ))}
-      </Stack>
-    ) : (
-      <Box overflowX="auto">
-        <Table.Root size="sm">
-          <Table.Header>
-            <Table.Row>
-              <Table.ColumnHeader>{t("foundRequest.lines.type")}</Table.ColumnHeader>
-              <Table.ColumnHeader>{t("foundRequest.lines.batch")}</Table.ColumnHeader>
-              <Table.ColumnHeader textAlign="end">{t("foundRequest.lines.units")}</Table.ColumnHeader>
-              <Table.ColumnHeader textAlign="end">{t("foundRequest.lines.price")}</Table.ColumnHeader>
-              <Table.ColumnHeader textAlign="end">{t("foundRequest.lines.amount")}</Table.ColumnHeader>
-            </Table.Row>
-          </Table.Header>
-          <Table.Body>
-            {r.lines.map((l, i) => (
-              <Table.Row key={i} data-testid={`found-detail-line-${i}`}>
-                <Table.Cell>
-                  <Badge colorPalette={POST[l.type].color}>{t(POST[l.type].key)}</Badge>
-                </Table.Cell>
-                <Table.Cell color="fg.muted">{batchCell(l)}</Table.Cell>
-                <Table.Cell textAlign="end" fontVariantNumeric="tabular-nums">
-                  {l.stockCount.toString()}
-                </Table.Cell>
-                <Table.Cell textAlign="end" fontVariantNumeric="tabular-nums">
-                  {formatRupiahNumber(l.priceUnit)}
-                </Table.Cell>
-                <Table.Cell textAlign="end" fontWeight="bold" fontVariantNumeric="tabular-nums">
-                  {formatRupiahNumber(l.amount)}
-                </Table.Cell>
-              </Table.Row>
-            ))}
-          </Table.Body>
-        </Table.Root>
-      </Box>
-    );
-  }
+  /** When, and who under it. */
+  const when = (unix: bigint, by: string) => (
+    <Stack gap="0" title={formatUnixDateTimeShortHover(unix)}>
+      <Span>{formatUnixDateTimeShort(unix)}</Span>
+      <Span fontSize="xs" fontWeight="normal" color="fg.muted">
+        {t("foundRequest.table.by", { name: by })}
+      </Span>
+    </Stack>
+  );
 
   return (
-    <Stack gap="card">
-      {/* What, whose, how many, where. The name and code are the report's snapshot; the picture is the catalogue's. */}
-      <Stack gap="2">
-        <ProductListItem
-          productCodeCopyable
-          product={{
-            id: r.productId,
-            name: r.productName,
-            productCode: r.productCode,
-            defaultImageUrl: product?.defaultImageUrl,
-            defaultImageThumbnailUrl: product?.defaultImageThumbnailUrl,
-          }}
-        />
-        <TeamItem size="xs" team={{ teamId: r.teamId, teamName: team?.name, teamType: team?.type, imageUrl: team?.imageUrl }} />
-      </Stack>
+    <Stack ref={top} tabIndex={-1} outline="none" gap="card">
+      <FoundIdentityCard request={r} product={product} team={team?.name} testId="found-detail-identity" />
 
-      <Stack gap="0" fontSize="sm">
-        <Text fontWeight="bold" data-testid="found-detail-units">
-          {t("foundRequest.card.units", { count: Number(r.stockCount), rack: r.rackCode })}
-        </Text>
-        {/* A LOST ORDER'S PARCEL (a-found-lost-parcel-is-a-found-stock-in) — the request names the order, a way there. */}
+      {/* Why it cannot be approved now — first, since it settles what the reader can do here. */}
+      {why && (
+        <Alert.Root
+          status={r.block === FoundRequestApproveBlock.OWN_REPORT ? "info" : "warning"}
+          size="sm"
+          data-testid="found-detail-block"
+        >
+          <Alert.Indicator />
+          <Alert.Description>{why}</Alert.Description>
+        </Alert.Root>
+      )}
+
+      <SimpleGrid columns={2} gap="card" fontSize="sm">
+        <Box data-testid="found-detail-reported">
+          <InfoFact label={t("foundRequest.table.reported")}>{when(r.reportedAtUnix, nameOf(r.reportedById))}</InfoFact>
+        </Box>
+        {!waiting && (
+          <Box data-testid="found-detail-decided">
+            <InfoFact label={t(isWithdrawn(r) ? "foundRequest.status.withdrawn" : "foundRequest.table.decided")}>
+              {when(r.decidedAtUnix, nameOf(r.decidedById))}
+            </InfoFact>
+          </Box>
+        )}
+        {/* A LOST ORDER'S PARCEL (a-found-lost-parcel-is-a-found-stock-in) — a way to the order. */}
         {r.orderId > 0n && (
-          <Link asChild color="brand.fg" fontWeight="bold" data-testid="found-detail-order">
-            <RouterLink to={orderPathOf(r)}>{t("foundRequest.card.fromOrder", { id: r.orderId.toString() })}</RouterLink>
-          </Link>
+          <InfoFact label={t("foundRequest.detail.lostOrder")}>
+            <Link asChild color="brand.fg" data-testid="found-detail-order">
+              <RouterLink to={orderPathOf(r)}>#{r.orderId.toString()}</RouterLink>
+            </Link>
+          </InfoFact>
         )}
-        <Text color="fg.muted" data-testid="found-detail-reported" title={formatUnixDateTimeShortHover(r.reportedAtUnix)}>
-          {t("foundRequest.card.reported", { name: nameOf(r.reportedById), when: formatUnixDateTimeShort(r.reportedAtUnix) })}
-        </Text>
-        {r.status !== FoundRequestStatus.WAITING && (
-          <Text color="fg.muted" data-testid="found-detail-decided" title={formatUnixDateTimeShortHover(r.decidedAtUnix)}>
-            {decidedTextOf(r, t, nameOf(r.decidedById), formatUnixDateTimeShort(r.decidedAtUnix))}
-          </Text>
-        )}
-      </Stack>
+      </SimpleGrid>
 
       {/* The note the approver decides on. */}
-      <Text fontSize="sm" fontStyle="italic" color={r.note ? "fg" : "fg.muted"} data-testid="found-detail-note">
-        {r.note ? `“${r.note}”` : t("foundRequest.card.noNote")}
-      </Text>
+      <NoteAlert title={t("foundRequest.detail.note")} testId="found-detail-note">
+        {r.note || <Span color="fg.muted">{t("foundRequest.card.noNote")}</Span>}
+      </NoteAlert>
 
-      {rejected && (
-        <Text fontSize="sm" data-testid="found-detail-reject-reason">
-          {t("foundRequest.card.rejectReason", { reason: r.rejectReason })}
-        </Text>
+      {r.status === FoundRequestStatus.REJECTED && (
+        <NoteAlert title={t(isWithdrawn(r) ? "foundRequest.detail.withdrawReason" : "foundRequest.detail.rejectReason")} testId="found-detail-reject-reason">
+          {r.rejectReason}
+        </NoteAlert>
       )}
 
       {/* The count posted these units itself — approving them too would post them twice. */}
@@ -264,52 +163,120 @@ function Body({
         </Alert.Root>
       )}
 
-      {lines && (
+      {r.lines.length > 0 && (
         <Stack gap="2" data-testid="found-detail-lines">
-          <HStack justify="space-between" gap="2" wrap="wrap">
-            <Text fontSize="sm" fontWeight="bold">
-              {approved
-                ? t("foundRequest.card.postedTitle", { id: r.transactionId.toString() })
-                : t("foundRequest.card.wouldTitle")}
-            </Text>
-            <HStack gap="3" fontSize="sm" fontVariantNumeric="tabular-nums">
-              {r.claimedAmount > 0 && (
-                <Span color="success.fg">{t("foundRequest.card.claimed", { amount: formatRupiahNumber(r.claimedAmount) })}</Span>
-              )}
-              {r.mintedAmount > 0 && (
-                <Span color="info.fg">{t("foundRequest.card.minted", { amount: formatRupiahNumber(r.mintedAmount) })}</Span>
-              )}
-            </HStack>
-          </HStack>
-          {lines}
+          <Text fontSize="sm" fontWeight="bold">
+            {approved ? t("foundRequest.card.postedTitle", { id: r.transactionId.toString() }) : t("foundRequest.card.wouldTitle")}
+          </Text>
+          <PostLines lines={r.lines} phone={phone} />
+          {r.lines.length > kinds && <FoundTotals request={r} underLines />}
         </Stack>
-      )}
-
-      {why && (
-        <Alert.Root
-          status={r.block === FoundRequestApproveBlock.OWN_REPORT ? "info" : "warning"}
-          size="sm"
-          data-testid="found-detail-block"
-        >
-          <Alert.Indicator />
-          <Alert.Description>{why}</Alert.Description>
-        </Alert.Root>
       )}
     </Stack>
   );
 }
 
-// Setujui and Tolak (Tarik, the reporter's own) — only for a waiting request someone here may decide.
-function Foot({ request: r, canApprove, canReject, onApprove, onReject }: FoundRequestDetailProps & { request: FoundRequest }) {
+/** WHAT IT POSTS, line by line — a table on a desktop, two lines each on a phone, parted by a thin line. */
+function PostLines({ lines, phone }: { lines: FoundRequestPostLine[]; phone: boolean }) {
   const { t } = useTranslation();
-  if (r.status !== FoundRequestStatus.WAITING || !(canApprove || canReject)) return null;
-  const blocked = r.block !== FoundRequestApproveBlock.UNSPECIFIED;
-  const own = r.block === FoundRequestApproveBlock.OWN_REPORT;
+
+  // The kind and the batch it posts to, two badges side by side — *Batch #7*, or *Batch baru* until it is minted. Under
+  // them, what the line comes from: the loss it claims, or the order whose cost it takes.
+  const what = (l: FoundRequestPostLine) => {
+    const from =
+      l.type === FoundRequestPostType.CLAIM
+        ? t("foundRequest.lines.claims", { id: l.problemId.toString(), date: formatUnixDateShort(l.problemCreatedAtUnix) })
+        : l.type === FoundRequestPostType.ORDER_MINT
+          ? t("foundRequest.lines.orderCost")
+          : "";
+
+    return (
+      <Stack gap="1" align="start" minW="0">
+        <HStack gap="1.5" wrap="wrap">
+          <Badge colorPalette={POST[l.type].color}>{t(POST[l.type].key)}</Badge>
+          <Badge colorPalette="gray">
+            {l.batchId > 0n ? t("foundRequest.lines.batchId", { id: l.batchId.toString() }) : t("foundRequest.lines.newBatch")}
+          </Badge>
+        </HStack>
+        {from && (
+          <Text fontSize="xs" color="fg.muted">
+            {from}
+          </Text>
+        )}
+      </Stack>
+    );
+  };
+
+  if (phone) {
+    return (
+      <Stack gap="0" borderBottomWidth="1px">
+        {lines.map((l, i) => (
+          <Flex key={i} gap="3" py="2.5" justify="space-between" borderTopWidth="1px" data-testid={`found-detail-line-${i}`}>
+            {what(l)}
+            <Stack gap="0" align="end" flexShrink={0} fontSize="sm" fontVariantNumeric="tabular-nums">
+              <Span fontWeight="bold">{formatRupiahNumber(l.amount)}</Span>
+              <Span fontSize="xs" color="fg.muted">
+                {l.stockCount.toString()} × {formatRupiahNumber(l.priceUnit)}
+              </Span>
+            </Stack>
+          </Flex>
+        ))}
+      </Stack>
+    );
+  }
 
   return (
-    <HStack gap="2">
+    <Box overflowX="auto">
+      <Table.Root size="sm">
+        <Table.Header>
+          <Table.Row>
+            <Table.ColumnHeader ps="0">{t("foundRequest.lines.type")}</Table.ColumnHeader>
+            <Table.ColumnHeader textAlign="end">{t("foundRequest.lines.units")}</Table.ColumnHeader>
+            <Table.ColumnHeader textAlign="end">{t("foundRequest.lines.price")}</Table.ColumnHeader>
+            <Table.ColumnHeader textAlign="end" pe="0">
+              {t("foundRequest.lines.amount")}
+            </Table.ColumnHeader>
+          </Table.Row>
+        </Table.Header>
+        <Table.Body>
+          {lines.map((l, i) => (
+            <Table.Row key={i} data-testid={`found-detail-line-${i}`}>
+              <Table.Cell ps="0">{what(l)}</Table.Cell>
+              <Table.Cell textAlign="end" fontVariantNumeric="tabular-nums">
+                {l.stockCount.toString()}
+              </Table.Cell>
+              <Table.Cell textAlign="end" whiteSpace="nowrap" fontVariantNumeric="tabular-nums">
+                {formatRupiahNumber(l.priceUnit)}
+              </Table.Cell>
+              <Table.Cell textAlign="end" pe="0" whiteSpace="nowrap" fontWeight="bold" fontVariantNumeric="tabular-nums">
+                {formatRupiahNumber(l.amount)}
+              </Table.Cell>
+            </Table.Row>
+          ))}
+        </Table.Body>
+      </Table.Root>
+    </Box>
+  );
+}
+
+// Setujui and Tolak (Tarik, the reporter's own) — two halves of a phone's width, at the right in a dialog.
+function Foot({
+  request: r,
+  canApprove,
+  canReject,
+  onApprove,
+  onReject,
+  phone,
+}: FoundRequestDetailProps & { request: FoundRequest; phone: boolean }) {
+  const { t } = useTranslation();
+  const blocked = r.block !== FoundRequestApproveBlock.UNSPECIFIED;
+  const own = r.block === FoundRequestApproveBlock.OWN_REPORT;
+  const half = phone ? "1" : undefined;
+
+  return (
+    <HStack gap="2" w={phone ? "full" : undefined}>
       {canReject && (
-        <Button variant="outline" onClick={() => onReject(r)} data-testid="found-detail-reject">
+        <Button variant="outline" flex={half} onClick={() => onReject(r)} data-testid="found-detail-reject">
           <Icon as={own ? Undo2 : X} boxSize="4" />
           {t(own ? "foundRequest.withdraw" : "foundRequest.reject")}
         </Button>
@@ -317,6 +284,7 @@ function Foot({ request: r, canApprove, canReject, onApprove, onReject }: FoundR
       {canApprove && (
         <Button
           colorPalette="brand"
+          flex={half}
           disabled={blocked}
           onClick={blocked ? undefined : () => onApprove(r)}
           data-testid="found-detail-approve"
