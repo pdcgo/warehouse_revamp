@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { customShipmentScenario } from "../../../../.storybook/customShipmentScenario";
 import { PICK_META, pickAt } from "./kit";
@@ -34,7 +34,7 @@ export const AnotherWarehouses: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await expect(await canvas.findByTestId("pick-order-empty", {}, { timeout: 5000 })).toBeVisible();
+    await waitFor(() => expect(canvas.getByTestId("pick-order-empty")).toBeVisible(), { timeout: 5000 });
     await expect(canvas.queryByTestId("pick-order-row-806")).toBeNull();
   },
 };

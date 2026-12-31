@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { DETAIL_META, routedAt } from "./kit";
 
@@ -19,7 +19,7 @@ export const ItsOwnSection: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await expect(await canvas.findByTestId("section-nav-note", {}, { timeout: 5000 })).toBeVisible();
+    await waitFor(() => expect(canvas.getByTestId("section-nav-note")).toBeVisible(), { timeout: 5000 });
     await expect(canvas.getAllByTestId("transfer-detail-note")[0]).toHaveTextContent("Stok untuk wilayah timur");
     await expect(canvas.getByTestId("transfer-detail-delivery")).not.toHaveTextContent("Stok untuk wilayah timur");
   },

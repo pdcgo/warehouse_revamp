@@ -305,7 +305,7 @@ export const TerimaWaitsForAPhotoOnItsWay: Story = {
     await waitFor(() => expect(note.getByTestId(`accept-broken-photo-${pid}-shown`)).toHaveAttribute("data-state", "kept"));
     await waitFor(() => expect(note.getByTestId(`accept-broken-block-${pid}-save`)).toBeEnabled());
     await saveProblemNote("broken", pid);
-    await expect(await canvas.findByTestId(`accept-broken-block-${pid}-photo`)).toBeVisible();
+    await waitFor(() => expect(canvas.getByTestId(`accept-broken-block-${pid}-photo`)).toBeVisible(), { timeout: 5000 });
     await expect(canvas.queryByTestId(`accept-ready-line-missing-photo-line-${pid}`)).toBeNull();
     await expectAccept(canvasElement, true);
   },

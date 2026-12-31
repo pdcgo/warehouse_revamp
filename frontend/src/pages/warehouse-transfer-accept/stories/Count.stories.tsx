@@ -84,7 +84,7 @@ export const APhotoIsOnlyShown: Story = {
     await expect(note.getByTestId(`accept-broken-block-${id}-save`)).toBeEnabled();
     await saveProblemNote("broken", id);
 
-    await expect(await canvas.findByTestId(`accept-broken-block-${id}-photo`)).toBeVisible();
+    await waitFor(() => expect(canvas.getByTestId(`accept-broken-block-${id}-photo`)).toBeVisible(), { timeout: 5000 });
     await expectAccept(canvasElement, true);
   },
 };

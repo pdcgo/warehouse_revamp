@@ -4,6 +4,7 @@ import { expect, screen, waitFor, within } from "storybook/test";
 import { layerHears } from "../../../components/chrome/layerStory";
 import { buttonDialogGivesTheFocusBack } from "../../../components/chrome/rowMenuStory";
 import { toastSays } from "../../../components/feedback/toastStory";
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { userEvent } from "../../../lib/userEventStory";
 import { OPNAME_COUNT_META, RackA1, loaded } from "./kit";
 
@@ -33,18 +34,20 @@ export const PicksOnlyWhatWasHeldHere: Story = {
     await layerHears(dialog);
     const input = within(dialog).getByRole("combobox");
     await userEvent.click(input);
-    await userEvent.type(input, "karton", { delay: 20 });
-    await waitFor(() => expect(input).toHaveValue("karton"));
-    const option = await within(dialog).findByTestId("product-select-option-SL-03-ANG-004", {}, { timeout: 4000 });
-    await waitFor(() => expect(option).toBeVisible());
-    await expect(option).toHaveTextContent("Toko Anggrek");
-    await expect(within(dialog).getByTestId("product-select-option-SL-03-ANG-002")).toBeVisible();
+    // The word in one go (fillIn), then its ANSWER — the two cartons — before any option is read. The picker opens on
+    // its first page (a-product-picker-needs-no-two-letters), which holds Tepung's carton too, and the answer draws the
+    // list again: an option held from the first page leaves the document under the read (the 2026-12-31 full run's
+    // red, *element is not in the document*) or the click. Typed key by key, every prefix was an answer of its own.
+    // So: the answer's count first, then every option found afresh.
+    await fillIn(input, "karton");
     await waitFor(() => expect(within(dialog).getAllByRole("option")).toHaveLength(2));
+    await waitFor(() => expect(within(dialog).getByTestId("product-select-option-SL-03-ANG-004")).toBeVisible());
+    await expect(within(dialog).getByTestId("product-select-option-SL-03-ANG-004")).toHaveTextContent("Toko Anggrek");
+    await waitFor(() => expect(within(dialog).getByTestId("product-select-option-SL-03-ANG-002")).toBeVisible());
     await expect(within(dialog).queryByTestId("product-select-option-SL-03-ANG-006")).toBeNull();
-    // Read again: the picker opens on its first page (a-product-picker-needs-no-two-letters), and the option found there
-    // is redrawn when the typed answer lands — a click on the old node goes nowhere.
     await userEvent.click(within(dialog).getByTestId("product-select-option-SL-03-ANG-004"));
 
+    await waitFor(() => expect(within(dialog).getByTestId("opname-found-submit")).toBeEnabled());
     await userEvent.click(within(dialog).getByTestId("opname-found-submit"));
     await toastSays("Tepung Terigu Serbaguna 1kg — Karton added to A-01-1");
   },

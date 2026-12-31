@@ -6,6 +6,7 @@ import { expect, fn, screen, waitFor, within } from "storybook/test";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { userEvent } from "../../lib/userEventStory";
+import { fillIn } from "../inputs/fillInStory";
 import { RoleSelect, description } from "./RoleSelect";
 
 const meta = {
@@ -84,10 +85,13 @@ export const SearchesByLabel: Story = {
     const input = canvas.getByRole("combobox");
 
     await userEvent.click(input);
-    await userEvent.type(input, "warehouse");
+    // The word in one go (fillIn): typed key by key, this controlled box can drop a key on a loaded PC.
+    await fillIn(input, "warehouse");
 
     await expect(await screen.findByTestId(`role-select-option-${Role.WAREHOUSE_OWNER}`)).toBeInTheDocument();
-    await expect(screen.queryByTestId(`role-select-option-${Role.SELLING_OWNER}`)).toBeNull();
+    // Every role is in the list from the start, so the search has narrowed it once Selling Owner is gone: waited for,
+    // since a read at once can come before the narrowed list is drawn.
+    await waitFor(() => expect(screen.queryByTestId(`role-select-option-${Role.SELLING_OWNER}`)).toBeNull());
   },
 };
 
@@ -115,12 +119,13 @@ export const Interactive: Story = {
     const canvas = within(canvasElement);
 
     // ⚠ RoleSelect does NOT set `openOnClick`, unlike TeamSelect — clicking the input alone leaves
-    // the listbox closed, so the options stay in the DOM but invisible and unclickable. Typing is
-    // what opens it. (That inconsistency between two sibling pickers is real, and this is where it
-    // is visible.)
+    // the listbox closed, so the options stay in the DOM but invisible and unclickable. Text put in
+    // the box (typed or pasted) is what opens it. (That inconsistency between two sibling pickers is
+    // real, and this is where it is visible.)
     const input = canvas.getByRole("combobox");
     await userEvent.click(input);
-    await userEvent.type(input, "Team Admin");
+    // The word in one go (fillIn): typed key by key, this controlled box can drop a key on a loaded PC.
+    await fillIn(input, "Team Admin");
 
     // Then wait for VISIBILITY, not just presence: while the popover animates in the options carry
     // `pointer-events: none` and a click is rejected outright.
@@ -145,7 +150,9 @@ export const ReopeningAfterAPickShowsEveryRole: Story = {
     const input = canvas.getByRole("combobox");
 
     await userEvent.click(input);
-    await userEvent.type(input, "Warehouse Admin");
+    // The label put in as the search, in one go (fillIn): typed key by key, this controlled box dropped a key on the
+    // 2026-12-31 full run, the search matched nothing and Warehouse Admin was never there to pick.
+    await fillIn(input, "Warehouse Admin");
     const option = await screen.findByTestId(`role-select-option-${Role.WAREHOUSE_ADMIN}`);
     await waitFor(() => expect(option).toBeVisible());
     await userEvent.click(option);

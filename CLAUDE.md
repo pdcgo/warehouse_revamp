@@ -714,6 +714,12 @@ message TeamInfoUpdateRequest {
   pass only an RPC marked `option idempotency_level = NO_SIDE_EFFECTS` — in a WAREHOUSE or SELLING team only
   (`TeamKinds`, never the root or an admin team), never as an AI agent; `san_auth.IsMonitor`). It is the ONE read marker — an agent's credential is held to it too — so a new RPC is marked
   a read by reading its handler (no row, no event, no file), never by its name; an unmarked read fails closed for both.
+- **The admin team's ONE write outside itself** — a request whose `request_policy` sets `admin_team_manages_selling: true`
+  passes for those two roles in a SELLING team they hold no role in (step 8c, `TeamKinds.Selling`; never the root, an
+  admin team or a warehouse, never an agent; `san_auth.IsAdminTeamWrite`, which `IsOverride` does not count). It is set on
+  the ten supplier and store writes alone — create, update, delete, archive and unarchive of each
+  ([the-admin-team-manages-every-teams-suppliers](docs/business/supplier/context_decision.md#the-admin-team-manages-every-teams-suppliers)),
+  pinned by `TestAdminTeamManagesSelling_OnlyTheSupplierWrites` — adding it to any other write needs an owner decision.
 
 **Where it lives:** [backend/services/user_service/access_interceptors/](backend/services/user_service/access_interceptors/)
 — user_service owns identity and roles, so it owns the enforcement. Other services import it.

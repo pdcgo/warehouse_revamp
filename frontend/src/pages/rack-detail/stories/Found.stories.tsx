@@ -5,6 +5,7 @@ import { reportScenario } from "../../../../.storybook/foundRequestStub";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { toastSays } from "../../../components/feedback/toastStory";
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { userEvent } from "../../../lib/userEventStory";
 import { At41, RACK_DETAIL_META, type } from "./kit";
@@ -21,14 +22,22 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+/**
+ * Picks `productCode` from the ANSWER to `query` (a lower-case word), never from the first page the picker opens on
+ * (a-product-picker-needs-no-two-letters): the answer draws the list again, and an option held from the first page
+ * leaves the document under the read or the click (opname-count Found's red of 2026-12-31, the same picker). The
+ * answer is the list in which every option names the word; the word goes in one go (fillIn).
+ */
 async function pickProduct(query: string, productCode: string) {
   const dialog = await screen.findByTestId("report-found-dialog");
   const input = within(dialog).getByRole("combobox");
   await userEvent.click(input);
-  await userEvent.type(input, query, { delay: 20 });
-  const option = await within(dialog).findByTestId(`product-select-option-${productCode}`);
-  await waitFor(() => expect(option).toBeVisible());
-  await userEvent.click(option);
+  await fillIn(input, query);
+  await waitFor(() =>
+    expect(within(dialog).getAllByRole("option").filter((o) => !o.textContent?.toLowerCase().includes(query))).toEqual([]),
+  );
+  await waitFor(() => expect(within(dialog).getByTestId(`product-select-option-${productCode}`)).toBeVisible());
+  await userEvent.click(within(dialog).getByTestId(`product-select-option-${productCode}`));
 }
 
 // REPORT FOUND (staff-may-report-a-found): staff report units found on THIS shelf — the rack is set, they pick the
@@ -42,7 +51,7 @@ export const StaffReportFoundHere: Story = {
     await userEvent.click(await canvas.findByTestId("rack-action-report-found"));
     const dialog = await screen.findByTestId("report-found-dialog");
     // Its title, and THIS rack on its identity card (an-act-names-its-record-and-its-status-move) — the rack is set.
-    await expect(within(dialog).getByRole("heading", { name: "Report Found" })).toBeVisible();
+    await waitFor(() => expect(within(dialog).getByRole("heading", { name: "Report Found" })).toBeVisible());
     await expect(within(dialog).getByTestId("report-found-identity-title")).toHaveTextContent(/^A-01-1$/);
     // ONE LINE (a-found-waits-in-one-line): that it waits, who approves, and that it is somebody else.
     await expect(within(dialog).getByTestId("report-found-waits")).toHaveTextContent(
@@ -108,11 +117,14 @@ export const ReportFoundOffersOnlyWhatWasHeldHere: Story = {
 
     const input = within(dialog).getByRole("combobox");
     await userEvent.click(input);
-    await userEvent.type(input, "gula", { delay: 20 });
-    const option = await within(dialog).findByTestId("product-select-option-SKU-GULA-1K");
-    await waitFor(() => expect(option).toBeVisible());
-    await expect(option).toHaveTextContent("Gula Pasir 1kg · Toko Kenanga");
+    // The word in one go, then its ANSWER — one product — before the option is read: the first page the picker opens
+    // on holds Gula Pasir too, and an option held from it leaves the document when the answer draws the list again.
+    await fillIn(input, "gula");
     await waitFor(() => expect(within(dialog).getAllByRole("option")).toHaveLength(1));
+    await waitFor(() => expect(within(dialog).getByTestId("product-select-option-SKU-GULA-1K")).toBeVisible());
+    await expect(within(dialog).getByTestId("product-select-option-SKU-GULA-1K")).toHaveTextContent(
+      "Gula Pasir 1kg · Toko Kenanga",
+    );
     await expect(within(dialog).queryByTestId("product-select-option-SL-03-ANG-006")).toBeNull();
   },
 };
