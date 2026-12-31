@@ -11,10 +11,10 @@ const PARTS: PendingPart<PendingId>[] = [
   // ⚠ THE VALUES ARE THROWN AWAY — the three filters are held in the URL as the warehouse list's are, and the list is not
   // narrowed by any of them.
   { id: "search", kind: "dropped" },
-  { id: "expiry", kind: "dropped" },
   { id: "dateRange", kind: "dropped" },
-  // The warehouse list's third card, *Kedaluwarsa ≤ 30 hari* — on the screen with a 0 standing in (owner: *"pasang, tapi 0
-  // saja"*): the figure is not read yet.
+  { id: "expiry", kind: "dropped" },
+  // The warehouse list's third card, *Kedaluwarsa ≤ 30 hari* — on the screen with a 0 standing in: the
+  // figure is not read yet.
   { id: "expiringCount", kind: "sample" },
 ];
 

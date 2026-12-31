@@ -3,7 +3,7 @@ import { expect, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
 import { userEvent } from "../../../lib/userEventStory";
-import { ACCEPTED_HERE, RETURNS_META, counts, rowOf, withReturns } from "./kit";
+import { RETURNS_META, cardsSay, rowOf, withReturns } from "./kit";
 
 // INVENTARIS › RETUR — WHAT THE LIST SAYS WHEN IT HAS LITTLE OR MUCH: an empty tab says what fills it, a filter that
 // matches nothing clears from the hint (an-empty-list-shows-a-hint), the list pages (HARD RULE 9,
@@ -17,7 +17,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** NO RETURN WAITING — the tab says so, and how one arrives; the counts still read the accepted ones. */
+/** NO RETURN WAITING — the tab says so, and how one arrives; the cards read 0. */
 export const AnEmptyTabSaysWhatFillsIt: Story = {
   name: "An empty tab says what fills it",
   beforeEach: withReturns({ waiting: [] }),
@@ -29,7 +29,7 @@ export const AnEmptyTabSaysWhatFillsIt: Story = {
     await expect(empty).toHaveTextContent("Receive a Return");
     await expect(canvas.queryByTestId("return-list-empty-clear")).toBeNull();
     await expect(canvas.queryByTestId("return-list-table")).toBeNull();
-    await counts(canvasElement, 0, ACCEPTED_HERE.length);
+    await cardsSay(canvasElement, 0, 0);
 
     // Sudah diterima has them.
     await userEvent.click(canvas.getByTestId("return-list-tab-accepted"));
@@ -62,7 +62,6 @@ export const NothingMatchesSaysSoAndClears: Story = {
     await waitFor(() => expect(canvas.getByTestId("return-list-empty")).toHaveTextContent("No orders match these filters."));
     await expect(canvas.queryByTestId("return-list-table")).toBeNull();
     await expect(canvas.getByTestId("return-list-pager")).toBeInTheDocument();
-    await counts(canvasElement, 0, 0);
 
     await userEvent.click(canvas.getByTestId("return-list-empty-clear"));
     await rowOf(canvasElement, 101n);
@@ -81,7 +80,6 @@ export const TheListPages: Story = {
     const rows = () => canvasElement.querySelectorAll("[data-testid^='return-list-row-']");
     await rowOf(canvasElement, 101n);
     await waitFor(() => expect(rows()).toHaveLength(11));
-    await counts(canvasElement, 11, 0);
 
     await userEvent.click(canvas.getByTestId("return-list-pager-size"));
     const ten = await canvas.findByRole("option", { name: "10" });

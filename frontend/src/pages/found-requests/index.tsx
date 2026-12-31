@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { personName } from "../../lib/users";
 import { useTranslation } from "react-i18next";
-import { Field, Heading, Stack, Tabs, Text, Textarea } from "@chakra-ui/react";
-import { History, Inbox } from "lucide-react";
+import { Box, Field, Heading, Stack, Tabs, Text, Textarea } from "@chakra-ui/react";
+import { CircleCheck, CircleX, Clock, History, Inbox, List, type LucideIcon } from "lucide-react";
 
 import { rpcError } from "../../api/clients";
 import {
@@ -12,35 +12,51 @@ import {
 } from "../../gen/warehouse/inventory/v1/found_request_pb";
 import type { PublicUser } from "../../gen/warehouse/user/v1/user_pb";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
+import { ParcelStatusChange } from "../../features/customShipment/ParcelStatusChange";
 import {
   useApproveFoundRequest,
   useFoundRequests,
+  useFoundWaitingSources,
   useRejectFoundRequest,
 } from "../../features/inventory/foundRequests";
+import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
+import { SectionNav } from "../../components/chrome/SectionNav";
 import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { toaster } from "../../components/feedback/Toaster";
 import { CharCount } from "../../components/inputs/CharCount";
-import { formatRupiahNumber } from "../../lib/money";
+import { useIsMobile } from "../../layouts/shell";
 import { canDecideFound, canReportFound } from "../../lib/roles";
 import { oneOfCodec, useUrlState } from "../../lib/urlState";
 import { FoundRequestDetail } from "./components/FoundRequestDetail";
+import { FoundIdentityCard, FoundTotals } from "./components/FoundRequestParts";
+import { FoundRequestStatusBadge } from "./components/FoundRequestStatusBadge";
 import { FoundRequestTable } from "./components/FoundRequestTable";
+import { FoundSummary } from "./components/FoundSummary";
+import { FOUND_PENDING } from "./pending";
 
-const TABS = [
-  { value: "waiting", status: FoundRequestStatus.WAITING, labelKey: "foundRequest.tabs.waiting" },
-  { value: "approved", status: FoundRequestStatus.APPROVED, labelKey: "foundRequest.tabs.approved" },
-  { value: "rejected", status: FoundRequestStatus.REJECTED, labelKey: "foundRequest.tabs.rejected" },
-  { value: "all", status: FoundRequestStatus.UNSPECIFIED, labelKey: "foundRequest.tabs.all" },
-] as const;
-type Tab = (typeof TABS)[number]["value"];
+type Tab = "waiting" | "approved" | "rejected" | "all";
+const TABS: { value: Tab; status: FoundRequestStatus; labelKey: string; icon: LucideIcon }[] = [
+  { value: "waiting", status: FoundRequestStatus.WAITING, labelKey: "foundRequest.tabs.waiting", icon: Clock },
+  { value: "approved", status: FoundRequestStatus.APPROVED, labelKey: "foundRequest.tabs.approved", icon: CircleCheck },
+  { value: "rejected", status: FoundRequestStatus.REJECTED, labelKey: "foundRequest.tabs.rejected", icon: CircleX },
+  { value: "all", status: FoundRequestStatus.UNSPECIFIED, labelKey: "foundRequest.tabs.all", icon: List },
+];
 const TAB_CODEC = oneOfCodec<Tab>(TABS.map((x) => x.value));
 
 // The reject reason — FoundRequestRejectRequest.reason's max_len.
 const REASON_MAX = 500;
+
+/** What a window was last open on — it still says so while it fades out, rather than emptying first. */
+function useLast<T>(value: T | null): T | null {
+  const last = useRef<T | null>(null);
+  if (value !== null) last.current = value;
+
+  return value ?? last.current;
+}
 
 // FoundRequestsPage — FOUND STOCK, THE APPROVAL LIST (an-adjust-found-waits-for-the-owner-or-admin). A unit found on a
 // rack outside a stock count is reported — on the Adjust screen, or by staff on the rack page (staff-may-report-a-found)
@@ -54,16 +70,15 @@ const REASON_MAX = 500;
 // In the menu as Inventories ▸ Stock Opname · Found Stock, with the waiting count for the deciders
 // (found-stock-sits-after-stock-opname-with-its-count).
 //
-// ON THE SCREEN RULES (owner: *"inisiasi found"*, the-found-list-follows-the-screen-rules): the page rises in and a first
-// load is a skeleton; each request shows its product with its picture and its owner as the small avatar and the name.
-// Its one filter is the status — the contract's only one — so it stays the tab row, in the URL.
+// ON THE SCREEN RULES (the-found-list-follows-the-screen-rules): the page rises in and a first load is a skeleton. Its one
+// filter is the status — the contract's only one — so it stays the tab row, in the URL.
 //
-// A TABLE, AS EVERY LIST (owner: *"desainnya kok gemuk begini"*, then *"listnya buat seperti yang lain, atau tabel saja"*,
-// the-found-list-is-a-table) — one request a row; the note and what it posts line by line are its Rincian, opened by a
-// click on the row (FoundRequestDetail). Each request was a card that opened all of it at once, about twelve lines each.
+// A TABLE, AS EVERY LIST (the-found-list-is-a-table) — one request a row; the note and what it posts line by line are its
+// Rincian, opened by a click on the row (FoundRequestDetail). Over it, what waits and where it came from (FoundSummary).
 export function FoundRequestsPage() {
   const { current } = useTeam();
   const { t } = useTranslation();
+  const isMobile = useIsMobile();
 
   // The tab narrows the list, so it lives in the URL (a-lists-filters-live-in-the-url).
   const [tab, setTab] = useUrlState<Tab>("status", "waiting", TAB_CODEC);
@@ -72,6 +87,7 @@ export function FoundRequestsPage() {
   const [approving, setApproving] = useState<FoundRequest | null>(null);
   const [rejecting, setRejecting] = useState<FoundRequest | null>(null);
   const [reason, setReason] = useState("");
+  const reasonField = useRef<HTMLTextAreaElement>(null);
   const [openedId, setOpenedId] = useState<bigint | null>(null);
 
   const teamId = current?.teamId;
@@ -84,12 +100,17 @@ export function FoundRequestsPage() {
 
   const list = useFoundRequests({ teamId: reader ? teamId : undefined, status, page, pageSize });
   const requests = list.data?.requests ?? [];
+  const sources = useFoundWaitingSources(teamId, reader).data;
   // Each row's owner and picture come with the rows (useFoundRequests, #134), read beside their people. Best-effort: a
   // product it cannot name keeps the report's snapshot and the package placeholder.
   const teams = list.data?.teams;
   const products = list.data?.products;
   const approve = useApproveFoundRequest();
   const reject = useRejectFoundRequest();
+  // The Rincian reads the request off the CURRENT page, so a refetch after a decision shows its new state — and one that
+  // has left the tab shuts it.
+  const opened = openedId === null ? null : (requests.find((r) => r.id === openedId) ?? null);
+  const shown = { opened: useLast(opened), approving: useLast(approving), rejecting: useLast(rejecting) };
 
   if (!current || teamId === undefined) {
     return (
@@ -103,10 +124,14 @@ export function FoundRequestsPage() {
   const actors = list.data?.actors ?? new Map<string, PublicUser>();
   const nameOf = (id: bigint) => (id > 0n ? personName(actors.get(id.toString()), `#${id}`) : "—");
   const error = list.isError ? rpcError(list.error) : "";
-  const rejectingOwn = rejecting?.block === FoundRequestApproveBlock.OWN_REPORT;
-  // The Rincian reads the request off the CURRENT page, so a refetch after a decision shows its new state — and one that
-  // has left the tab shuts it.
-  const opened = openedId === null ? null : (requests.find((r) => r.id === openedId) ?? null);
+  const rejectingOwn = shown.rejecting?.block === FoundRequestApproveBlock.OWN_REPORT;
+  const productOf = (r: FoundRequest) => products?.get(r.productId.toString());
+  const teamOf = (r: FoundRequest) => teams?.[r.teamId.toString()];
+
+  const pickTab = (value: Tab) => {
+    setTab(value);
+    setPage(1);
+  };
 
   // Setujui and Tolak are offered on the row and at the Rincian's foot; either way the Rincian shuts and the confirm asks.
   const startApprove = (r: FoundRequest) => {
@@ -149,37 +174,52 @@ export function FoundRequestsPage() {
   return (
     // The page arrives — a fade and a short rise (motion-is-small-quick-and-shared).
     <Stack gap="section" animationStyle="enter" data-testid="found-requests-page">
-      <Stack gap="1">
+      <Stack gap="0">
         <Heading size="md" data-testid="found-requests-heading">
           {t("foundRequest.title")}
         </Heading>
         <Text fontSize="sm" color="fg.muted">
-          {t(decider || !reader ? "foundRequest.subtitle" : "foundRequest.staffSubtitle")}
+          {/* On a phone one line (a-phone-subtitle-is-one-short-line). */}
+          {t(`foundRequest.${decider || !reader ? "subtitle" : "staffSubtitle"}${isMobile ? "Short" : ""}`)}
         </Text>
       </Stack>
+
+      {reader && (
+        <>
+          <NotImplementedSummary list={FOUND_PENDING} />
+          <FoundSummary sources={sources} />
+        </>
+      )}
 
       {!reader ? (
         <Text color="fg.muted" data-testid="found-requests-not-for-you">
           {t("foundRequest.notForYou")}
         </Text>
       ) : (
-        <Tabs.Root
-          value={tab}
-          onValueChange={(e) => {
-            setTab(e.value as Tab);
-            setPage(1);
-          }}
-        >
-          {/* NO SCROLLBAR ON THE TAB ROW (owner: *"tabnya ada scroll, hilangkan"*, the-found-tab-row-never-scrolls) —
-              `overflowX` alone turns `overflowY` to auto as well, and the underline's 1px below the row drew a vertical
-              scrollbar beside the tabs. The row still slides sideways where a phone is too narrow, with no bar drawn. */}
-          <Tabs.List flexWrap="nowrap" overflowX="auto" overflowY="hidden" css={{ scrollbarWidth: "none" }} data-testid="found-requests-tabs">
-            {TABS.map((item) => (
-              <Tabs.Trigger key={item.value} value={item.value} data-testid={`found-requests-tab-${item.value}`}>
-                {t(item.labelKey)}
-              </Tabs.Trigger>
-            ))}
-          </Tabs.List>
+        <Tabs.Root value={tab} onValueChange={(e) => pickTab(e.value as Tab)}>
+          {/* On a phone the tabs are pills, as many rows as they need. */}
+          {isMobile ? (
+            <SectionNav
+              compact
+              wrap
+              select
+              sections={TABS.map((item) => ({ key: item.value, label: t(item.labelKey), icon: item.icon }))}
+              ariaLabel={t("foundRequest.title")}
+              active={tab}
+              onSelect={pickTab}
+              testIdOf={(value) => `found-requests-tab-${value}`}
+            />
+          ) : (
+            // NO SCROLLBAR ON THE TAB ROW (the-found-tab-row-never-scrolls) — `overflowX` alone turns `overflowY` to auto as
+            // well, and the underline's 1px below the row drew a vertical scrollbar beside the tabs.
+            <Tabs.List flexWrap="nowrap" overflowX="auto" overflowY="hidden" css={{ scrollbarWidth: "none" }} data-testid="found-requests-tabs">
+              {TABS.map((item) => (
+                <Tabs.Trigger key={item.value} value={item.value} data-testid={`found-requests-tab-${item.value}`}>
+                  {t(item.labelKey)}
+                </Tabs.Trigger>
+              ))}
+            </Tabs.List>
+          )}
 
           <Tabs.Content value={tab}>
             <RefreshOverlay busy={list.isFetching && !list.isPending}>
@@ -217,6 +257,7 @@ export function FoundRequestsPage() {
                     teams={teams}
                     nameOf={nameOf}
                     showDecided={tab !== "waiting"}
+                    showReason={tab === "rejected"}
                     canApprove={writable && decider}
                     canReject={writable}
                     onOpen={(r) => setOpenedId(r.id)}
@@ -245,9 +286,10 @@ export function FoundRequestsPage() {
       )}
 
       <FoundRequestDetail
-        request={opened}
-        product={opened ? products?.get(opened.productId.toString()) : undefined}
-        team={opened ? teams?.[opened.teamId.toString()] : undefined}
+        request={shown.opened}
+        open={opened !== null}
+        product={shown.opened ? productOf(shown.opened) : undefined}
+        team={shown.opened ? teamOf(shown.opened) : undefined}
         nameOf={nameOf}
         onClose={() => setOpenedId(null)}
         canApprove={writable && decider}
@@ -256,51 +298,75 @@ export function FoundRequestsPage() {
         onReject={startReject}
       />
 
-      {/* Approving posts money back and stock in at once — it confirms, saying what posts. */}
+      {/* Approving posts money back and stock in at once — it names the found, its new status and what posts
+          (an-act-names-its-record-and-its-status-move). A drawer on a phone, as Tolak. */}
       <ConfirmDialog
         open={approving !== null}
+        sheetOnPhone
         onOpenChange={(open) => !open && setApproving(null)}
         destructive={false}
-        title={t("foundRequest.approveTitle", { id: approving?.id.toString() ?? "" })}
-        message={
-          approving
-            ? t("foundRequest.approveMessage", {
-                count: Number(approving.stockCount),
-                product: approving.productName,
-                rack: approving.rackCode,
-                claimed: formatRupiahNumber(approving.claimedAmount),
-                minted: formatRupiahNumber(approving.mintedAmount),
-              })
-            : ""
-        }
+        title={t("foundRequest.approveTitle", { id: shown.approving?.id.toString() ?? "" })}
         confirmLabel={t("foundRequest.approve")}
         dismissLabel={t("foundRequest.dismiss")}
         onConfirm={confirmApprove}
-      />
+      >
+        {shown.approving && (
+          <>
+            <FoundIdentityCard
+              request={shown.approving}
+              product={productOf(shown.approving)}
+              team={teamOf(shown.approving)?.name}
+              testId="found-approve-identity"
+            />
+            <ParcelStatusChange
+              from={<FoundRequestStatusBadge status={FoundRequestStatus.WAITING} />}
+              to={<FoundRequestStatusBadge status={FoundRequestStatus.APPROVED} />}
+              testId="found-approve-status"
+            />
+            <Box borderTopWidth="1px" pt="field">
+              <FoundTotals request={shown.approving} />
+            </Box>
+            <Text fontSize="sm" color="fg.muted">
+              {t("foundRequest.approveMessage", { rack: shown.approving.rackCode })}
+            </Text>
+          </>
+        )}
+      </ConfirmDialog>
 
-      {/* Rejecting is destructive — the found is dropped — so it confirms, and says why (the reporter reads it). The
-          reporter's own is a WITHDRAWAL (the-reporter-may-withdraw-their-found): the same write, said as theirs. */}
+      {/* Rejecting drops the found, so it confirms and says why (the reporter reads it). The reporter's own is a
+          WITHDRAWAL (the-reporter-may-withdraw-their-found): the same write, said as theirs. */}
       <ConfirmDialog
         open={rejecting !== null}
+        sheetOnPhone
+        initialFocusEl={() => reasonField.current}
         onOpenChange={(open) => !open && setRejecting(null)}
         title={t(rejectingOwn ? "foundRequest.withdrawTitle" : "foundRequest.rejectTitle", {
-          id: rejecting?.id.toString() ?? "",
+          id: shown.rejecting?.id.toString() ?? "",
         })}
-        message={
-          rejecting
-            ? rejectingOwn
-              ? t("foundRequest.withdrawMessage")
-              : t("foundRequest.rejectMessage", { name: nameOf(rejecting.reportedById) })
-            : ""
-        }
         confirmLabel={t(rejectingOwn ? "foundRequest.withdraw" : "foundRequest.reject")}
         dismissLabel={t("foundRequest.dismiss")}
         confirmDisabled={reason.trim() === ""}
         onConfirm={confirmReject}
       >
+        {shown.rejecting && (
+          <>
+            <FoundIdentityCard
+              request={shown.rejecting}
+              product={productOf(shown.rejecting)}
+              team={teamOf(shown.rejecting)?.name}
+              testId="found-reject-identity"
+            />
+            <ParcelStatusChange
+              from={<FoundRequestStatusBadge status={FoundRequestStatus.WAITING} />}
+              to={<FoundRequestStatusBadge status={FoundRequestStatus.REJECTED} withdrawn={rejectingOwn} />}
+              testId="found-reject-status"
+            />
+          </>
+        )}
         <Field.Root required>
           <Field.Label>{t("foundRequest.rejectReason")}</Field.Label>
           <Textarea
+            ref={reasonField}
             value={reason}
             maxLength={REASON_MAX}
             rows={3}
@@ -310,6 +376,12 @@ export function FoundRequestsPage() {
           />
           <CharCount value={reason} max={REASON_MAX} />
         </Field.Root>
+        <Text fontSize="sm" color="fg.muted">
+          {shown.rejecting &&
+            (rejectingOwn
+              ? t("foundRequest.withdrawMessage")
+              : t("foundRequest.rejectMessage", { name: nameOf(shown.rejecting.reportedById) }))}
+        </Text>
       </ConfirmDialog>
     </Stack>
   );

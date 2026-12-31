@@ -1,21 +1,24 @@
-import type { ReactNode } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge, Box, Flex, Icon, Skeleton, Span, Stack, Text } from "@chakra-ui/react";
-import { PackageCheck, Phone, ReceiptText, Truck, UserRound, Users } from "lucide-react";
+import { Clock, PackageCheck, Phone, ReceiptText, UserRound, Users } from "lucide-react";
 
 import { CopyText } from "../../../components/chrome/CopyText";
+import { RowMenuSheet } from "../../../components/chrome/RowMenu";
 import { RowStepButton } from "../../../components/chrome/RowStepButton";
 import { SearchMark } from "../../../components/chrome/SearchMark";
-import { BrandLogo, courierLogo } from "../../../components/badges/BrandLogo";
+import { toaster } from "../../../components/feedback/Toaster";
 import { ProductLinesDialog } from "../../../components/products/ProductLinesDialog";
 import { Nothing } from "../../../features/orders/OrderRowCells";
 import { type ReturnElsewhere, ReturnGoesTo, ReturnStateBadge } from "../../../features/orders/ReturnBadges";
+import { CourierPicture } from "../../../features/picking/CourierPicture";
 import { useShippingCatalogue } from "../../../features/shipping/catalogue";
 import type { Order } from "../../../gen/warehouse/selling/v1/order_pb";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
 import { formatUnixDateTimeShort, formatUnixDateTimeShortHover, formatUnixRelative } from "../../../lib/datetime";
 import { PRESSABLE } from "../../../lib/motion";
 import { isFoundIn, isRecordNumber } from "../../../lib/searchHit";
+import { useHold } from "../../../lib/useHold";
 import type { ReturnProducts } from "../returnProducts";
 
 // THE PARTS OF ONE RETURN on Inventaris › Retur (the-retur-list-prototype-is-accepted) — its goods, its dates, the row's
@@ -84,38 +87,57 @@ export function ReturnNumber({ id, term }: { id: bigint; term?: string }) {
   return <SearchMark text={`#${id}`} term={isRecordNumber(id, term) ? `#${id}` : undefined} />;
 }
 
-/** WHEN IT STARTED WAITING, or was accepted — the date over how long ago; red past a week of waiting, as the card counts it. */
+/** HOW LONG IT HAS WAITED — quiet, and past a week a red badge with a clock, as an order's missed deadline. */
+function ReturnAge({ unix, late = false, testId }: { unix: bigint; late?: boolean; testId: string }) {
+  if (!late) {
+    return (
+      <Span fontSize="xs" color="fg.muted" whiteSpace="nowrap" data-testid={testId}>
+        {formatUnixRelative(unix)}
+      </Span>
+    );
+  }
+
+  return (
+    <Badge colorPalette="error" variant="solid" size="sm" gap="1" whiteSpace="nowrap" data-late data-testid={testId}>
+      <Icon as={Clock} boxSize="3" />
+      {formatUnixRelative(unix)}
+    </Badge>
+  );
+}
+
+/** WHEN IT STARTED WAITING, or was accepted — the date over how long ago; past a week of waiting that is a red badge. */
 export function ReturnDateCell({ unix, late = false, testId }: { unix: bigint; late?: boolean; testId: string }) {
   if (unix <= 0n) return <Nothing testId={`${testId}-none`} />;
 
   return (
-    <Stack gap="0" fontSize="xs" whiteSpace="nowrap" title={formatUnixDateTimeShortHover(unix)}>
+    <Stack gap={late ? "1" : "0"} align="start" fontSize="xs" whiteSpace="nowrap" title={formatUnixDateTimeShortHover(unix)}>
       <Span data-testid={testId}>{formatUnixDateTimeShort(unix)}</Span>
-      <Span color={late ? "error.fg" : "fg.muted"} data-late={late || undefined} data-testid={`${testId}-ago`}>
-        {formatUnixRelative(unix)}
-      </Span>
+      <ReturnAge unix={unix} late={late} testId={`${testId}-ago`} />
     </Stack>
   );
 }
 
-// ONE RETURN ON A PHONE — the restock list's card (BoxPhoneBlock), for a parcel coming back:
+// ONE RETURN ON A PHONE — the warehouse order list's card (OrderPhoneBlock), for a parcel coming back:
 //
-//   #101 [Menunggu]                                         which, and where it has got to
-//   👥 Toko Melati                          👤 Eko Prasetyo   whose it is, and who bought it
-//   [JNE]  JNE                                   [3 produk]   how it travels, and how much is in it
-//          JNE0123… ⧉                               [4 pcs]
-//   🧾 LZ-4471955 ⧉                                           what the label calls it
-//   [🚚 Gudang Cabang]                                        where it goes, when not here
-//   Menunggu sejak 21 Des 15:24                   [✓ Terima]   how long it has waited, and the one step
-//   3 hari lalu
+//   ╭──────────────────────────────────────────╮
+//   │ #108 [Menunggu]        [⏱ 4 bulan yang lalu] │   which, where it has got to, and how long it has waited
+//   │ ⚇ Toko Melati                 ☺ Pak Hasan  │   whose it is, and who bought it
+//   │ ▤ TK-88120411 ⧉          [🚚 Gudang Cabang] │   what the label calls it, and where it goes when not here
+//   │ [JNE] JNE                      [1 produk]  │   how it travels, and how much is in it
+//   │       JNE0123… ⧉                   [4 pcs]  │
+//   │ Menunggu sejak 3 Sep      Diterima 28 Des  │
+//   ╰──────────────────────────────────────────╯
 //
-// A tap opens the return's own page; only Terima opens the accept page.
+// A TAP OPENS THE RETURN'S PAGE, where Terima Retur is the big button at the foot; HOLDING it opens its acts
+// (a-phone-card-with-acts-is-held-for-them) — Terima Retur, only where this warehouse may accept it; any other says in a
+// toast why it has none. One past a week has a red edge, as an overdue order's.
 export function ReturnBlock({
   order,
   team,
   products,
   goesTo,
-  accept,
+  onAccept,
+  noAct,
   late,
   term,
   onOpen,
@@ -124,7 +146,10 @@ export function ReturnBlock({
   team: string;
   products: ReturnProducts;
   goesTo?: ReturnElsewhere;
-  accept?: ReactNode;
+  /** Opens Terima Retur — absent where this warehouse may not accept it. */
+  onAccept?: () => void;
+  /** Why it cannot be accepted here — what a hold answers then; absent for a reader, whose list offers no hold at all. */
+  noAct?: string;
   /** It has waited more than a week. */
   late: boolean;
   /** The list's search term — what it matched is marked yellow. */
@@ -132,7 +157,10 @@ export function ReturnBlock({
   onOpen: () => void;
 }) {
   const { t } = useTranslation();
+  const [acts, setActs] = useState(false);
   const id = order.id.toString();
+  const sayNoAct = () => toaster.create({ type: "warning", title: t("returnList.noAct.title", { id }), description: noAct });
+  const hold = useHold(onAccept ? () => setActs(true) : noAct ? sayNoAct : undefined);
   const { couriers } = useShippingCatalogue();
   const courier = couriers.find((c) => c.id === order.shipmentChannelId);
   const ref = order.orderExternalRefId.trim();
@@ -140,98 +168,121 @@ export function ReturnBlock({
   const accepted = order.status === OrderStatus.RETURN_COMPLETED;
 
   return (
-    <Stack
-      gap="2.5"
-      p="4"
-      minW="0"
-      borderWidth="1px"
-      borderRadius="md"
-      {...PRESSABLE}
-      onClick={onOpen}
-      data-testid={`return-list-block-${id}`}
-    >
-      <Flex align="center" gap="2" minW="0" wrap="wrap">
-        <Text fontWeight="bold" flexShrink={0} data-testid={`return-list-order-${id}`}>
-          <ReturnNumber id={order.id} term={term} />
-        </Text>
-        <ReturnStateBadge order={order} />
-      </Flex>
-
-      <Flex align="center" justify="space-between" gap="3" fontSize="xs">
-        <Flex align="center" gap="1.5" minW="0" data-testid={`return-list-seller-${id}`}>
-          <Icon as={Users} boxSize="3.5" color="fg.muted" flexShrink={0} />
-          <Span truncate>{team}</Span>
+    <>
+      <Stack
+        gap="2.5"
+        p="4"
+        minW="0"
+        borderWidth="1px"
+        borderRadius="md"
+        {...PRESSABLE}
+        borderColor={late ? "error.solid" : undefined}
+        data-late={late || undefined}
+        {...hold}
+        onClick={onOpen}
+        data-testid={`return-list-block-${id}`}
+      >
+        <Flex align="center" gap="2" minW="0" wrap="wrap">
+          <Text fontWeight="bold" flexShrink={0} data-testid={`return-list-order-${id}`}>
+            <ReturnNumber id={order.id} term={term} />
+          </Text>
+          <ReturnStateBadge order={order} />
+          {!accepted && order.dateEnteredAtUnix > 0n && (
+            <Box ms="auto">
+              <ReturnAge unix={order.dateEnteredAtUnix} late={late} testId={`return-list-asked-${id}-ago`} />
+            </Box>
+          )}
         </Flex>
-        {order.customerName && (
-          <Flex align="center" gap="1.5" minW="0" maxW="50%" color="fg.muted" data-testid={`return-list-customer-${id}`}>
-            <Icon as={UserRound} boxSize="3.5" flexShrink={0} />
-            <Span truncate>
-              <SearchMark text={order.customerName} term={term} />
+
+        <Stack gap="1.5" fontSize="xs">
+          <Flex align="center" justify="space-between" gap="3">
+            <Flex align="center" gap="1.5" minW="0" data-testid={`return-list-seller-${id}`}>
+              <Icon as={Users} boxSize="3.5" color="fg.muted" flexShrink={0} />
+              <Span truncate>{team}</Span>
+            </Flex>
+            {order.customerName && (
+              <Flex align="center" gap="1.5" minW="0" maxW="50%" color="fg.muted" data-testid={`return-list-customer-${id}`}>
+                <Icon as={UserRound} boxSize="3.5" flexShrink={0} />
+                <Span truncate>
+                  <SearchMark text={order.customerName} term={term} />
+                </Span>
+              </Flex>
+            )}
+          </Flex>
+
+          <Flex align="center" justify="space-between" gap="3">
+            <Flex align="center" gap="1.5" minW="0">
+              <Icon as={ReceiptText} boxSize="3.5" color="fg.muted" flexShrink={0} />
+              {ref === "" ? <Nothing /> : <CopyText value={ref} fontSize="xs" maxW="full" highlight={term} testId={`return-list-ref-${id}`} />}
+            </Flex>
+            {goesTo && (
+              <Flex justify="flex-end" minW="0" maxW="55%">
+                <ReturnGoesTo order={order} goesTo={goesTo} />
+              </Flex>
+            )}
+          </Flex>
+        </Stack>
+
+        <Flex align="center" gap="3">
+          <CourierPicture courier={courier} />
+          <Box flex="1" minW="0">
+            <Text fontWeight="bold" truncate textDecoration={courier?.isDeleted ? "line-through" : undefined}>
+              {courier?.name ?? (order.shipmentChannelId > 0n ? `#${order.shipmentChannelId}` : "—")}
+            </Text>
+            {resi !== "" && <CopyText value={resi} mono maxW="full" highlight={term} testId={`return-list-receipt-${id}`} />}
+          </Box>
+          <Stack gap="1" align="flex-end" flexShrink={0}>
+            {products.lines && (
+              <Badge colorPalette="gray" data-testid={`return-list-products-${id}`}>
+                {t("restock.inbound.productsBadge", { count: products.lines.length })}
+              </Badge>
+            )}
+            <Badge colorPalette="gray" data-testid={`return-list-qty-${id}`}>
+              {t("restock.inbound.unitsBadge", { units: order.itemQuantity.toString() })}
+            </Badge>
+          </Stack>
+        </Flex>
+
+        {/* The card draws no phone number, but the search reads it — so a card found by one says so. */}
+        {isFoundIn(order.customerPhone, term) && (
+          <Flex align="center" gap="1.5" minW="0" fontSize="xs" data-testid={`return-list-found-phone-${id}`}>
+            <Icon as={Phone} boxSize="3.5" color="fg.muted" flexShrink={0} />
+            <Span>
+              <SearchMark text={order.customerPhone} term={term} />
             </Span>
           </Flex>
         )}
-      </Flex>
 
-      <Flex align="center" gap="3">
-        <Flex boxSize="11" flexShrink={0} align="center" justify="center" borderRadius="l2" bg="bg.muted">
-          {courier && courierLogo(courier.code) ? <BrandLogo courier={courier.code} /> : <Icon as={Truck} boxSize="5" color="fg.muted" />}
-        </Flex>
-        <Box flex="1" minW="0">
-          <Text fontWeight="bold" truncate textDecoration={courier?.isDeleted ? "line-through" : undefined}>
-            {courier?.name ?? (order.shipmentChannelId > 0n ? `#${order.shipmentChannelId}` : "—")}
-          </Text>
-          {resi !== "" && <CopyText value={resi} mono maxW="full" highlight={term} testId={`return-list-receipt-${id}`} />}
-        </Box>
-        <Stack gap="1" align="flex-end" flexShrink={0}>
-          {products.lines && (
-            <Badge colorPalette="gray" data-testid={`return-list-products-${id}`}>
-              {t("restock.inbound.productsBadge", { count: products.lines.length })}
-            </Badge>
-          )}
-          <Badge colorPalette="gray" data-testid={`return-list-qty-${id}`}>
-            {t("restock.inbound.unitsBadge", { units: order.itemQuantity.toString() })}
-          </Badge>
-        </Stack>
-      </Flex>
-
-      {/* Under the order id, where the parcel goes when it is not here. */}
-      <Stack gap="1.5" align="start" fontSize="xs">
-        <Flex align="center" gap="1.5" minW="0" maxW="full">
-          <Icon as={ReceiptText} boxSize="3.5" color="fg.muted" flexShrink={0} />
-          {ref === "" ? <Nothing /> : <CopyText value={ref} fontSize="xs" maxW="full" highlight={term} testId={`return-list-ref-${id}`} />}
-        </Flex>
-        <ReturnGoesTo order={order} goesTo={goesTo} />
-      </Stack>
-
-      {/* The card draws no phone number, but the search reads it — so a card found by one says so. */}
-      {isFoundIn(order.customerPhone, term) && (
-        <Flex align="center" gap="1.5" minW="0" fontSize="xs" data-testid={`return-list-found-phone-${id}`}>
-          <Icon as={Phone} boxSize="3.5" color="fg.muted" flexShrink={0} />
-          <Span>
-            <SearchMark text={order.customerPhone} term={term} />
-          </Span>
-        </Flex>
-      )}
-
-      <Flex align="center" justify="space-between" gap="3">
-        <Stack gap="0" minW="0" fontSize="xs" color="fg.muted">
+        <Flex align="center" justify="space-between" columnGap="3" wrap="wrap" fontSize="xs" color="fg.muted">
           <Span data-testid={`return-list-asked-${id}`} title={formatUnixDateTimeShortHover(order.dateEnteredAtUnix)}>
             {t("returnList.block.asked", { when: order.dateEnteredAtUnix > 0n ? formatUnixDateTimeShort(order.dateEnteredAtUnix) : "—" })}
           </Span>
-          {accepted ? (
+          {accepted && (
             <Span data-testid={`return-list-accepted-${id}`} title={formatUnixDateTimeShortHover(order.statusAtUnix)}>
               {t("returnList.block.accepted", { when: formatUnixDateTimeShort(order.statusAtUnix) })}
             </Span>
-          ) : (
-            order.dateEnteredAtUnix > 0n && (
-              <Span color={late ? "error.fg" : undefined} data-late={late || undefined} data-testid={`return-list-asked-${id}-ago`}>
-                {formatUnixRelative(order.dateEnteredAtUnix)}
-              </Span>
-            )
           )}
-        </Stack>
-        {accept}
-      </Flex>
-    </Stack>
+        </Flex>
+      </Stack>
+
+      {/* Beside the block, never in it: a click in the sheet must not open the return. */}
+      {onAccept && (
+        <RowMenuSheet
+          title={t("returnDetail.title", { id })}
+          items={[
+            {
+              id: "accept",
+              label: t("picking.action.acceptReturn"),
+              icon: PackageCheck,
+              testId: `return-list-accept-${id}`,
+              onSelect: onAccept,
+            },
+          ]}
+          open={acts}
+          onOpenChange={setActs}
+          menuTestId={`return-list-row-menu-${id}`}
+        />
+      )}
+    </>
   );
 }

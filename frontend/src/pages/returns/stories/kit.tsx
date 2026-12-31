@@ -140,11 +140,15 @@ export function listedIds(canvasElement: HTMLElement): string[] {
   );
 }
 
-/** The three tabs' counts — Semua is the two together. */
-export async function counts(canvasElement: HTMLElement, waiting: number, accepted: number) {
+/** How many returns the picked tab lists — the tabs carry no count of their own, the cards do. */
+export async function lists(canvasElement: HTMLElement, count: number) {
+  await waitFor(() => expect(listedIds(canvasElement)).toHaveLength(count));
+}
+
+/** The two cards — every return waiting, and those past a week; they follow the Team filter alone. */
+export async function cardsSay(canvasElement: HTMLElement, waiting: number, late: number) {
   const canvas = within(canvasElement);
-  const exactly = (n: number) => new RegExp(`^${n}$`);
-  await waitFor(() => expect(canvas.getByTestId("return-list-tab-count-waiting")).toHaveTextContent(exactly(waiting)));
-  await waitFor(() => expect(canvas.getByTestId("return-list-tab-count-accepted")).toHaveTextContent(exactly(accepted)));
-  await expect(canvas.getByTestId("return-list-tab-count-all")).toHaveTextContent(exactly(waiting + accepted));
+  const figure = (id: string) => canvas.getByTestId(`return-list-stat-${id}`).querySelector("[data-part=figure]");
+  await waitFor(() => expect(figure("waiting")).toHaveTextContent(new RegExp(`^${waiting}\\b`)));
+  await waitFor(() => expect(figure("late")).toHaveTextContent(new RegExp(`^${late}\\b`)));
 }

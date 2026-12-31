@@ -5701,7 +5701,7 @@ three                                  five                                   fo
 | how | `useHold` on the card, `RowMenuSheet` beside it, `HoldHint` over the list |
 | no act | no hold and no line — staff, a monitor |
 | a list whose cards are picked | keeps `PickAllLine`, whose tap is the pick |
-| applied | the selling restocks, transfers and custom shipments; the racks, a rack's goods; both batch lists |
+| applied | the selling restocks, transfers and custom shipments; the racks, a rack's goods; both batch lists; 2026-12-31 Stok Ditemukan ([a-phones-found-card-opens-to-be-decided](found_stock_decision.md#a-phones-found-card-opens-to-be-decided)) and Retur ([a-phones-return-card-is-held-for-terima](returns_decision.md#a-phones-return-card-is-held-for-terima)) |
 | not yet | a phone block that still draws ⋯ (`RowMenuButton`) takes this when its screen is next worked on |
 | pinned by | *Components/Chrome/HoldHint* · each list's `Mobile` or `Row Menu` |
 

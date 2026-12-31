@@ -5,6 +5,7 @@ import { withReturnWarehouse } from "../../../../.storybook/returnConfigurationS
 import { returnAcceptScenario, withOrderStatus, withOrdersInReturn } from "../../../../.storybook/sessionScenario";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { OrderStatus } from "../../../gen/warehouse/selling/v1/order_pb";
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { userEvent } from "../../../lib/userEventStory";
 import { RETURNS_META, WAREHOUSE } from "./kit";
 
@@ -28,7 +29,7 @@ type Story = StoryObj<typeof meta>;
 
 // ── Receive a Return (a-return-is-received-by-search-then-forced, B) ───────────────────────────────────────────────
 //
-// The crew has a returned parcel in its hands: scan the label or type the ref, and the order is found among this
+// The crew has a returned parcel in its hands: scan the label, or press Input Manual and type the ref, and the order is found among this
 // warehouse's — then accepted, forced first, or refused in a sentence.
 
 const RETURNED = orders.find((o) => o.id === 110n)!; // Kenanga's, ships from here — read in `return`
@@ -36,12 +37,12 @@ const SHIPPED_HERE = orders.find((o) => o.id === 106n)!; // Melati's, handed ove
 const PENDING_HERE = orders.find((o) => o.id === 101n)!; // Melati's, never left the building
 const SHIPS_ELSEWHERE = orders.find((o) => o.warehouseId !== WAREHOUSE)!; // 107, Gudang Cabang's
 
-/** A scanner's burst: the code, then Enter — no timer between keys (pick-queue kit.tsx scan's note, #402). */
-async function scan(input: HTMLElement, code: string) {
-  await userEvent.type(input, `${code}{Enter}`, { delay: null });
+/** A scanner's burst with no field: the code, then Enter — no timer between keys (pick-queue kit.tsx scan's note, #402). */
+async function scan(code: string) {
+  await userEvent.keyboard(`${code}{Enter}`, { delay: null });
 }
 
-/** Opens Receive a Return from Retur's header — its button, or a phone's ⋯ — and answers its input, focused. */
+/** Opens Receive a Return from Retur's header — its button, or a phone's ⋯ — listening, with no field. */
 async function openReceive(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   const button = await waitFor(
@@ -58,23 +59,31 @@ async function openReceive(canvasElement: HTMLElement) {
     await waitFor(() => expect(item).toBeVisible());
     await userEvent.click(item);
   }
+  const manual = await screen.findByTestId("receive-return-manual");
+  await waitFor(() => expect(manual).toBeVisible());
+  await waitFor(() => expect(manual).toHaveFocus());
+  await expect(screen.queryByTestId("receive-return-input")).toBeNull();
+}
+
+/** Presses Input Manual — answers its field, focused. */
+async function openManual() {
+  await userEvent.click(screen.getByTestId("receive-return-manual"));
   const input = await screen.findByTestId("receive-return-input");
-  await waitFor(() => expect(input).toBeVisible());
   await waitFor(() => expect(input).toHaveFocus());
 
   return input;
 }
 
 /**
- * BEFORE THE FIRST SCAN IT IS NOT EMPTY (owner: *"terima return kasih sedikit keterangan atau ornamen saat belum ada
- * ordernya biar tidak terlalu sepi"*, receive-a-return-says-what-a-scan-finds) — the pulsing scan icon and its words, then
- * what a scan can find, each with what follows; both give way to the results once something is searched.
+ * BEFORE THE FIRST SCAN IT IS NOT EMPTY (receive-a-return-says-what-a-scan-finds) — the pulsing scan icon, its words and
+ * Input Manual's button, then what a scan can find, each with what follows; both give way to the results once something is
+ * searched.
  */
 export const BeforeTheFirstScan: Story = {
   name: "Before the first scan",
   beforeEach: withOrdersInReturn(RETURNED.id),
   play: async ({ canvasElement }) => {
-    const input = await openReceive(canvasElement);
+    await openReceive(canvasElement);
 
     const hint = screen.getByTestId("receive-return-scan-hint");
     await expect(hint).toHaveAttribute("data-size", "stage");
@@ -83,32 +92,58 @@ export const BeforeTheFirstScan: Story = {
     await expect(screen.getByTestId("receive-return-finds-return")).toHaveTextContent("In return — Accept Return");
     await expect(screen.getByTestId("receive-return-finds-force")).toHaveTextContent("Force Return first, then Accept Return");
     await expect(screen.getByTestId("receive-return-finds-never")).toHaveTextContent("Never left, cancelled or lost");
-    // Under the field, not over it — the field stays the first thing.
-    await expect(hint.getBoundingClientRect().top).toBeGreaterThan(input.getBoundingClientRect().bottom);
+    await expect(within(hint).getByTestId("receive-return-manual")).toHaveTextContent("Manual Input");
 
-    await scan(input, RETURNED.receiptCode);
+    await scan(RETURNED.receiptCode);
     await screen.findByTestId("receive-return-row-110");
     await expect(screen.queryByTestId("receive-return-start")).toBeNull();
   },
 };
 
 /**
- * THE SCANNER IS HEARD WITHOUT THE FIELD — a burst and Enter with nothing focused searches, as in the other two scan
- * dialogs (receive-a-return-says-what-a-scan-finds): the pulsing icon says so.
+ * THE SCANNER IS HEARD WITH NO FIELD — a burst and Enter searches, its Enter never pressing the focused button; the next
+ * parcel is scanned over the results.
  */
 export const AScanNeedsNoField: Story = {
   name: "A scan needs no field",
   beforeEach: withOrdersInReturn(RETURNED.id),
   play: async ({ canvasElement }) => {
-    const input = await openReceive(canvasElement);
-    input.blur();
-    await expect(input).not.toHaveFocus();
+    await openReceive(canvasElement);
 
-    // A scanner's burst — no timer between keys: the dialog drops keys more than 100 ms apart (#402).
-    await userEvent.keyboard(`${RETURNED.receiptCode}{Enter}`, { delay: null });
+    await scan(RETURNED.receiptCode);
     await screen.findByTestId("receive-return-row-110");
-    await expect(screen.getByTestId("receive-return-results")).toHaveTextContent(RETURNED.receiptCode);
-    await expect(input).toHaveValue("");
+    await expect(screen.getByTestId("receive-return-term")).toHaveTextContent(RETURNED.receiptCode);
+    await expect(screen.queryByTestId("receive-return-input")).toBeNull();
+
+    await scan(PENDING_HERE.receiptCode);
+    await screen.findByTestId("receive-return-row-101");
+    await expect(screen.queryByTestId("receive-return-row-110")).toBeNull();
+  },
+};
+
+/**
+ * INPUT MANUAL IS A BUTTON — the field comes in its place, focused; Enter searches and folds it back, and the button stands
+ * beside the results for the next one.
+ */
+export const InputManualOpensTheField: Story = {
+  name: "Input Manual opens the field",
+  beforeEach: withOrdersInReturn(RETURNED.id),
+  play: async ({ canvasElement }) => {
+    await openReceive(canvasElement);
+
+    const input = await openManual();
+    await expect(screen.queryByTestId("receive-return-manual")).toBeNull();
+    await fillIn(input, RETURNED.orderExternalRefId!);
+    await userEvent.keyboard("{Enter}");
+    await screen.findByTestId("receive-return-row-110");
+    await expect(screen.queryByTestId("receive-return-input")).toBeNull();
+
+    const again = await openManual();
+    await expect(again).toHaveValue("");
+    await fillIn(again, PENDING_HERE.orderExternalRefId!);
+    await userEvent.click(screen.getByTestId("receive-return-search"));
+    await screen.findByTestId("receive-return-row-101");
+    await expect(screen.getByTestId("receive-return-manual")).toBeVisible();
   },
 };
 
@@ -119,8 +154,8 @@ export const AScanNeedsNoField: Story = {
 export const ReceiveFindsAnOrderAlreadyInReturn: Story = {
   beforeEach: [withOrdersInReturn(RETURNED.id), withReturnWarehouse(RETURNED.teamId, WAREHOUSE)],
   play: async ({ canvasElement }) => {
-    const input = await openReceive(canvasElement);
-    await scan(input, RETURNED.receiptCode);
+    await openReceive(canvasElement);
+    await scan(RETURNED.receiptCode);
 
     const row = await screen.findByTestId("receive-return-row-110");
     await expect(row).toHaveTextContent("#110");
@@ -142,8 +177,8 @@ export const ReceiveSaysAnAcceptedReturnIsDone: Story = {
     returnAcceptScenario.accepted = [RETURNED.id];
   },
   play: async ({ canvasElement }) => {
-    const input = await openReceive(canvasElement);
-    await scan(input, RETURNED.receiptCode);
+    await openReceive(canvasElement);
+    await scan(RETURNED.receiptCode);
 
     await waitFor(() => expect(screen.getByTestId("receive-return-reason-110")).toHaveTextContent("already accepted"));
     await expect(screen.queryByTestId("receive-return-accept-110")).toBeNull();
@@ -157,8 +192,8 @@ export const ReceiveSaysAnAcceptedReturnIsDone: Story = {
 export const ReceiveForcesAShippedOrderThenAccepts: Story = {
   beforeEach: withOrderStatus(SHIPPED_HERE.id, OrderStatus.SHIPPED),
   play: async ({ canvasElement }) => {
-    const input = await openReceive(canvasElement);
-    await scan(input, SHIPPED_HERE.orderExternalRefId!);
+    await openReceive(canvasElement);
+    await scan(SHIPPED_HERE.orderExternalRefId!);
 
     const row = await screen.findByTestId("receive-return-row-106");
     await expect(row).toHaveTextContent("Shipped");
@@ -185,13 +220,13 @@ export const ReceiveForcesAShippedOrderThenAccepts: Story = {
  */
 export const ReceiveNotFound: Story = {
   play: async ({ canvasElement }) => {
-    const input = await openReceive(canvasElement);
+    await openReceive(canvasElement);
 
-    await scan(input, "JX9999999999");
+    await scan("JX9999999999");
     const empty = await screen.findByTestId("receive-return-empty");
     await expect(empty).toHaveTextContent("No order of this warehouse matches JX9999999999.");
 
-    await scan(input, SHIPS_ELSEWHERE.receiptCode);
+    await scan(SHIPS_ELSEWHERE.receiptCode);
     await waitFor(() =>
       expect(screen.getByTestId("receive-return-empty")).toHaveTextContent(`matches ${SHIPS_ELSEWHERE.receiptCode}.`),
     );
@@ -202,8 +237,8 @@ export const ReceiveNotFound: Story = {
 /** A PENDING ORDER NEVER LEFT — found, and told why it cannot come back as a return: no Force, no Accept. */
 export const ReceiveAnOrderThatCannotBeReturned: Story = {
   play: async ({ canvasElement }) => {
-    const input = await openReceive(canvasElement);
-    await scan(input, PENDING_HERE.orderExternalRefId!);
+    await openReceive(canvasElement);
+    await scan(PENDING_HERE.orderExternalRefId!);
 
     const reason = await screen.findByTestId("receive-return-reason-101");
     await expect(reason).toHaveTextContent('Order #101 is still "Pending" — its goods never left the warehouse');
