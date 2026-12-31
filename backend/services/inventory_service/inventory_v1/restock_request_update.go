@@ -119,7 +119,8 @@ func (s *Service) RestockRequestUpdate(
 
 		// Only a CHANGED supplier is validated. A full replace re-sends the supplier the form prefilled, so an
 		// unchanged one is the line PRESERVING a reference it already holds. Re-checking it would make every restock
-		// that names a since-deleted supplier un-editable, about a field nobody touched.
+		// that names a since-deleted — or since-archived (a-supplier-and-its-store-can-be-archived, *work in flight*) —
+		// supplier un-editable, about a field nobody touched.
 		for _, item := range msg.GetItems() {
 			want := item.GetSupplierId()
 			if want == 0 {
@@ -136,18 +137,36 @@ func (s *Service) RestockRequestUpdate(
 				return answer.err
 			}
 
-			if !answer.live {
-				return errRestockSupplierMissing
+			// A changed supplier is named ANEW: an archived one is refused like a deleted one
+			// (a-supplier-and-its-store-can-be-archived, *work in flight*); one the line kept is never judged.
+			refusal := supplierRefusal(answer.state)
+			if refusal != nil {
+				return refusal
 			}
 		}
 
-		// The same for a store: one the line already held is kept even if it was deleted since; a store newly named
-		// must belong to the line's supplier and be live.
+		// The same for a store: one the line already held is kept even if it was deleted or archived since; a store newly
+		// named must belong to the line's supplier, be live and not be archived.
 		for _, item := range msg.GetItems() {
 			old, ok := byProduct[item.GetProductId()]
 			if ok && idOrZero(old.SupplierChannelID) == item.GetSupplierChannelId() &&
 				idOrZero(old.SupplierID) == item.GetSupplierId() {
 				continue
+			}
+
+			// Archiving a supplier hides its stores with it (a-supplier-and-its-store-can-be-archived, *a supplier's
+			// stores*): a store newly named under a supplier the line kept — archived since, so not judged above — is
+			// refused as the supplier's archive. A changed supplier was judged above; askLineSuppliers answered every
+			// line's, so no new call.
+			if item.GetSupplierChannelId() != 0 && item.GetSupplierId() != 0 {
+				answer := answers[item.GetSupplierId()]
+				if answer.err != nil {
+					return answer.err
+				}
+
+				if answer.state == SupplierArchived {
+					return errRestockSupplierArchived
+				}
 			}
 
 			storeErr := stores.check(item)
@@ -448,8 +467,8 @@ func restockFieldsUnchanged(rr *inventory_service_models.Restock, msg *inventory
 
 // supplierAnswer is supplier_service's answer about one supplier, taken before any lock.
 type supplierAnswer struct {
-	live bool
-	err  error
+	state SupplierState
+	err   error
 }
 
 // askLineSuppliers asks once per distinct supplier the lines name. A line naming none asks nothing.
@@ -470,8 +489,8 @@ func (s *Service) askLineSuppliers(
 			continue
 		}
 
-		live, err := s.suppliers.SupplierIsLive(ctx, teamID, id)
-		answers[id] = supplierAnswer{live: live, err: err}
+		state, err := s.suppliers.SupplierState(ctx, teamID, id)
+		answers[id] = supplierAnswer{state: state, err: err}
 	}
 
 	return answers

@@ -71,6 +71,11 @@ var (
 	errRestockNotAccepted = errors.New("restock request is not accepted")
 	// The supplier a line names must be a live one, of any selling team.
 	errRestockSupplierMissing = errors.New("supplier not found")
+	// A supplier a line names ANEW must not be archived (a-supplier-and-its-store-can-be-archived, *work in flight*) — nor
+	// may a store be newly named under one: archiving a supplier hides its stores with it.
+	errRestockSupplierArchived = errors.New("supplier is archived — unarchive it to restock from it again")
+	// A store a line names ANEW must not be archived (a-supplier-and-its-store-can-be-archived, *work in flight*).
+	errRestockStoreArchived = errors.New("store is archived — unarchive it to pick it again")
 	// Proto validation requires min_items 1, so this can only be a row written around the API.
 	errRestockNoItems = errors.New("restock request has no items")
 	// Accepting IS the count: every line named, once, and no line that is not on it.
@@ -439,6 +444,13 @@ func restockErr(err error) error {
 	case errors.Is(err, errRestockStoreMissing):
 		// NotFound for the same reason: another team's store must be indistinguishable from one that does not exist.
 		return storeNotFound(errRestockStoreMissing)
+	case errors.Is(err, errRestockSupplierArchived):
+		// FailedPrecondition, not NotFound: the supplier is there — any selling team's may be named
+		// (a-team-restocks-from-another-teams-supplier), and SupplierByIds answers its archive flag to every caller — it
+		// is archived, which its keeper can undo.
+		return restockSupplierArchived(errRestockSupplierArchived)
+	case errors.Is(err, errRestockStoreArchived):
+		return restockStoreArchived(errRestockStoreArchived)
 	case errors.Is(err, errRestockNotOngoing):
 		return restockNotOngoing(err)
 	case errors.Is(err, errRestockNotAcceptable):

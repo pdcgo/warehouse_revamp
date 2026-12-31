@@ -10,6 +10,7 @@ package selling_v1_test
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -89,20 +90,46 @@ func TestPerf_OrderShopFix_DayRefold(t *testing.T) {
 		return err
 	}
 
-	err := run() // warm-up
+	// Each run's two day reads, logged one by one (#580): the day's moves (dayMoves) and the day's shop fixes
+	// (dayShopFixes), each read twice a run — before the report's lock and under it.
+	reads := func(run string, wall time.Duration) {
+		var moves, fixes []time.Duration
+
+		for _, q := range probe.Queries() {
+			if strings.Contains(q.SQL, "AS event_id, 'created' AS metric") {
+				moves = append(moves, q.Duration.Round(time.Millisecond))
+			}
+
+			if strings.Contains(q.SQL, "'order-shop-changed:' || c.id AS event_id") {
+				fixes = append(fixes, q.Duration.Round(time.Millisecond))
+			}
+		}
+
+		t.Logf("%s: wall %v · the day's moves read %v · the day's shop fixes read %v", run, wall.Round(time.Millisecond), moves, fixes)
+	}
+
+	probe.Reset()
+
+	var err error
+
+	wall, _ := probe.Measure(func() { err = run() }) // warm-up
 	if err != nil {
 		t.Fatalf("DayRefold: %v", err)
 	}
 
+	reads("warm-up", wall)
+
 	walls := make([]time.Duration, 0, 5)
 
-	for range 5 {
+	for i := range 5 {
 		probe.Reset()
 
 		wall, _ := probe.Measure(func() { err = run() })
 		if err != nil {
 			t.Fatalf("DayRefold: %v", err)
 		}
+
+		reads(fmt.Sprintf("run %d", i+1), wall)
 
 		walls = append(walls, wall)
 	}

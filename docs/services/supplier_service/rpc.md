@@ -8,16 +8,18 @@ The suppliers a selling team buys stock from, and the online stores each one sel
 | service | RPC | what it is |
 | --- | --- | --- |
 | `SupplierService` | `SupplierCreate` | a supplier in the scoped team — **refused unless it is a SELLING team** (asks team_service) |
-| | `SupplierUpdate` · `SupplierDelete` | the owning team's own; delete is **soft** |
-| | `SupplierList` | `OWN` (My Supplier), `EVERY_TEAM` (Discover Supplier) or `OTHER_TEAMS` — every team's but the caller's (`suppliers.team_id <> team_id`), the restock popup's Other Supplier tab, beside `OWN` for its My Supplier tab ([the-supplier-popup-has-my-supplier-and-other-supplier-tabs](../../business/inventory/restock_decision.md#the-supplier-popup-has-my-supplier-and-other-supplier-tabs)) — searched, filtered by store type, by the team that keeps it (`owner_team_id`, 0 = any), by the **range pills** `sold` / `ready` (asked of inventory before the page — [§ The range pills](#the-range-pills--supplierlists-sold-and-ready)) and by the **Gudang filter** `warehouse_id` (the same way — [§ The Gudang filter](#the-gudang-filter--supplierlists-warehouse_id)), paged · the `CHANNELS` slice brings each supplier's stores |
-| | `SupplierDetail` | **any** team's live supplier |
-| | `SupplierByIds` | ids a caller holds — any team's, **deleted ones included, marked** |
-| `SupplierChannelService` | `SupplierChannelList` | any team's live supplier's live stores, searched, filtered by type and by the page's **Gudang terkait chip** (`warehouse_id` — [§ The chip](#the-gudang-terkait-chip--the-toko-and-produk-tabs-under-a-warehouse)), paged |
+| | `SupplierUpdate` · `SupplierDelete` | the owning team's own — and the admin team's, in any selling team ([§ The admin team](#the-admin-team--every-selling-teams-suppliers)); delete is **soft** — an archived one too |
+| | `SupplierArchive` · `SupplierUnarchive` | the owning team's own — and the admin team's, in any selling team ([§ The admin team](#the-admin-team--every-selling-teams-suppliers)), SupplierUpdate's roles — *Arsipkan* / *Keluarkan dari Arsip*: `archived` on a not-deleted supplier (unarchive: only an archived one), no store row touched, the row answered ([§ The archive](#the-archive--a-flag-of-each-row)) |
+| | `SupplierList` | `OWN` (My Supplier), `EVERY_TEAM` (Discover Supplier) or `OTHER_TEAMS` — every team's but the caller's (`suppliers.team_id <> team_id`), the restock popup's Other Supplier tab, beside `OWN` for its My Supplier tab ([the-supplier-popup-has-my-supplier-and-other-supplier-tabs](../../business/inventory/restock_decision.md#the-supplier-popup-has-my-supplier-and-other-supplier-tabs)) — searched, filtered by store type, by the team that keeps it (`owner_team_id`, 0 = any), by the **range pills** `sold` / `ready` (asked of inventory before the page — [§ The range pills](#the-range-pills--supplierlists-sold-and-ready)) and by the **Gudang filter** `warehouse_id` (the same way — [§ The Gudang filter](#the-gudang-filter--supplierlists-warehouse_id)), paged · the `CHANNELS` slice brings each supplier's stores · **live by default**, `status = ARCHIVED` the Arsip Pemasok page ([§ The archive](#the-archive--a-flag-of-each-row)) |
+| | `SupplierDetail` | **any** team's live supplier — an archived one too, marked |
+| | `SupplierByIds` | ids a caller holds — any team's, **deleted and archived ones included, marked** |
+| `SupplierChannelService` | `SupplierChannelList` | any team's live supplier's live stores, searched, filtered by type and by the page's **Gudang terkait chip** (`warehouse_id` — [§ The chip](#the-gudang-terkait-chip--the-toko-and-produk-tabs-under-a-warehouse)), paged · **live by default**, `status = ARCHIVED` the tab's fold *Toko pemasok di arsip (n)*; an archived supplier's tab answers as any other |
 | | `SupplierChannelExport` | the Toko tab as a file — the list's rows, every page, with Terjual and Siap ([§ The tabs as files](#the-tabs-as-files--supplierchannelexport-and-supplierfigureexport)) |
 | | `SupplierProductList` | the Produk tab — any team's live supplier's products, one row per product per store (or none), searched by product or store, narrowed by team, by store or no store and by the Gudang terkait chip, paged newest restock first, each named and with its Terjual and Siap ([§ The Produk tab](#the-produk-tab--supplierproductlist)) |
 | | `SupplierProductExport` | the Produk tab as a file — the list's rows, every page ([§ The tabs as files](#the-tabs-as-files--supplierchannelexport-and-supplierfigureexport)) |
-| | `SupplierChannelCreate` · `Update` · `Delete` | the owning team's own; delete is **soft** |
-| | `SupplierChannelByIds` | stores by id — any team's, **deleted ones included, marked**; what a restock line shows beside its supplier |
+| | `SupplierChannelCreate` · `Update` · `Delete` | the owning team's own — and the admin team's, in any selling team ([§ The admin team](#the-admin-team--every-selling-teams-suppliers)); delete is **soft**; each works on an archived supplier and an archived store |
+| | `SupplierChannelArchive` · `SupplierChannelUnarchive` | the owning team's own — and the admin team's, in any selling team ([§ The admin team](#the-admin-team--every-selling-teams-suppliers)) — a store's *Arsipkan* / *Keluarkan dari Arsip*, its supplier may be archived; only the store's flag moves |
+| | `SupplierChannelByIds` | stores by id — any team's, **deleted and archived ones included, marked**; what a restock line shows beside its supplier |
 | `SupplierAnalyticService` | `MetricSearch` · `MetricData` | `metrics/suppliers`, the analytic pattern ([rpc_provide.md](../../business/analytic/rpc_provide.md)) — rank a page of suppliers, products or periods by one field, then fill those keys; grouped by SUMMARY, the headline |
 | | `SupplierFigureExport` | the Statistik tab's view as a file — Per Periode or Per Produk, every page ([§ The tabs as files](#the-tabs-as-files--supplierchannelexport-and-supplierfigureexport)) |
 | | `SupplierReportExport` | the Supplier Report as a file — the whole ranking as narrowed, every page, each supplier with its figures ([§ The report as a file](#the-report-as-a-file--supplierreportexport)) |
@@ -32,6 +34,58 @@ The suppliers a selling team buys stock from, and the online stores each one sel
 **Delete is soft** on both tables
 ([a-deleted-supplier-is-kept-for-its-figures](../../business/supplier/context_decision.md#a-deleted-supplier-is-kept-for-its-figures),
 [a-store-delete-is-soft-too](../../business/supplier/context_decision.md#a-store-delete-is-soft-too)).
+
+## The admin team — every selling team's suppliers
+
+Built 2026-12-31 (#569) — [the-admin-team-manages-every-teams-suppliers](../../business/supplier/context_decision.md#the-admin-team-manages-every-teams-suppliers).
+The admin team's Owner and Admin write ANY selling team's supplier and stores — the admin team's one write outside
+itself. The six writes — and the archive's four (#571: `SupplierArchive` · `SupplierUnarchive` · `SupplierChannelArchive` · `SupplierChannelUnarchive`, [§ The archive](#the-archive--a-flag-of-each-row)) — carry `admin_team_manages_selling: true` in their `request_policy`, and the access interceptor's
+step 8c lets them through ([user_service § Step 8c](../user_service/rpc.md#step-8c--the-admin-teams-supplier-writes-built-2026-12-31)).
+
+| call | sent as | who passes |
+| --- | --- | --- |
+| the six writes and the archive's four | `team_id` = the team that KEEPS the supplier | its Owner and Admin, Root and the Administrator (bypass), the admin team's Owner and Admin (step 8c — a SELLING team only) |
+| `SupplierList` `EVERY_TEAM` · `InventoryService.SupplierGoods` (the list and its Terjual / Siap) | `team_id` = the admin team's OWN team | its policy names both admin roles |
+| one supplier's reads — `SupplierDetail`, `SupplierChannelList`, `SupplierProductList`, `SupplierByIds`, `SupplierChannelByIds` | `team_id` = the team that keeps it | a monitor's read (step 8b), as before |
+| the three tab exports | — | refused: they store a file, and are none of the ten |
+
+```mermaid
+sequenceDiagram
+  participant P as the admin team's Pemasok page
+  participant A as access interceptor
+  participant S as supplier_service
+  P->>A: SupplierUpdate, team_id = the team that keeps it
+  Note over A: step 8c - role 11 or 12, no role in that team, the flag set, the team SELLING
+  A->>S: passed, marked IsAdminTeamWrite - no override
+  S-->>P: the supplier, still its team's
+  P->>A: SupplierUpdate, team_id = the admin team
+  A-->>P: PermissionDenied - no supplier policy names an admin role
+```
+
+Nothing records who changed a supplier — the admin team's write included (the owner's Q2 B): `IsOverride` answers false
+for it, so no *by Root team* mark can appear.
+
+## The archive — a flag of each row
+
+[a-supplier-and-its-store-can-be-archived](../../business/supplier/context_decision.md#a-supplier-and-its-store-can-be-archived)
+— `archived` on `suppliers` and on `supplier_channels` (00007), each row's OWN flag.
+
+| read | an archived supplier | an archived store |
+| --- | --- | --- |
+| `SupplierList` — every scope, no `status` (every picker, Discover, the restock popup) | left out | leaves the `q` store-name match, the `channel_type` EXISTS and the `CHANNELS` slice |
+| `SupplierList` `status = SUPPLIER_STATUS_ARCHIVED` — the Arsip Pemasok page (OWN; the admin team's EVERY_TEAM + `owner_team_id`) | only these | as above: an archived supplier's row still shows its live stores |
+| `SupplierChannelList` (and its export) | answers — its page's Toko tab is unchanged | left out; `status = SUPPLIER_CHANNEL_STATUS_ARCHIVED` lists only these (the fold, n = `page_info.total_items`) |
+| `SupplierDetail` · `SupplierByIds` · `SupplierChannelByIds` | read, `archived` set | read, `archived` set |
+| the writes (Update, Delete, the store writes) | work as on a live one — delete stays soft | work as on a live one |
+| the figures, the Supplier Report, Statistik, the Produk tab | unchanged — its past rows still read | unchanged — a past line keeps it |
+
+Archiving a supplier touches **no** store row: its stores hide with it, each keeping its own flag, so
+`SupplierUnarchive` brings back exactly the stores that were live. Each write is one guarded `UPDATE` (scope and
+`deleted_at IS NULL` in its `WHERE`, re-checked after a wait) and a re-read in the same transaction — an archive racing a
+delete ends consistent either way ([lock-order.md](../../../audits/services/supplier_service/concurrency/lock-order.md)).
+A NEW restock naming an archived supplier or store — or an edit naming one anew — is refused by inventory_service
+(`restock_supplier_archived` / `restock_store_archived`, [inventory_service rpc.md](../inventory_service/rpc.md));
+a restock already naming it goes on.
 
 ## SupplierCreate — asks team_service first
 

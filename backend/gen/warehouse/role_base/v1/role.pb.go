@@ -257,8 +257,15 @@ type RequestPolicy struct {
 	// Any valid token. If the message is team-scoped, the caller must also hold SOME role in
 	// that team.
 	AllowOnlyAuthenticated bool `protobuf:"varint,4,opt,name=allow_only_authenticated,json=allowOnlyAuthenticated,proto3" json:"allow_only_authenticated,omitempty"`
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	// THE ADMIN TEAM'S ONE WRITE OUTSIDE ITSELF (docs/business/supplier/context_decision.md
+	// #the-admin-team-manages-every-teams-suppliers): a person holding ROLE_ADMIN_OWNER or ROLE_ADMIN_ADMINISTRATOR, in a
+	// SELLING team they hold no role in, may call this write as well as `roles` — never in a warehouse, the root team or
+	// an admin team, and never with an AI agent's credential. Everywhere else the admin team only monitors
+	// (the-admin-team-monitors-read-only). Legal on a SCOPED message only (asserted at startup); set on the supplier writes
+	// alone, and a test pins that set.
+	AdminTeamManagesSelling bool `protobuf:"varint,5,opt,name=admin_team_manages_selling,json=adminTeamManagesSelling,proto3" json:"admin_team_manages_selling,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *RequestPolicy) Reset() {
@@ -312,6 +319,13 @@ func (x *RequestPolicy) GetAllowOnlyAuthenticated() bool {
 	return false
 }
 
+func (x *RequestPolicy) GetAdminTeamManagesSelling() bool {
+	if x != nil {
+		return x.AdminTeamManagesSelling
+	}
+	return false
+}
+
 var file_warehouse_role_base_v1_role_proto_extTypes = []protoimpl.ExtensionInfo{
 	{
 		ExtendedType:  (*descriptorpb.MessageOptions)(nil),
@@ -356,11 +370,12 @@ const file_warehouse_role_base_v1_role_proto_rawDesc = "" +
 	"\busername\x18\x05 \x01(\tR\busername\x129\n" +
 	"\n" +
 	"expired_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\texpiredAt\x12#\n" +
-	"\ragent_version\x18\a \x01(\tR\fagentVersion\"\x9a\x01\n" +
+	"\ragent_version\x18\a \x01(\tR\fagentVersion\"\xd7\x01\n" +
 	"\rRequestPolicy\x122\n" +
 	"\x05roles\x18\x01 \x03(\x0e2\x1c.warehouse.role_base.v1.RoleR\x05roles\x12\x1b\n" +
 	"\tallow_all\x18\x03 \x01(\bR\ballowAll\x128\n" +
-	"\x18allow_only_authenticated\x18\x04 \x01(\bR\x16allowOnlyAuthenticated*\x82\x03\n" +
+	"\x18allow_only_authenticated\x18\x04 \x01(\bR\x16allowOnlyAuthenticated\x12;\n" +
+	"\x1aadmin_team_manages_selling\x18\x05 \x01(\bR\x17adminTeamManagesSelling*\x82\x03\n" +
 	"\x04Role\x12\x14\n" +
 	"\x10ROLE_UNSPECIFIED\x10\x00\x12\r\n" +
 	"\tROLE_ROOT\x10\x01\x12\x16\n" +

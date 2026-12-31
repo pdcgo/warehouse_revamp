@@ -12,8 +12,9 @@ import (
 // teamKinds answers what other services ask about a team they do not own, from its TYPE — a local read of
 // team_service's `teams.type`, as the composition root reads across services; writes go through the owner's RPC:
 //
-//   - the interceptor's question: is it a warehouse or a selling team, the kinds the admin team monitors
-//     (the-admin-team-monitors-all-and-manages-its-own) — Monitorable;
+//   - the interceptor's questions: is it a warehouse or a selling team, the kinds the admin team monitors
+//     (the-admin-team-monitors-all-and-manages-its-own) — Monitorable; is it a selling team, the one kind whose
+//     suppliers the admin team writes (the-admin-team-manages-every-teams-suppliers) — Selling;
 //   - app_service's: which apps does the scoped team see (root-publishes-apps-and-the-teams-download-them) — TeamType.
 //
 // A team's type never changes (a-team-has-exactly-one-type), so an answer is kept for the life of the process, and ONE
@@ -35,6 +36,17 @@ func (k *teamKinds) Monitorable(ctx context.Context, teamID uint64) (bool, error
 	}
 
 	return kind == "warehouse" || kind == "selling", nil
+}
+
+// Selling is the interceptor's step 8c: the admin team writes a supplier in a selling team only. An unknown team is no
+// selling team.
+func (k *teamKinds) Selling(ctx context.Context, teamID uint64) (bool, error) {
+	kind, err := k.kind(ctx, teamID)
+	if err != nil {
+		return false, err
+	}
+
+	return kind == "selling", nil
 }
 
 // TeamType answers app_service's TeamTypes: the team's type, TEAM_TYPE_UNSPECIFIED for a team that does not exist.

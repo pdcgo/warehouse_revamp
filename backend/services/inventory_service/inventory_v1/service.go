@@ -25,8 +25,8 @@ type Service struct {
 	// Where the value of written-off stock goes when a batch is adjusted DAMAGED/LOST (#211) — an
 	// interface this service owns, so inventory never imports expense_service. See expense_poster.go.
 	expense ExpensePoster
-	// Whether a restock's supplier is a live one — asked of supplier_service, which owns suppliers since
-	// the-supplier-gets-its-own-service. See supplier_checker.go in the composition root.
+	// Whether a restock's supplier and store are live, archived or missing — asked of supplier_service, which owns
+	// suppliers since the-supplier-gets-its-own-service. See supplier_deps.go in the composition root.
 	suppliers SupplierChecker
 	// What inventory must know of a product — its owner, lock, reserve, markup, product code and name — asked of product_service. A
 	// restock and a transfer carry only the team's own products, and the order take checks the rest. See product_reader.go
@@ -55,28 +55,46 @@ type Service struct {
 	exports ExportStore
 }
 
-// SupplierChecker answers whether a supplier is LIVE — any selling team's
-// (a-team-restocks-from-another-teams-supplier), not deleted. teamID is the CALLER's scope for the question,
-// not the supplier's team. Asked of supplier_service under the caller's token.
+// SupplierChecker answers what a restock line may name: a supplier — any selling team's
+// (a-team-restocks-from-another-teams-supplier) — and its stores. teamID is the CALLER's scope for the question, not the
+// supplier's team. Asked of supplier_service under the caller's token.
 type SupplierChecker interface {
-	SupplierIsLive(ctx context.Context, teamID, supplierID uint64) (bool, error)
-	// Stores answers, for each store (supplier channel) id, the supplier it belongs to and whether it is live — deleted
-	// stores included, marked. An id that exists nowhere is absent from the map.
+	// SupplierState answers whether a supplier is live, archived, or missing — deleted, or no supplier at all.
+	SupplierState(ctx context.Context, teamID, supplierID uint64) (SupplierState, error)
+	// Stores answers, for each store (supplier channel) id, the supplier it belongs to, whether it is live and whether it
+	// is archived — deleted stores included, marked. An id that exists nowhere is absent from the map.
 	Stores(ctx context.Context, teamID uint64, storeIDs []uint64) (map[uint64]SupplierStore, error)
 }
 
+// SupplierState is supplier_service's answer about one supplier a restock line names.
+type SupplierState int
+
+const (
+	// SupplierMissing — deleted, or no supplier at all: refused alike, as NotFound. The zero value, so a question that was
+	// never answered names nothing.
+	SupplierMissing SupplierState = iota
+	// SupplierLive — there, and not archived: a line may name it.
+	SupplierLive
+	// SupplierArchived — there, but archived (a-supplier-and-its-store-can-be-archived, *work in flight*): a line already
+	// naming it goes on, a line naming it ANEW is refused. A deleted supplier is missing, archived or not.
+	SupplierArchived
+)
+
 // SupplierStore is what inventory needs to know about a store a restock line names: whose it is, and whether it may be
-// newly named (a-line-may-name-a-supplier-without-a-channel).
+// newly named (a-line-may-name-a-supplier-without-a-channel, a-supplier-and-its-store-can-be-archived).
 type SupplierStore struct {
 	SupplierID uint64
-	Live       bool
+	// Live — not deleted.
+	Live bool
+	// Archived — the store's OWN archive flag: a line already naming it goes on, a line naming it ANEW is refused.
+	Archived bool
 }
 
 // noSuppliers refuses every supplier — with nothing to ask, a restock naming one is not trusted.
 type noSuppliers struct{}
 
-func (noSuppliers) SupplierIsLive(context.Context, uint64, uint64) (bool, error) {
-	return false, errors.New("no supplier service to ask")
+func (noSuppliers) SupplierState(context.Context, uint64, uint64) (SupplierState, error) {
+	return SupplierMissing, errors.New("no supplier service to ask")
 }
 
 func (noSuppliers) Stores(context.Context, uint64, []uint64) (map[uint64]SupplierStore, error) {

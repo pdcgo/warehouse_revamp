@@ -21,11 +21,16 @@ func newService(t *testing.T, db *gorm.DB) *inventory_v1.Service {
 }
 
 // fakeSuppliers is the SupplierChecker fake: supplier id → live. A deleted supplier is false; an id that
-// exists nowhere is simply absent — both refused, as supplier_service refuses them.
+// exists nowhere is simply absent — both refused, as supplier_service refuses them. An archived supplier is
+// archivedSuppliers' (restock_request_archived_test.go).
 type fakeSuppliers map[uint64]bool
 
-func (f fakeSuppliers) SupplierIsLive(_ context.Context, _ uint64, supplierID uint64) (bool, error) {
-	return f[supplierID], nil
+func (f fakeSuppliers) SupplierState(_ context.Context, _ uint64, supplierID uint64) (inventory_v1.SupplierState, error) {
+	if f[supplierID] {
+		return inventory_v1.SupplierLive, nil
+	}
+
+	return inventory_v1.SupplierMissing, nil
 }
 
 // Stores: fakeSuppliers knows no store, so a line naming one is refused as not found.

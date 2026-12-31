@@ -22,6 +22,10 @@ import (
 // type; `owner_team_id` keeps the suppliers one team keeps (discover-filters-by-the-team-that-keeps-it). The CHANNELS
 // slice brings each supplier's live stores along, for Discover's badges.
 //
+// `status` is THE ARCHIVE (a-supplier-and-its-store-can-be-archived): unset reads ACTIVE — not archived — as every picker,
+// Discover and the restock popup send nothing; ARCHIVED lists only the archived ones, the Arsip Pemasok page, under any
+// scope. A store is live here only when not deleted AND not archived, whichever the supplier's own status.
+//
 // `sold` and `ready` are the RANGE PILLS (the-range-pills-are-a-fixed-set): Terjual and Siap as inventory reads them,
 // over every team's goods, asked through GoodsReader BEFORE the count and the page — so a supplier on page 2 is found,
 // and the pages count only the suppliers in the band.
@@ -50,6 +54,14 @@ func (s *Service) SupplierList(
 		Model(&supplier_service_models.Supplier{}).
 		Where("suppliers.deleted_at IS NULL")
 
+	// THE ARCHIVE (a-supplier-and-its-store-can-be-archived): the live suppliers unless the Arsip Pemasok page asks for
+	// the archived ones — under every scope. Written as literals, never bound, so a partial index's predicate can match.
+	if filter.GetStatus() == supplierv1.SupplierStatus_SUPPLIER_STATUS_ARCHIVED {
+		query = query.Where("suppliers.archived")
+	} else {
+		query = query.Where("NOT suppliers.archived")
+	}
+
 	switch filter.GetScope() {
 	case supplierv1.SupplierListScope_SUPPLIER_LIST_SCOPE_EVERY_TEAM:
 		// Every team's — no team condition.
@@ -68,11 +80,13 @@ func (s *Service) SupplierList(
 		query = query.Where("suppliers.team_id = ?", ownerTeamID)
 	}
 
+	// A store reads as the supplier's here only while it is not deleted AND not archived — an archived store leaves the
+	// search, the type filter and the badges, also on an archived supplier's row of the archive.
 	if pattern := likePattern(filter.GetQ()); pattern != "" {
 		query = query.Where(
 			"suppliers.name ILIKE ? OR suppliers.address ILIKE ? OR suppliers.contact ILIKE ? OR EXISTS ("+
 				"SELECT 1 FROM supplier_channels c "+
-				"WHERE c.supplier_id = suppliers.id AND c.deleted_at IS NULL AND c.name ILIKE ?)",
+				"WHERE c.supplier_id = suppliers.id AND c.deleted_at IS NULL AND NOT c.archived AND c.name ILIKE ?)",
 			pattern, pattern, pattern, pattern,
 		)
 	}
@@ -80,7 +94,7 @@ func (s *Service) SupplierList(
 	if channelType := filter.GetChannelType(); channelType != marketplacev1.Marketplace_MARKETPLACE_UNSPECIFIED {
 		query = query.Where(
 			"EXISTS (SELECT 1 FROM supplier_channels c "+
-				"WHERE c.supplier_id = suppliers.id AND c.deleted_at IS NULL AND c.channel_type = ?)",
+				"WHERE c.supplier_id = suppliers.id AND c.deleted_at IS NULL AND NOT c.archived AND c.channel_type = ?)",
 			san_marketplace.ToText(channelType),
 		)
 	}
@@ -302,7 +316,8 @@ func wantsChannels(types []supplierv1.SupplierListDataType) bool {
 	return false
 }
 
-// liveChannelsOf reads one page's live stores in ONE query, oldest first — never a query per supplier.
+// liveChannelsOf reads one page's live stores in ONE query, oldest first — never a query per supplier. Live = not
+// deleted and not archived (a-supplier-and-its-store-can-be-archived): an archived store leaves the badges.
 func (s *Service) liveChannelsOf(
 	ctx context.Context,
 	supplierIDs []uint64,
@@ -311,7 +326,7 @@ func (s *Service) liveChannelsOf(
 
 	err := s.db.
 		WithContext(ctx).
-		Where("supplier_id IN ? AND deleted_at IS NULL", supplierIDs).
+		Where("supplier_id IN ? AND deleted_at IS NULL AND NOT archived", supplierIDs).
 		Order("supplier_id, id").
 		Find(&rows).
 		Error

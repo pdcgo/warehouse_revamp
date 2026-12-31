@@ -103,6 +103,7 @@ The rule this adds to the hierarchy: **a call to another service happens before 
 | The `stock_levels` `FOR UPDATE` **actually holds**, and the waiter re-reads after it | `TestInterleave_StockOpname_TheShelfLockHolds` — `⏸ blocked, released on the other commit`, B reads A's 45 not the stale 50 |
 | `RestockRequestUpdate` does NOT hold the request across its supplier_service call (fixed) | `TestRace_RestockRequestUpdate_ACancelDoesNotWaitForTheSupplierRoundTrip`: Cancel 56 ms on an 800 ms call · before the fix, 817 ms |
 | `RestockRequestCreate` holds no transaction during its call | `TestRace_RestockRequestCreate_HoldsNoTransactionDuringTheSupplierCall`: 0 idle in transaction, 0 locks |
+| A supplier ARCHIVED while `RestockRequestCreate`'s answer is in flight: the restock commits naming it and stays editable, the line kept — "restock first, archive after"; archived first, the create is `restock_supplier_archived` (backlog #571, 2026-12-31) | `TestInterleave_RestockRequestCreate_SupplierArchivedWhileTheAnswerIsInFlight` (the real supplier handler) |
 | Neither restock write holds a lock across the paying-account call | `TestRace_RestockRequestUpdate_ACancelDoesNotWaitForTheAccountRoundTrip` (Cancel 62 ms on 800 ms) · `TestRace_RestockRequestCreate_HoldsNoTransactionDuringTheAccountCall` (0 / 0) |
 | Neither transfer write holds a lock across the paying-account call | `TestRace_WarehouseTransferUpdate_ACancelDoesNotWaitForTheAccountRoundTrip` (Cancel 65 ms on 800 ms) · `TestRace_WarehouseTransferCreate_HoldsNoTransactionDuringTheAccountCall` (0 / 0) |
 

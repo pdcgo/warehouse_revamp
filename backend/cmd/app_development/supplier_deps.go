@@ -19,7 +19,8 @@ import (
 // (the-supplier-gets-its-own-service, docs/services/supplier_service/rpc.md).
 //
 //   - supplier_service asks team_service whether a team is a SELLING team, before SupplierCreate writes.
-//   - inventory_service asks supplier_service whether a restock's supplier is live, before a restock names it.
+//   - inventory_service asks supplier_service whether a restock's supplier and store are live, archived or missing,
+//     before a restock names them.
 //
 // Both over Connect under the CALLER's token — a client, not the handler in-process, so the services stay
 // independent and the Wire graph has no cycle.
@@ -42,7 +43,8 @@ func NewSupplierClient(cfg *Config, client *internalHTTPClient) SupplierClients 
 }
 
 // inventorySuppliers answers inventory's SupplierChecker with SupplierByIds and SupplierChannelByIds — the reads that
-// return a deleted supplier or store, marked, so "deleted" and "unknown" are told apart here and refused alike.
+// return a deleted or archived supplier or store, marked, so "deleted", "archived" and "unknown" are told apart here:
+// deleted and unknown alike are missing, archived is its own answer (a-supplier-and-its-store-can-be-archived).
 type inventorySuppliers struct {
 	suppliers supplierv1connect.SupplierServiceClient
 	channels  supplierv1connect.SupplierChannelServiceClient
@@ -52,26 +54,43 @@ func NewInventorySupplierChecker(clients SupplierClients) inventory_v1.SupplierC
 	return &inventorySuppliers{suppliers: clients.Suppliers, channels: clients.Channels}
 }
 
-func (c *inventorySuppliers) SupplierIsLive(ctx context.Context, teamID, supplierID uint64) (bool, error) {
+func (c *inventorySuppliers) SupplierState(
+	ctx context.Context,
+	teamID, supplierID uint64,
+) (inventory_v1.SupplierState, error) {
 	resp, err := c.suppliers.SupplierByIds(ctx, connect.NewRequest(&supplierv1.SupplierByIdsRequest{
 		TeamId: teamID,
 		Filter: &supplierv1.SupplierByIdsFilter{Ids: []uint64{supplierID}},
 	}))
 	if err != nil {
-		return false, err
+		return inventory_v1.SupplierMissing, err
 	}
 
 	for _, item := range resp.Msg.GetItems()[supplierID].GetItems() {
 		if supplier := item.GetSupplier().GetMapData()[supplierID]; supplier != nil {
-			return !supplier.GetDeleted(), nil
+			return supplierState(supplier), nil
 		}
 	}
 
-	return false, nil
+	return inventory_v1.SupplierMissing, nil
 }
 
-// Stores answers inventory's question about the stores restock lines name with SupplierChannelByIds — deleted stores
-// included, marked, so "deleted" and "unknown" are told apart here.
+// supplierState reads one supplier's two flags: a deleted one is missing, archived or not — an archived one can still be
+// deleted (a-supplier-and-its-store-can-be-archived, *delete*).
+func supplierState(supplier *supplierv1.Supplier) inventory_v1.SupplierState {
+	if supplier.GetDeleted() {
+		return inventory_v1.SupplierMissing
+	}
+
+	if supplier.GetArchived() {
+		return inventory_v1.SupplierArchived
+	}
+
+	return inventory_v1.SupplierLive
+}
+
+// Stores answers inventory's question about the stores restock lines name with SupplierChannelByIds — deleted and
+// archived stores included, marked, so "deleted", "archived" and "unknown" are told apart here.
 func (c *inventorySuppliers) Stores(
 	ctx context.Context,
 	teamID uint64,
@@ -87,7 +106,11 @@ func (c *inventorySuppliers) Stores(
 
 	out := make(map[uint64]inventory_v1.SupplierStore, len(resp.Msg.GetChannels()))
 	for id, store := range resp.Msg.GetChannels() {
-		out[id] = inventory_v1.SupplierStore{SupplierID: store.GetSupplierId(), Live: !store.GetDeleted()}
+		out[id] = inventory_v1.SupplierStore{
+			SupplierID: store.GetSupplierId(),
+			Live:       !store.GetDeleted(),
+			Archived:   store.GetArchived(),
+		}
 	}
 
 	return out, nil

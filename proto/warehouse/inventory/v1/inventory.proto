@@ -2256,7 +2256,8 @@ enum SupplierGoodsGroup {
 }
 
 message SupplierGoodsRequest {
-  // Read: the selling side, as the supplier pages are (only-a-selling-team-has-suppliers). The figures are every
+  // Read: the selling side, as the supplier pages are (only-a-selling-team-has-suppliers), and the admin team from its
+  // OWN team — its Supplier page's Terjual and Siap (the-admin-team-manages-every-teams-suppliers). The figures are every
   // team's, so team_id only authorizes — it never narrows them (every-selling-team-sees-every-teams-figures).
   option (warehouse.role_base.v1.request_policy) = {
     roles: [
@@ -2264,7 +2265,9 @@ message SupplierGoodsRequest {
       ROLE_ADMINISTRATOR,
       ROLE_SELLING_OWNER,
       ROLE_SELLING_ADMIN,
-      ROLE_SELLING_CS
+      ROLE_SELLING_CS,
+      ROLE_ADMIN_OWNER,
+      ROLE_ADMIN_ADMINISTRATOR
     ]
   };
 

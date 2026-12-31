@@ -16,7 +16,11 @@ import (
 
 // SupplierChannelList pages ANY team's live supplier's live stores — the Channels tab on the My Supplier and
 // the Discover Supplier detail alike (the-channels-tab-searches-filters-and-pages). `q` reads the store's
-// name, link and description; `channel_type` keeps one type. A deleted or unknown supplier is NotFound.
+// name, link and description; `channel_type` keeps one type. A deleted or unknown supplier is NotFound; an ARCHIVED one
+// answers as any other — its page's Toko tab is unchanged (a-supplier-and-its-store-can-be-archived).
+//
+// `status` is the store's archive: unset reads the live stores (not archived), as every store picker sends nothing;
+// ARCHIVED is the tab's fold *Toko pemasok di arsip (n)*, n = page_info's total.
 //
 // `warehouse_id` is the page's GUDANG TERKAIT chip (a-supplier-page-is-scoped-by-its-warehouses): only the stores whose
 // goods were received at that warehouse — asked of inventory by the chips' own test (WarehouseGoods.StoresAtWarehouse),
@@ -79,9 +83,9 @@ func (s *Service) SupplierChannelList(
 
 var errOtherWarehouseStores = errors.New("a warehouse may narrow a supplier's stores only by its own building")
 
-// channelSet is the Toko tab's set — one supplier's live stores, narrowed by the search, the type and the page's
-// warehouse chip. The list and its export (SupplierChannelExport) read it, so the file holds exactly the rows the tab
-// pages through.
+// channelSet is the Toko tab's set — one supplier's live stores (or, asked, its archived ones), narrowed by the search,
+// the type and the page's warehouse chip. The list and its export (SupplierChannelExport) read it, so the file holds
+// exactly the rows the tab pages through.
 type channelSet struct {
 	filter *supplierv1.SupplierChannelListFilter
 	// The stores whose goods were received at the chip's warehouse — inventory's answer, asked once. Read only when the
@@ -120,6 +124,14 @@ func (set channelSet) query(db *gorm.DB) *gorm.DB {
 	query := db.
 		Model(&supplier_service_models.SupplierChannel{}).
 		Where("supplier_id = ? AND deleted_at IS NULL", filter.GetSupplierId())
+
+	// THE ARCHIVE (a-supplier-and-its-store-can-be-archived): the live stores unless the tab's fold asks for the archived
+	// ones — whichever the supplier's own status (an archived supplier's Toko tab is unchanged). Literals, never bound.
+	if filter.GetStatus() == supplierv1.SupplierChannelStatus_SUPPLIER_CHANNEL_STATUS_ARCHIVED {
+		query = query.Where("archived")
+	} else {
+		query = query.Where("NOT archived")
+	}
 
 	// The chip: a supplier has few stores, so the ones received there go in as one small id array — none is no store.
 	if filter.GetWarehouseId() != 0 {

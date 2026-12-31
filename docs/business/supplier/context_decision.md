@@ -50,6 +50,9 @@ renamed and its references grepped (RULE 12), never quietly edited away. The ope
 | [a-line-with-no-store-links-under-the-supplier](#a-line-with-no-store-links-under-the-supplier) | an accepted restock line that names a supplier but no store links its product too, under the supplier with no store | owner, as recommended, 2026-11-14 |
 | [the-terjual-band-reads-the-daily-sold-fold](#the-terjual-band-reads-the-daily-sold-fold) | the supplier list's Terjual band reads inventory's daily sold fold instead of the order rows | owner, as recommended, 2026-11-15 |
 | [a-supplier-keeps-running-sold-totals](#a-supplier-keeps-running-sold-totals) | inventory keeps running sold totals per supplier × store × product × warehouse in the order take's and cancel's own transaction; the sold figures and the Terjual band read them | owner, as recommended, 2026-11-26 |
+| [the-admin-team-manages-every-teams-suppliers](#the-admin-team-manages-every-teams-suppliers) | the admin team (both roles) and the root team's Root and Administrator manage every selling team's suppliers and stores from a Supplier menu page — the admin team's one write outside itself | owner, in chat — as recommended, 2026-12-30 |
+| [a-supplier-and-its-store-can-be-archived](#a-supplier-and-its-store-can-be-archived) | a supplier and each of its stores can be archived and unarchived, as a product is — out of every picker, under Arsip; delete unchanged | owner, in chat, 2026-12-30 |
+| [the-admin-team-suppliers-prototype-is-accepted](#the-admin-team-suppliers-prototype-is-accepted) | the admin team's Pemasok page and the archive screens (#568, pictures 01–19 + 23–34) are accepted as drawn; #569 and #571 build the server, #570 the live pages | in chat — #568's Q3, A as recommended, 2026-12-31 |
 
 ## reversed-the-supplier-keeps-its-code
 
@@ -1252,3 +1255,129 @@ flowchart LR
 ✅ Built 2026-11-28 (#116 P1) — inventory keeps the running sold totals (`inventory_supplier_sold_totals`, inventory 00066, backfilled once from the order rows in its migration): per supplier × store × product × warehouse the units sold, the orders counted at that key, once per order at the store and once per order at the supplier, and the last order — written as the last step of every order take and of every cancel of one (the order's cancel, a failed create's compensation, the cancelled-order event); a cancel that removes a key's newest order re-reads *Pesanan terakhir* exactly, after that key's row is locked. Proven equal to today's figures — the old queries kept verbatim beside them — at every grain and under every warehouse chip, through two stores, a borrowed line, cancels, returns and transfers; saving an order +0.5–1 ms, a cancel +1.5–1.7 ms (+6 ms for a 20-line order that was the last order of every product it took). Nothing reads them yet: the sold figures, the Produk tab and the Terjual band switch over in #132.
 
 ✅ Built 2026-11-28 (#132 P2) — the reads switched over: a supplier's *Terjual*, *dari N transaksi* and *Pesanan terakhir* (the supplier list, Discover, a supplier's page, its Toko tab and Gudang terkait, under every warehouse chip), the Produk tab's Terjual half and the Terjual band now read the running sold totals instead of re-adding every order line. All three are all-time figures — none is bound to a date range, and a range pill is a band edge on the all-time figure — so each could switch. The same figures as before, answer for answer: the old queries are kept verbatim beside them at every grain and under every chip, on the fixtures and at 1.13M order rows, and the whole supplier read is compared with its old self. Each kept because it is faster, timed old against new on one seed, three runs: a big supplier's page 0.2–0.5 s → 39–57 ms, a supplier with 110 000 orders 0.45–0.52 s → 2 ms, a Produk page of 200 rows 42–48 → 6–7 ms, the Terjual band 0.26–0.37 s → 8–9 ms. Siap, the restock figures and the Produk tab's Siap under a warehouse chip are unchanged.
+
+---
+
+## the-admin-team-manages-every-teams-suppliers
+
+> Owner, in chat (2026-12-30), on the admin team: *"in admin team, we have menu page for manage all supplier"* · *"and later add to acceptance"* — then *"A"* to *"How far does manage go? A (recommended) it really manages: edit, delete, add, and work on stores — suppliers become the admin team's one exception to 'only reads other teams' · B a read-only list of every team's suppliers; the old rule stays"*. As recommended.
+
+**The verdict.** The admin team gets a **Supplier** menu page and **manages every selling team's suppliers** from it: edit, delete, add, and their stores. It is the admin team's ONE write outside itself — [the-admin-team-monitors-all-and-manages-its-own](../user/context_decision.md#the-admin-team-monitors-all-and-manages-its-own) still refuses every other one. A supplier stays a selling team's ([only-a-selling-team-has-suppliers](#only-a-selling-team-has-suppliers)).
+
+```mermaid
+flowchart LR
+  A["admin_owner, admin_administrator"] -->|"edit, delete, add, stores"| S["every selling team's suppliers"]
+  A -->|"read only"| O["everything else of a warehouse or selling team"]
+  S --> K["still kept by its selling team"]
+```
+
+| point | ⚠ my spec — the build's defaults | drawn from |
+| --- | --- | --- |
+| the menu | a new top-level **Supplier** line, right after Inventaris | the admin team's menu today: Tim · Kategori · Inventaris |
+| who | both admin-team roles — the Admin Team Owner and the Admin Team Admin; ⚠ the root team's Root and the Administrator get the same page | [the-administrator-can-do-anything](../user/context_decision.md#the-administrator-can-do-anything) |
+| the page | ONE list of every selling team's suppliers with a **Tim** column, a selling-team filter and the search | his *"all supplier"*; the list Discover already reads (`SupplierList` `EVERY_TEAM`) |
+| what it does | edit a supplier's details, add / edit / delete its stores, delete the supplier — the delete stays SOFT | [a-deleted-supplier-is-kept-for-its-figures](#a-deleted-supplier-is-kept-for-its-figures), [a-store-delete-is-soft-too](#a-store-delete-is-soft-too) |
+| add | *Tambah Supplier* asks which selling team keeps it first | [only-a-selling-team-has-suppliers](#only-a-selling-team-has-suppliers) |
+| the server | the write is sent scoped to the team that keeps the supplier; the admin team's roles pass for the six supplier writes on a SELLING team's scope only — never a warehouse, the root team or an admin team, never an AI agent's credential | the root-team reach pattern; the monitor rule (step 8b) |
+| the selling team | sees the changed record; no notification | ⚠ my spec |
+| ⏸ HELD — the history mark | suppliers and stores record NOBODY who changed them today, so no *changed by the admin team* mark can show without new columns. Walked in the design talk with a picture of each | `supplier_service` keeps no actor; [an-override-is-stamped-in-every-service](../user/context_decision.md#an-override-is-stamped-in-every-service) does not list it |
+| acceptance | after the build, `docs/acceptances/supplier/admin_manage.md` (his *later add to acceptance*); `supplier/manage.md`'s *changed and deleted by its owner and admin* is reported to him, not edited | his words |
+
+**Things to know.**
+- My first reply promised the admin team's changes would be *marked as Root's writes are marked*. Wrong: `supplier_service` records no actor. That row is ⏸ HELD instead, my wording, not his answer.
+- The root team's Produk picks a team first, then manages that team ([the-root-team-picks-a-selling-team-to-manage-its-products](../product/context_decision.md#the-root-team-picks-a-selling-team-to-manage-its-products)). Suppliers get ONE list instead: he said *all supplier*, and the cross-team list already exists. The prototype shows it in the design talk.
+
+⛔ Not built — backlog #568 (the prototype), #569 (the server), #570 (the live page), all paused until his go after the design talk.
+
+▶ *(2026-12-30)* #568 released — the owner, *"A"* to *"Do I draw the design first? A (recommended) start #568 now; #569 and #570 stay paused until you have seen the screenshots · B we talk the points through in words first"*. #569 and #570 stay paused; the history mark and one-list-or-team-picker-first are picked on #568's pictures.
+
+🔄 *(2026-12-30)* *What it does* gains archive and unarchive of a supplier and its stores — [a-supplier-and-its-store-can-be-archived](#a-supplier-and-its-store-can-be-archived).
+
+✔ *(2026-12-30)* Q1 (#568's design talk), *"A"* to *"The page's shape? A (recommended) one list of every selling team's suppliers, with a Tim column, a team filter and search (pictures 01–03) · B pick a selling team first, then manage only that team's suppliers, like Root's Produk page (pictures 20–21)"*. As recommended: *the page* row stands — ONE list. The team-picker-first shape (`PickTeamFirst.tsx`) is not built live.
+
+✔ *(2026-12-30)* Q2 (#568's design talk), *"B"* to *"Show who changed a supplier? A (recommended) show the line — the supplier page says who last changed it and when, plus a diubah oleh tim admin badge when the change came from the admin team; #569 adds who-changed fields to suppliers and stores (picture 10) · B no line — like today, nothing records who changed a supplier; #569 adds no fields (picture 11)"*. Against my A: the ⏸ HELD *history mark* row is settled as **no mark** — no who-changed columns on suppliers or stores, the supplier page as today (picture 11), and the selling team is not told.
+
+✅ *(2026-12-31)* **Design accepted** — [the-admin-team-suppliers-prototype-is-accepted](#the-admin-team-suppliers-prototype-is-accepted) (#568's Q3, *"A"*): #569 released; #570 starts after #569 and #571.
+
+✅ *(2026-12-31)* **Built — the server (#569)**, the e2e is the tester's next. The policy stays in the proto: a new `RequestPolicy` field `admin_team_manages_selling` (`role_base/v1/role.proto`) is set on the six writes — `SupplierCreate` · `SupplierUpdate` · `SupplierDelete` · `SupplierChannelCreate` · `SupplierChannelUpdate` · `SupplierChannelDelete` — and nowhere else (`TestAdminTeamManagesSelling_OnlyTheSupplierWrites` walks the whole contract). The access interceptor's new **step 8c** passes such a write for a person holding role 11 or 12, no role in the scoped team, a scoped request, never the root team, never an AI agent's credential, and only when the team is a SELLING team (`TeamKinds.Selling`, the composition root's `teams.type` reader); the startup check refuses the flag on an unscoped message. Every other write stays refused (a product write in the same team: PermissionDenied). Root and the Administrator are unchanged (the bypass, still marked an override). The page's reads: the list from the admin team's OWN team — `SupplierList` (`EVERY_TEAM`, its `owner_team_id` filter) and `InventoryService.SupplierGoods` (Terjual / Siap) gain `ROLE_ADMIN_OWNER` and `ROLE_ADMIN_ADMINISTRATOR`; one supplier's reads (`SupplierDetail`, `SupplierChannelList`, `SupplierProductList`, `SupplierByIds`, `SupplierChannelByIds`) are sent scoped to the team that keeps it and pass as a monitor's, as they already did. No actor columns (Q2 B). Tests: `access_interceptors/admin_team_suppliers_test.go` (real Connect handlers, role × RPC), `cmd/app_development/supplier_admin_team_test.go` (the real supplier, team, inventory and product handlers behind the real interceptor, each write's row checked), `pkgs/san_auth/admin_team_write_test.go`.
+
+| ⚠ my spec — the build's defaults | why |
+| --- | --- |
+| the write rides a mark of its own, `san_auth.IsAdminTeamWrite`, and `IsOverride` answers **false** for it | `IsOverride` means Root's bypass (*by Root team*); the owner picked no mark for the admin team's changes (Q2 B), so no service may stamp one |
+| one supplier's reads and every write go scoped to the team that KEEPS the supplier; a read sent with the admin team's own id is refused | the root-team reach pattern: one helper picks the acting team for every read and write on a record |
+| the three tab exports (`SupplierChannelExport`, `SupplierProductExport`, `SupplierFigureExport`) stay refused to the admin team | they store a file, so they are no read, and they are not among the six writes the owner opened; #570 hides them on the admin team's supplier page |
+
+✅ *(2026-12-31)* **The archive's four joined the exception (#571, landed second)** — `SupplierArchive` · `SupplierUnarchive` · `SupplierChannelArchive` · `SupplierChannelUnarchive` carry `admin_team_manages_selling` too ([a-supplier-and-its-store-can-be-archived](#a-supplier-and-its-store-can-be-archived)): `TestAdminTeamManagesSelling_OnlyTheSupplierWrites` now lists the ten, and `TestSupplierAdminTeam_TheArchiveWritesLandInAnySellingTeam` has both admin roles archive and bring back a store and a supplier of either selling team; the refusals of every other caller and scope cover the four as well.
+
+---
+
+## a-supplier-and-its-store-can-be-archived
+
+> Owner, in chat (2026-12-30), in the admin team's supplier talk: *"oh and one point again, supplier and store supplier must have feature archived and unarchived, and add the acceptance too"*. No question asked — a clear ask; the details below are my defaults.
+
+**The verdict.** A **supplier** and each of its **stores** can be **archived** and **unarchived**, the way a product is ([a-deleted-product-is-unfindable](../product/context_decision.md#a-deleted-product-is-unfindable): an archived product is out of the list and the pickers, and on the archive page). Delete stays as it is.
+
+```mermaid
+flowchart LR
+  L["live supplier or store"] -->|"Arsipkan"| A["archived — out of every picker, under Arsip"]
+  A -->|"Keluarkan dari Arsip"| L
+  A -->|"Hapus (soft, as today)"| D["deleted"]
+```
+
+| point | ⚠ my spec — the build's defaults | drawn from |
+| --- | --- | --- |
+| who | whoever may edit the supplier: the selling Owner and Admin of its team, Root, the Administrator, and the admin team ([the-admin-team-manages-every-teams-suppliers](#the-admin-team-manages-every-teams-suppliers)); CS reads | [another-team-sees-everything-of-a-supplier](#another-team-sees-everything-of-a-supplier) and who edits today |
+| where | everywhere a supplier is managed: the selling team's My Supplier, the supplier page (its own ⋯ and each store's row ⋯ on the Toko tab), the admin team's Supplier page | his *"supplier and store supplier"* |
+| the control | a row-menu item *Arsipkan* / *Keluarkan dari Arsip*; the list gets an *Arsip* view as Produk's archive | the product lists' row menu |
+| an archived supplier | out of the live lists, Discover and EVERY picker (a new restock, a restock request, a line's store popup); shown under *Arsip*; its past restocks, figures and the Supplier Report still read it | [a-deleted-supplier-is-kept-for-its-figures](#a-deleted-supplier-is-kept-for-its-figures) |
+| an archived store | out of the store pickers and the Toko tab's live list; past lines keep it | the same |
+| a supplier's stores | archiving the supplier hides its stores with it; each store keeps its own flag, so unarchiving brings back exactly the stores that were live | ⚠ my spec |
+| work in flight | a restock or request already naming it goes on; a NEW one naming it is refused | ⚠ my spec |
+| delete | unchanged — soft, and an archived one can still be deleted | [a-store-delete-is-soft-too](#a-store-delete-is-soft-too) |
+| acceptance | new rows in `docs/acceptances/supplier/archive.md` — his *"add the acceptance too"* | his words |
+
+⛔ Not built — backlog #571 (the server); the screens join #570 (the live pages) and #568 draws them.
+
+✅ *(2026-12-31)* **Design accepted** — [the-admin-team-suppliers-prototype-is-accepted](#the-admin-team-suppliers-prototype-is-accepted) (#568's Q3, *"A"*, pictures 23–34); #571 released.
+
+🔄 *(2026-12-31, accepted as drawn)* *The control* row reads as the pictures, not as above: a STORE's *Arsipkan* is a third labelled button between Ubah and Hapus ([a-channel-action-is-labelled](../../technical/frontend/suppliers_decision.md#a-channel-action-is-labelled)), not a row ⋯; the list's *Arsip* is a page of its own behind an *Arsip* button ([the-archive-is-a-page-of-its-own](../../technical/frontend/products_decision.md#the-archive-is-a-page-of-its-own)); the Toko tab's archived stores sit in a fold closed until opened, *Toko pemasok di arsip (n)*, not behind an Arsip filter. Unarchive does not confirm (a toast); Arsipkan does.
+
+✅ *(2026-12-31)* **Built — the server (#571)**, the e2e is the tester's next. `suppliers.archived` and `supplier_channels.archived` (supplier_service 00007) — each row's OWN flag, on the wire as `Supplier.archived` / `SupplierChannel.archived`. Four writes with SupplierUpdate's roles — `SupplierArchive` · `SupplierUnarchive` · `SupplierChannelArchive` · `SupplierChannelUnarchive`: archive takes a not-deleted row (again on an archived one: still archived), unarchive only an archived one (NotFound otherwise, as ProductUnarchive); a store is archived or brought back while its supplier is archived too. Archiving a supplier touches no store row, so unarchiving brings back exactly the stores that were live. Every list is live by default — `SupplierList` under every scope (My Supplier, Discover, the restock popup's two tabs) and `SupplierChannelList` (the store popup, the Toko tab) — and reads the archive with `status = ARCHIVED` (the Arsip Pemasok page; the Toko tab's fold *Toko pemasok di arsip (n)*, n from `page_info`); an archived store also leaves SupplierList's store search, type filter and badges. An archived supplier's page, its Toko tab, Ubah, Hapus (still soft) and the store writes work as on a live one; the figures, the Supplier Report and the Produk tab are unchanged. inventory_service refuses a NEW restock — or an edit naming one anew — that names an archived supplier or store: `restock_supplier_archived` / `restock_store_archived` (FailedPrecondition), a store newly named under a kept archived supplier refused as the supplier; a restock already naming it goes on (its edit, Tiba, Terima, cancel, reship). The admin team's two roles reach the four through #569's `admin_team_manages_selling` (#571 landed second — [the-admin-team-manages-every-teams-suppliers](#the-admin-team-manages-every-teams-suppliers)). ⚠ my spec: each write answers its row; the refusals' words — *Pemasok ini diarsipkan — keluarkan dari arsip untuk restok darinya lagi.* / *Toko pemasok ini diarsipkan — keluarkan dari arsip untuk memilihnya lagi.* Perf at 10 000 suppliers: SupplierList OWN 4.0 → 2.7 ms, EVERY_TEAM 4.3 → 3.2 ms; a partial index for the archive was measured and not added (the planner never chose it). Tests: role × RPC through the real interceptor, the picker reads, the restock refusal through the real adapter (`cmd/app_development/restock_archived_supplier_test.go`), Interleaves of an archive against a delete and against a restock in flight.
+
+---
+
+## the-admin-team-suppliers-prototype-is-accepted
+
+> Owner, in revamp_dev's desktop chat (2026-12-31): *"A"* to *"#568 accept: A (recommended) build it live as drawn, with the README's small points as set; B change one small point; C more pictures first"* — the pictures 01–19 as Q1 A / Q2 B leave them, plus the Arsip pictures 23–34 (`D:/hermes/profiles/revamp_dev/accepts/568/`, its README's *Small points as drawn*). As recommended. Per [contract-accepted-with-the-screens](../../development_lifecycle_decision.md#contract-accepted-with-the-screens), the contract the screens speak is accepted at the same gate.
+
+**The verdict.** The admin team's *Pemasok* page and the archive screens are accepted **as drawn**: the design #569 and #571 serve and #570 builds live, ON #568's files (`frontend/src/pages/admin-suppliers/`, never redrawn). Not picked: picture 10 (the who-changed line — Q2 B) and pictures 20–21 (a team picker first — Q1 A).
+
+```mermaid
+flowchart LR
+  P["#568 the prototype — admin-suppliers/, made-up rows"] -->|"accepted 2026-12-31"| S["#569 the admin team's writes · #571 archive — supplier_service"]
+  S --> L["#570 the live pages — menu, route, admin list, My Supplier, the supplier page"]
+```
+
+**As drawn — what the live build follows** (the README's small points, accepted with A):
+
+| point | as drawn |
+| --- | --- |
+| the menu | *Pemasok* (`nav.suppliers`, *Suppliers* in English) right after Inventaris; on a phone in the More sheet after Inventaris, the bottom bar unchanged; who: `managesEveryTeamsSuppliers` — the Admin Team Owner and Admin, the root team's Root and Administrator |
+| the list | a TABLE (My Supplier's managing shape) with a **Tim** column, the selling-team filter and the search; Discover's warehouse, store-type and Terjual/Siap filters left out; the growing pager |
+| the writes | *Ubah* keeps the supplier with its team; *Tambah Pemasok* asks the selling team first and waits for a team and a name; *Hapus* names the team and stays soft |
+| Kelola Toko | a centred dialog (a drawer on a phone), the stores with LABELLED actions, *Tambah Toko* at its foot, a store's form and delete on top of it; the same work stays on the supplier page's Toko tab |
+| the supplier page | My Supplier's page with every write on, plus *Pemasok milik <team>* under the name; back goes to the admin list; no history line (Q2 B) |
+| the archive's way in | an *Arsip* button beside *Tambah Pemasok* opens *Arsip Pemasok*, a page of its own ([the-archive-is-a-page-of-its-own](../../technical/frontend/products_decision.md#the-archive-is-a-page-of-its-own)), with the search and (admin) the team filter, no Tambah |
+| the row menu | *Arsipkan* after the rule, red, beside Hapus, and it confirms; an archived row's menu is *Keluarkan dari Arsip* (no confirm — a toast) · *Hapus* |
+| an archived supplier's page | a *Diarsipkan* badge and one line; only *Keluarkan dari Arsip* · *Hapus* (no Ubah, no Arsipkan); back goes to the archive; its Toko tab unchanged |
+| a store | *Arsipkan* is a third LABELLED button between Ubah and Hapus ([a-channel-action-is-labelled](../../technical/frontend/suppliers_decision.md#a-channel-action-is-labelled)), in Kelola Toko too; archived stores sit in a fold under the live ones, *Toko pemasok di arsip (n)*, closed until opened, shown only when there is one |
+| My Supplier (the selling team) | the same *Arsip* button, *Arsipkan* in its ⋯, its own *Arsip Pemasok* (its columns, the search alone); the selling team's supplier page gets picture 27's header and Toko tab |
+| the selling team | sees the changed record; no notification |
+
+**The backend step.** #569 — the admin team's six supplier writes on a selling team's scope, no actor columns (Q2 B); #571 — the archive flags, live-by-default lists, every picker, the refusal of a NEW restock naming an archived supplier or store. Both released at this accept; #570 is linked after both.
+
+**What it does not settle.** Nothing left open: Q1 and Q2 are recorded in [the-admin-team-manages-every-teams-suppliers](#the-admin-team-manages-every-teams-suppliers). The acceptance files (`docs/acceptances/supplier/admin_manage.md`, `supplier/archive.md`) are #570's.
+
+⛔ Not built — #569 and #571 (the server), #570 (the live pages).
+
+✅ *(2026-12-31)* **The server is built** — #569 (the admin team's writes, [the-admin-team-manages-every-teams-suppliers](#the-admin-team-manages-every-teams-suppliers)) and #571 (the archive, [a-supplier-and-its-store-can-be-archived](#a-supplier-and-its-store-can-be-archived)); #570 builds the live pages on them.

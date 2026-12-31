@@ -235,3 +235,21 @@ flowchart LR
   P -->|"ADMIN_OWNER - yes"| OK["searched, as an Owner - exact match only"]
   P -->|"ADMIN_ADMINISTRATOR - no"| R["PermissionDenied"]
 ```
+
+## Step 8c — the admin team's supplier writes (built 2026-12-31)
+
+[the-admin-team-manages-every-teams-suppliers](../../business/supplier/context_decision.md#the-admin-team-manages-every-teams-suppliers)
+(#569). The admin team monitors every team read-only (step 8b); step 8c is its ONE write outside itself, declared in the
+proto like every other rule: `RequestPolicy.admin_team_manages_selling`, set on the six supplier writes alone (a test
+walks the whole contract for it; `ValidateDescriptors` refuses it on an unscoped message).
+
+| the request | step 8c |
+| --- | --- |
+| the policy sets `admin_team_manages_selling`, the caller holds role 11 or 12, no role in the scoped team, a scope other than the root team, a person's token | asks `TeamKinds.Selling` last — SELLING: passed, ctx marked `san_auth.IsAdminTeamWrite` |
+| a warehouse, an admin-type team, the root team (named, or by leaving `team_id` unset) | refused (step 10) |
+| a team they ARE in | their own role governs — never shadowed |
+| an AI agent's credential | refused at step 3a — an agent only reads |
+| any other write (no flag) | refused, as before |
+
+`san_auth.IsOverride` answers **false** for the mark: an override is Root's bypass, and the owner picked no mark for the
+admin team's changes. A server stream carries the mark in its `StreamScope`, as it carries the monitor mark.

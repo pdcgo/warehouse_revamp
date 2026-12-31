@@ -402,6 +402,8 @@ type InventoryServiceError struct {
 	//	*InventoryServiceError_CreatedBatchNotOpen
 	//	*InventoryServiceError_CreatedBatchNoCourier
 	//	*InventoryServiceError_CreatedBatchCorrectionClaims
+	//	*InventoryServiceError_RestockSupplierArchived
+	//	*InventoryServiceError_RestockStoreArchived
 	Err           isInventoryServiceError_Err `protobuf_oneof:"err"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2028,6 +2030,24 @@ func (x *InventoryServiceError) GetCreatedBatchCorrectionClaims() *CreatedBatchC
 	return nil
 }
 
+func (x *InventoryServiceError) GetRestockSupplierArchived() *RestockSupplierArchivedError {
+	if x != nil {
+		if x, ok := x.Err.(*InventoryServiceError_RestockSupplierArchived); ok {
+			return x.RestockSupplierArchived
+		}
+	}
+	return nil
+}
+
+func (x *InventoryServiceError) GetRestockStoreArchived() *RestockStoreArchivedError {
+	if x != nil {
+		if x, ok := x.Err.(*InventoryServiceError_RestockStoreArchived); ok {
+			return x.RestockStoreArchived
+		}
+	}
+	return nil
+}
+
 type isInventoryServiceError_Err interface {
 	isInventoryServiceError_Err()
 }
@@ -2754,6 +2774,15 @@ type InventoryServiceError_CreatedBatchCorrectionClaims struct {
 	CreatedBatchCorrectionClaims *CreatedBatchCorrectionClaimsError `protobuf:"bytes,176,opt,name=created_batch_correction_claims,json=createdBatchCorrectionClaims,proto3,oneof"`
 }
 
+type InventoryServiceError_RestockSupplierArchived struct {
+	// ── an archived supplier or store named anew (a-supplier-and-its-store-can-be-archived) ──
+	RestockSupplierArchived *RestockSupplierArchivedError `protobuf:"bytes,177,opt,name=restock_supplier_archived,json=restockSupplierArchived,proto3,oneof"`
+}
+
+type InventoryServiceError_RestockStoreArchived struct {
+	RestockStoreArchived *RestockStoreArchivedError `protobuf:"bytes,178,opt,name=restock_store_archived,json=restockStoreArchived,proto3,oneof"`
+}
+
 func (*InventoryServiceError_StockOnOpname) isInventoryServiceError_Err() {}
 
 func (*InventoryServiceError_RackOnOpname) isInventoryServiceError_Err() {}
@@ -3105,6 +3134,10 @@ func (*InventoryServiceError_CreatedBatchNotOpen) isInventoryServiceError_Err() 
 func (*InventoryServiceError_CreatedBatchNoCourier) isInventoryServiceError_Err() {}
 
 func (*InventoryServiceError_CreatedBatchCorrectionClaims) isInventoryServiceError_Err() {}
+
+func (*InventoryServiceError_RestockSupplierArchived) isInventoryServiceError_Err() {}
+
+func (*InventoryServiceError_RestockStoreArchived) isInventoryServiceError_Err() {}
 
 // FailedPrecondition — a write that would move units of a product on a rack a stock count holds
 // (inventory_ledgers.CountedError).
@@ -6232,6 +6265,84 @@ func (*StoreNotFoundError) Descriptor() ([]byte, []int) {
 	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{68}
 }
 
+// FailedPrecondition — a restock line names, ANEW, a supplier that is archived: a new restock's line, an edit's changed
+// supplier, or a store newly named on a line whose supplier is archived (archiving a supplier hides its stores with it).
+// A line already naming it goes on (a-supplier-and-its-store-can-be-archived, *work in flight*). Nothing is written.
+type RestockSupplierArchivedError struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestockSupplierArchivedError) Reset() {
+	*x = RestockSupplierArchivedError{}
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[69]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestockSupplierArchivedError) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestockSupplierArchivedError) ProtoMessage() {}
+
+func (x *RestockSupplierArchivedError) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[69]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestockSupplierArchivedError.ProtoReflect.Descriptor instead.
+func (*RestockSupplierArchivedError) Descriptor() ([]byte, []int) {
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{69}
+}
+
+// FailedPrecondition — a restock line names, ANEW, a store that is archived: a new restock's line or an edit's newly
+// named store. A line already naming it goes on (a-supplier-and-its-store-can-be-archived, *work in flight*). Nothing is
+// written.
+type RestockStoreArchivedError struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestockStoreArchivedError) Reset() {
+	*x = RestockStoreArchivedError{}
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[70]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestockStoreArchivedError) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestockStoreArchivedError) ProtoMessage() {}
+
+func (x *RestockStoreArchivedError) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[70]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestockStoreArchivedError.ProtoReflect.Descriptor instead.
+func (*RestockStoreArchivedError) Descriptor() ([]byte, []int) {
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{70}
+}
+
 // FailedPrecondition — the restock is not ongoing.
 type RestockNotOngoingError struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -6241,7 +6352,7 @@ type RestockNotOngoingError struct {
 
 func (x *RestockNotOngoingError) Reset() {
 	*x = RestockNotOngoingError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[69]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6253,7 +6364,7 @@ func (x *RestockNotOngoingError) String() string {
 func (*RestockNotOngoingError) ProtoMessage() {}
 
 func (x *RestockNotOngoingError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[69]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6266,7 +6377,7 @@ func (x *RestockNotOngoingError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockNotOngoingError.ProtoReflect.Descriptor instead.
 func (*RestockNotOngoingError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{69}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{71}
 }
 
 // FailedPrecondition — a restock is accepted only while ongoing or arrived.
@@ -6278,7 +6389,7 @@ type RestockNotAcceptableError struct {
 
 func (x *RestockNotAcceptableError) Reset() {
 	*x = RestockNotAcceptableError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[70]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6290,7 +6401,7 @@ func (x *RestockNotAcceptableError) String() string {
 func (*RestockNotAcceptableError) ProtoMessage() {}
 
 func (x *RestockNotAcceptableError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[70]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6303,7 +6414,7 @@ func (x *RestockNotAcceptableError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockNotAcceptableError.ProtoReflect.Descriptor instead.
 func (*RestockNotAcceptableError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{70}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{72}
 }
 
 // FailedPrecondition — the restock is not accepted.
@@ -6315,7 +6426,7 @@ type RestockNotAcceptedError struct {
 
 func (x *RestockNotAcceptedError) Reset() {
 	*x = RestockNotAcceptedError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[71]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6327,7 +6438,7 @@ func (x *RestockNotAcceptedError) String() string {
 func (*RestockNotAcceptedError) ProtoMessage() {}
 
 func (x *RestockNotAcceptedError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[71]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6340,7 +6451,7 @@ func (x *RestockNotAcceptedError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockNotAcceptedError.ProtoReflect.Descriptor instead.
 func (*RestockNotAcceptedError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{71}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{73}
 }
 
 // FailedPrecondition — the restock has no items.
@@ -6352,7 +6463,7 @@ type RestockNoItemsError struct {
 
 func (x *RestockNoItemsError) Reset() {
 	*x = RestockNoItemsError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[72]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6364,7 +6475,7 @@ func (x *RestockNoItemsError) String() string {
 func (*RestockNoItemsError) ProtoMessage() {}
 
 func (x *RestockNoItemsError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[72]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6377,7 +6488,7 @@ func (x *RestockNoItemsError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockNoItemsError.ProtoReflect.Descriptor instead.
 func (*RestockNoItemsError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{72}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{74}
 }
 
 // FailedPrecondition — a restock is edited only while ongoing or arrived.
@@ -6389,7 +6500,7 @@ type RestockNotEditableError struct {
 
 func (x *RestockNotEditableError) Reset() {
 	*x = RestockNotEditableError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[73]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6401,7 +6512,7 @@ func (x *RestockNotEditableError) String() string {
 func (*RestockNotEditableError) ProtoMessage() {}
 
 func (x *RestockNotEditableError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[73]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6414,7 +6525,7 @@ func (x *RestockNotEditableError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockNotEditableError.ProtoReflect.Descriptor instead.
 func (*RestockNotEditableError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{73}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{75}
 }
 
 // FailedPrecondition — only a restock on its way, or given up as lost, is set arrived.
@@ -6426,7 +6537,7 @@ type RestockNotArrivableError struct {
 
 func (x *RestockNotArrivableError) Reset() {
 	*x = RestockNotArrivableError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[74]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6438,7 +6549,7 @@ func (x *RestockNotArrivableError) String() string {
 func (*RestockNotArrivableError) ProtoMessage() {}
 
 func (x *RestockNotArrivableError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[74]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6451,7 +6562,7 @@ func (x *RestockNotArrivableError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockNotArrivableError.ProtoReflect.Descriptor instead.
 func (*RestockNotArrivableError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{74}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{76}
 }
 
 // FailedPrecondition — the box has arrived — only its lines can change.
@@ -6463,7 +6574,7 @@ type RestockArrivedLinesOnlyError struct {
 
 func (x *RestockArrivedLinesOnlyError) Reset() {
 	*x = RestockArrivedLinesOnlyError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[75]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6475,7 +6586,7 @@ func (x *RestockArrivedLinesOnlyError) String() string {
 func (*RestockArrivedLinesOnlyError) ProtoMessage() {}
 
 func (x *RestockArrivedLinesOnlyError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[75]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6488,7 +6599,7 @@ func (x *RestockArrivedLinesOnlyError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockArrivedLinesOnlyError.ProtoReflect.Descriptor instead.
 func (*RestockArrivedLinesOnlyError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{75}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{77}
 }
 
 // FailedPrecondition — the box has arrived — a line can be added, not removed.
@@ -6500,7 +6611,7 @@ type RestockLineRemovedError struct {
 
 func (x *RestockLineRemovedError) Reset() {
 	*x = RestockLineRemovedError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[76]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6512,7 +6623,7 @@ func (x *RestockLineRemovedError) String() string {
 func (*RestockLineRemovedError) ProtoMessage() {}
 
 func (x *RestockLineRemovedError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[76]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6525,7 +6636,7 @@ func (x *RestockLineRemovedError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockLineRemovedError.ProtoReflect.Descriptor instead.
 func (*RestockLineRemovedError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{76}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{78}
 }
 
 // FailedPrecondition — the box has arrived — a stored line keeps its supplier and store.
@@ -6537,7 +6648,7 @@ type RestockArrivedSupplierLockedError struct {
 
 func (x *RestockArrivedSupplierLockedError) Reset() {
 	*x = RestockArrivedSupplierLockedError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[77]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6549,7 +6660,7 @@ func (x *RestockArrivedSupplierLockedError) String() string {
 func (*RestockArrivedSupplierLockedError) ProtoMessage() {}
 
 func (x *RestockArrivedSupplierLockedError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[77]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6562,7 +6673,7 @@ func (x *RestockArrivedSupplierLockedError) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use RestockArrivedSupplierLockedError.ProtoReflect.Descriptor instead.
 func (*RestockArrivedSupplierLockedError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{77}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{79}
 }
 
 // InvalidArgument — a line of the restock is not counted exactly once.
@@ -6574,7 +6685,7 @@ type RestockCountIncompleteError struct {
 
 func (x *RestockCountIncompleteError) Reset() {
 	*x = RestockCountIncompleteError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[78]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6586,7 +6697,7 @@ func (x *RestockCountIncompleteError) String() string {
 func (*RestockCountIncompleteError) ProtoMessage() {}
 
 func (x *RestockCountIncompleteError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[78]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6599,7 +6710,7 @@ func (x *RestockCountIncompleteError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockCountIncompleteError.ProtoReflect.Descriptor instead.
 func (*RestockCountIncompleteError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{78}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{80}
 }
 
 // InvalidArgument — more arrived than ordered.
@@ -6611,7 +6722,7 @@ type RestockOverCountError struct {
 
 func (x *RestockOverCountError) Reset() {
 	*x = RestockOverCountError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[79]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6623,7 +6734,7 @@ func (x *RestockOverCountError) String() string {
 func (*RestockOverCountError) ProtoMessage() {}
 
 func (x *RestockOverCountError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[79]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6636,7 +6747,7 @@ func (x *RestockOverCountError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockOverCountError.ProtoReflect.Descriptor instead.
 func (*RestockOverCountError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{79}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{81}
 }
 
 // InvalidArgument — broken is more than received.
@@ -6648,7 +6759,7 @@ type RestockBrokenOverReceivedError struct {
 
 func (x *RestockBrokenOverReceivedError) Reset() {
 	*x = RestockBrokenOverReceivedError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[80]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6660,7 +6771,7 @@ func (x *RestockBrokenOverReceivedError) String() string {
 func (*RestockBrokenOverReceivedError) ProtoMessage() {}
 
 func (x *RestockBrokenOverReceivedError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[80]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6673,7 +6784,7 @@ func (x *RestockBrokenOverReceivedError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockBrokenOverReceivedError.ProtoReflect.Descriptor instead.
 func (*RestockBrokenOverReceivedError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{80}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{82}
 }
 
 // InvalidArgument — a line with good units names no placement.
@@ -6685,7 +6796,7 @@ type RestockLineNoPlaceError struct {
 
 func (x *RestockLineNoPlaceError) Reset() {
 	*x = RestockLineNoPlaceError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[81]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6697,7 +6808,7 @@ func (x *RestockLineNoPlaceError) String() string {
 func (*RestockLineNoPlaceError) ProtoMessage() {}
 
 func (x *RestockLineNoPlaceError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[81]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6710,7 +6821,7 @@ func (x *RestockLineNoPlaceError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockLineNoPlaceError.ProtoReflect.Descriptor instead.
 func (*RestockLineNoPlaceError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{81}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{83}
 }
 
 // InvalidArgument — the placements do not add up to the good units.
@@ -6722,7 +6833,7 @@ type RestockPlacementMismatchError struct {
 
 func (x *RestockPlacementMismatchError) Reset() {
 	*x = RestockPlacementMismatchError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[82]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6734,7 +6845,7 @@ func (x *RestockPlacementMismatchError) String() string {
 func (*RestockPlacementMismatchError) ProtoMessage() {}
 
 func (x *RestockPlacementMismatchError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[82]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6747,7 +6858,7 @@ func (x *RestockPlacementMismatchError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockPlacementMismatchError.ProtoReflect.Descriptor instead.
 func (*RestockPlacementMismatchError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{82}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{84}
 }
 
 // InvalidArgument — a line names a placement twice.
@@ -6759,7 +6870,7 @@ type RestockPlacementDuplicateError struct {
 
 func (x *RestockPlacementDuplicateError) Reset() {
 	*x = RestockPlacementDuplicateError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[83]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6771,7 +6882,7 @@ func (x *RestockPlacementDuplicateError) String() string {
 func (*RestockPlacementDuplicateError) ProtoMessage() {}
 
 func (x *RestockPlacementDuplicateError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[83]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6784,7 +6895,7 @@ func (x *RestockPlacementDuplicateError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockPlacementDuplicateError.ProtoReflect.Descriptor instead.
 func (*RestockPlacementDuplicateError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{83}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{85}
 }
 
 // InvalidArgument — a restock lists a product twice.
@@ -6796,7 +6907,7 @@ type RestockProductTwiceError struct {
 
 func (x *RestockProductTwiceError) Reset() {
 	*x = RestockProductTwiceError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[84]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6808,7 +6919,7 @@ func (x *RestockProductTwiceError) String() string {
 func (*RestockProductTwiceError) ProtoMessage() {}
 
 func (x *RestockProductTwiceError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[84]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6821,7 +6932,7 @@ func (x *RestockProductTwiceError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockProductTwiceError.ProtoReflect.Descriptor instead.
 func (*RestockProductTwiceError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{84}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{86}
 }
 
 // InvalidArgument — a restock line names a product that is not the team's own (id only: another team's product name
@@ -6835,7 +6946,7 @@ type RestockProductNotOwnedError struct {
 
 func (x *RestockProductNotOwnedError) Reset() {
 	*x = RestockProductNotOwnedError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[85]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6847,7 +6958,7 @@ func (x *RestockProductNotOwnedError) String() string {
 func (*RestockProductNotOwnedError) ProtoMessage() {}
 
 func (x *RestockProductNotOwnedError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[85]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6860,7 +6971,7 @@ func (x *RestockProductNotOwnedError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockProductNotOwnedError.ProtoReflect.Descriptor instead.
 func (*RestockProductNotOwnedError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{85}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *RestockProductNotOwnedError) GetProductId() uint64 {
@@ -6879,7 +6990,7 @@ type RestockAccountRequiredError struct {
 
 func (x *RestockAccountRequiredError) Reset() {
 	*x = RestockAccountRequiredError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[86]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6891,7 +7002,7 @@ func (x *RestockAccountRequiredError) String() string {
 func (*RestockAccountRequiredError) ProtoMessage() {}
 
 func (x *RestockAccountRequiredError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[86]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6904,7 +7015,7 @@ func (x *RestockAccountRequiredError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockAccountRequiredError.ProtoReflect.Descriptor instead.
 func (*RestockAccountRequiredError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{86}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{88}
 }
 
 // InvalidArgument — a line names a store but no supplier.
@@ -6916,7 +7027,7 @@ type RestockStoreWithoutSupplierError struct {
 
 func (x *RestockStoreWithoutSupplierError) Reset() {
 	*x = RestockStoreWithoutSupplierError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[87]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6928,7 +7039,7 @@ func (x *RestockStoreWithoutSupplierError) String() string {
 func (*RestockStoreWithoutSupplierError) ProtoMessage() {}
 
 func (x *RestockStoreWithoutSupplierError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[87]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6941,7 +7052,7 @@ func (x *RestockStoreWithoutSupplierError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockStoreWithoutSupplierError.ProtoReflect.Descriptor instead.
 func (*RestockStoreWithoutSupplierError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{87}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{89}
 }
 
 // InvalidArgument — the store is not the line's supplier's.
@@ -6953,7 +7064,7 @@ type RestockStoreNotTheSuppliersError struct {
 
 func (x *RestockStoreNotTheSuppliersError) Reset() {
 	*x = RestockStoreNotTheSuppliersError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[88]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6965,7 +7076,7 @@ func (x *RestockStoreNotTheSuppliersError) String() string {
 func (*RestockStoreNotTheSuppliersError) ProtoMessage() {}
 
 func (x *RestockStoreNotTheSuppliersError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[88]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6978,7 +7089,7 @@ func (x *RestockStoreNotTheSuppliersError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockStoreNotTheSuppliersError.ProtoReflect.Descriptor instead.
 func (*RestockStoreNotTheSuppliersError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{88}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{90}
 }
 
 // InvalidArgument — the expiry is not a day on the calendar.
@@ -6992,7 +7103,7 @@ type RestockExpiryInvalidError struct {
 
 func (x *RestockExpiryInvalidError) Reset() {
 	*x = RestockExpiryInvalidError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[89]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7004,7 +7115,7 @@ func (x *RestockExpiryInvalidError) String() string {
 func (*RestockExpiryInvalidError) ProtoMessage() {}
 
 func (x *RestockExpiryInvalidError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[89]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7017,7 +7128,7 @@ func (x *RestockExpiryInvalidError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockExpiryInvalidError.ProtoReflect.Descriptor instead.
 func (*RestockExpiryInvalidError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{89}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{91}
 }
 
 func (x *RestockExpiryInvalidError) GetExpiry() string {
@@ -7036,7 +7147,7 @@ type RestockNoteEmptyError struct {
 
 func (x *RestockNoteEmptyError) Reset() {
 	*x = RestockNoteEmptyError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[90]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7048,7 +7159,7 @@ func (x *RestockNoteEmptyError) String() string {
 func (*RestockNoteEmptyError) ProtoMessage() {}
 
 func (x *RestockNoteEmptyError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[90]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7061,7 +7172,7 @@ func (x *RestockNoteEmptyError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockNoteEmptyError.ProtoReflect.Descriptor instead.
 func (*RestockNoteEmptyError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{90}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{92}
 }
 
 // FailedPrecondition — the restock has no label photo.
@@ -7073,7 +7184,7 @@ type RestockNoLabelPhotoError struct {
 
 func (x *RestockNoLabelPhotoError) Reset() {
 	*x = RestockNoLabelPhotoError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[91]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7085,7 +7196,7 @@ func (x *RestockNoLabelPhotoError) String() string {
 func (*RestockNoLabelPhotoError) ProtoMessage() {}
 
 func (x *RestockNoLabelPhotoError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[91]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7098,7 +7209,7 @@ func (x *RestockNoLabelPhotoError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockNoLabelPhotoError.ProtoReflect.Descriptor instead.
 func (*RestockNoLabelPhotoError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{91}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{93}
 }
 
 // AlreadyExists — a create or an ongoing edit whose resi or Order ID is on another restock of the team that is not
@@ -7112,7 +7223,7 @@ type RestockReferenceInUseError struct {
 
 func (x *RestockReferenceInUseError) Reset() {
 	*x = RestockReferenceInUseError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[92]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7124,7 +7235,7 @@ func (x *RestockReferenceInUseError) String() string {
 func (*RestockReferenceInUseError) ProtoMessage() {}
 
 func (x *RestockReferenceInUseError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[92]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7137,7 +7248,7 @@ func (x *RestockReferenceInUseError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockReferenceInUseError.ProtoReflect.Descriptor instead.
 func (*RestockReferenceInUseError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{92}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{94}
 }
 
 func (x *RestockReferenceInUseError) GetHeld() []*RestockReferenceHeld {
@@ -7162,7 +7273,7 @@ type AccountNotActiveError struct {
 
 func (x *AccountNotActiveError) Reset() {
 	*x = AccountNotActiveError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[93]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7174,7 +7285,7 @@ func (x *AccountNotActiveError) String() string {
 func (*AccountNotActiveError) ProtoMessage() {}
 
 func (x *AccountNotActiveError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[93]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7187,7 +7298,7 @@ func (x *AccountNotActiveError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccountNotActiveError.ProtoReflect.Descriptor instead.
 func (*AccountNotActiveError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{93}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{95}
 }
 
 func (x *AccountNotActiveError) GetAccountId() uint64 {
@@ -7220,7 +7331,7 @@ type RestockTagNotFoundError struct {
 
 func (x *RestockTagNotFoundError) Reset() {
 	*x = RestockTagNotFoundError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[94]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7232,7 +7343,7 @@ func (x *RestockTagNotFoundError) String() string {
 func (*RestockTagNotFoundError) ProtoMessage() {}
 
 func (x *RestockTagNotFoundError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[94]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7245,7 +7356,7 @@ func (x *RestockTagNotFoundError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockTagNotFoundError.ProtoReflect.Descriptor instead.
 func (*RestockTagNotFoundError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{94}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{96}
 }
 
 // InvalidArgument — a tag needs a name.
@@ -7257,7 +7368,7 @@ type RestockTagNameEmptyError struct {
 
 func (x *RestockTagNameEmptyError) Reset() {
 	*x = RestockTagNameEmptyError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[95]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7269,7 +7380,7 @@ func (x *RestockTagNameEmptyError) String() string {
 func (*RestockTagNameEmptyError) ProtoMessage() {}
 
 func (x *RestockTagNameEmptyError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[95]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7282,7 +7393,7 @@ func (x *RestockTagNameEmptyError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockTagNameEmptyError.ProtoReflect.Descriptor instead.
 func (*RestockTagNameEmptyError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{95}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{97}
 }
 
 // InvalidArgument — a custom tag sent to the system-tag call.
@@ -7294,7 +7405,7 @@ type RestockTagNotSystemError struct {
 
 func (x *RestockTagNotSystemError) Reset() {
 	*x = RestockTagNotSystemError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[96]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[98]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7306,7 +7417,7 @@ func (x *RestockTagNotSystemError) String() string {
 func (*RestockTagNotSystemError) ProtoMessage() {}
 
 func (x *RestockTagNotSystemError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[96]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[98]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7319,7 +7430,7 @@ func (x *RestockTagNotSystemError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockTagNotSystemError.ProtoReflect.Descriptor instead.
 func (*RestockTagNotSystemError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{96}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{98}
 }
 
 // AlreadyExists — another tag already carries this name.
@@ -7331,7 +7442,7 @@ type RestockTagNameTakenError struct {
 
 func (x *RestockTagNameTakenError) Reset() {
 	*x = RestockTagNameTakenError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[97]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[99]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7343,7 +7454,7 @@ func (x *RestockTagNameTakenError) String() string {
 func (*RestockTagNameTakenError) ProtoMessage() {}
 
 func (x *RestockTagNameTakenError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[97]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[99]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7356,7 +7467,7 @@ func (x *RestockTagNameTakenError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockTagNameTakenError.ProtoReflect.Descriptor instead.
 func (*RestockTagNameTakenError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{97}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{99}
 }
 
 // FailedPrecondition — the app puts this tag on — nobody does it by hand.
@@ -7368,7 +7479,7 @@ type RestockTagAppOwnedError struct {
 
 func (x *RestockTagAppOwnedError) Reset() {
 	*x = RestockTagAppOwnedError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[98]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[100]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7380,7 +7491,7 @@ func (x *RestockTagAppOwnedError) String() string {
 func (*RestockTagAppOwnedError) ProtoMessage() {}
 
 func (x *RestockTagAppOwnedError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[98]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[100]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7393,7 +7504,7 @@ func (x *RestockTagAppOwnedError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockTagAppOwnedError.ProtoReflect.Descriptor instead.
 func (*RestockTagAppOwnedError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{98}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{100}
 }
 
 // InvalidArgument — a received-count correction gives no reason.
@@ -7405,7 +7516,7 @@ type CountReasonMissingError struct {
 
 func (x *CountReasonMissingError) Reset() {
 	*x = CountReasonMissingError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[99]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[101]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7417,7 +7528,7 @@ func (x *CountReasonMissingError) String() string {
 func (*CountReasonMissingError) ProtoMessage() {}
 
 func (x *CountReasonMissingError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[99]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[101]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7430,7 +7541,7 @@ func (x *CountReasonMissingError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CountReasonMissingError.ProtoReflect.Descriptor instead.
 func (*CountReasonMissingError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{99}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{101}
 }
 
 // InvalidArgument — a line is corrected twice in one correction.
@@ -7442,7 +7553,7 @@ type CountLineTwiceError struct {
 
 func (x *CountLineTwiceError) Reset() {
 	*x = CountLineTwiceError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[100]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[102]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7454,7 +7565,7 @@ func (x *CountLineTwiceError) String() string {
 func (*CountLineTwiceError) ProtoMessage() {}
 
 func (x *CountLineTwiceError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[100]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[102]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7467,7 +7578,7 @@ func (x *CountLineTwiceError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CountLineTwiceError.ProtoReflect.Descriptor instead.
 func (*CountLineTwiceError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{100}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{102}
 }
 
 // InvalidArgument — not a line of this restock or transfer.
@@ -7479,7 +7590,7 @@ type CountLineUnknownError struct {
 
 func (x *CountLineUnknownError) Reset() {
 	*x = CountLineUnknownError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[101]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[103]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7491,7 +7602,7 @@ func (x *CountLineUnknownError) String() string {
 func (*CountLineUnknownError) ProtoMessage() {}
 
 func (x *CountLineUnknownError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[101]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[103]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7504,7 +7615,7 @@ func (x *CountLineUnknownError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CountLineUnknownError.ProtoReflect.Descriptor instead.
 func (*CountLineUnknownError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{101}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{103}
 }
 
 // InvalidArgument — the real count is the line's count — nothing to correct.
@@ -7520,7 +7631,7 @@ type CountNoChangeError struct {
 
 func (x *CountNoChangeError) Reset() {
 	*x = CountNoChangeError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[102]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[104]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7532,7 +7643,7 @@ func (x *CountNoChangeError) String() string {
 func (*CountNoChangeError) ProtoMessage() {}
 
 func (x *CountNoChangeError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[102]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[104]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7545,7 +7656,7 @@ func (x *CountNoChangeError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CountNoChangeError.ProtoReflect.Descriptor instead.
 func (*CountNoChangeError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{102}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{104}
 }
 
 func (x *CountNoChangeError) GetProductId() uint64 {
@@ -7582,7 +7693,7 @@ type CountBelowBrokenError struct {
 
 func (x *CountBelowBrokenError) Reset() {
 	*x = CountBelowBrokenError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[103]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[105]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7594,7 +7705,7 @@ func (x *CountBelowBrokenError) String() string {
 func (*CountBelowBrokenError) ProtoMessage() {}
 
 func (x *CountBelowBrokenError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[103]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[105]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7607,7 +7718,7 @@ func (x *CountBelowBrokenError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CountBelowBrokenError.ProtoReflect.Descriptor instead.
 func (*CountBelowBrokenError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{103}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{105}
 }
 
 func (x *CountBelowBrokenError) GetProductId() uint64 {
@@ -7644,7 +7755,7 @@ type CountOverLineError struct {
 
 func (x *CountOverLineError) Reset() {
 	*x = CountOverLineError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[104]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[106]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7656,7 +7767,7 @@ func (x *CountOverLineError) String() string {
 func (*CountOverLineError) ProtoMessage() {}
 
 func (x *CountOverLineError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[104]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[106]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7669,7 +7780,7 @@ func (x *CountOverLineError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CountOverLineError.ProtoReflect.Descriptor instead.
 func (*CountOverLineError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{104}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{106}
 }
 
 func (x *CountOverLineError) GetProductId() uint64 {
@@ -7705,7 +7816,7 @@ type CountNotAcceptedError struct {
 
 func (x *CountNotAcceptedError) Reset() {
 	*x = CountNotAcceptedError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[105]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[107]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7717,7 +7828,7 @@ func (x *CountNotAcceptedError) String() string {
 func (*CountNotAcceptedError) ProtoMessage() {}
 
 func (x *CountNotAcceptedError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[105]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[107]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7730,7 +7841,7 @@ func (x *CountNotAcceptedError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CountNotAcceptedError.ProtoReflect.Descriptor instead.
 func (*CountNotAcceptedError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{105}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{107}
 }
 
 func (x *CountNotAcceptedError) GetRestockStatus() RestockRequestStatus {
@@ -7761,7 +7872,7 @@ type CountStaleError struct {
 
 func (x *CountStaleError) Reset() {
 	*x = CountStaleError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[106]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[108]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7773,7 +7884,7 @@ func (x *CountStaleError) String() string {
 func (*CountStaleError) ProtoMessage() {}
 
 func (x *CountStaleError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[106]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[108]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7786,7 +7897,7 @@ func (x *CountStaleError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CountStaleError.ProtoReflect.Descriptor instead.
 func (*CountStaleError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{106}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{108}
 }
 
 func (x *CountStaleError) GetProductId() uint64 {
@@ -7826,7 +7937,7 @@ type CountOverBatchError struct {
 
 func (x *CountOverBatchError) Reset() {
 	*x = CountOverBatchError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[107]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[109]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7838,7 +7949,7 @@ func (x *CountOverBatchError) String() string {
 func (*CountOverBatchError) ProtoMessage() {}
 
 func (x *CountOverBatchError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[107]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[109]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7851,7 +7962,7 @@ func (x *CountOverBatchError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CountOverBatchError.ProtoReflect.Descriptor instead.
 func (*CountOverBatchError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{107}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{109}
 }
 
 // FailedPrecondition — more units out than the rack holds.
@@ -7863,7 +7974,7 @@ type CountOverRackError struct {
 
 func (x *CountOverRackError) Reset() {
 	*x = CountOverRackError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[108]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[110]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7875,7 +7986,7 @@ func (x *CountOverRackError) String() string {
 func (*CountOverRackError) ProtoMessage() {}
 
 func (x *CountOverRackError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[108]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[110]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7888,7 +7999,7 @@ func (x *CountOverRackError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CountOverRackError.ProtoReflect.Descriptor instead.
 func (*CountOverRackError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{108}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{110}
 }
 
 // NotFound — the transfer is not this team's side's, or not there.
@@ -7900,7 +8011,7 @@ type TransferNotFoundError struct {
 
 func (x *TransferNotFoundError) Reset() {
 	*x = TransferNotFoundError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[109]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[111]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7912,7 +8023,7 @@ func (x *TransferNotFoundError) String() string {
 func (*TransferNotFoundError) ProtoMessage() {}
 
 func (x *TransferNotFoundError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[109]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[111]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7925,7 +8036,7 @@ func (x *TransferNotFoundError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransferNotFoundError.ProtoReflect.Descriptor instead.
 func (*TransferNotFoundError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{109}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{111}
 }
 
 // FailedPrecondition — too few at the sending warehouse — every short line named.
@@ -7938,7 +8049,7 @@ type TransferShortError struct {
 
 func (x *TransferShortError) Reset() {
 	*x = TransferShortError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[110]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[112]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7950,7 +8061,7 @@ func (x *TransferShortError) String() string {
 func (*TransferShortError) ProtoMessage() {}
 
 func (x *TransferShortError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[110]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[112]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7963,7 +8074,7 @@ func (x *TransferShortError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransferShortError.ProtoReflect.Descriptor instead.
 func (*TransferShortError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{110}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{112}
 }
 
 func (x *TransferShortError) GetLines() []*ShortLine {
@@ -7985,7 +8096,7 @@ type TransferWrongStatusError struct {
 
 func (x *TransferWrongStatusError) Reset() {
 	*x = TransferWrongStatusError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[111]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[113]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7997,7 +8108,7 @@ func (x *TransferWrongStatusError) String() string {
 func (*TransferWrongStatusError) ProtoMessage() {}
 
 func (x *TransferWrongStatusError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[111]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[113]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8010,7 +8121,7 @@ func (x *TransferWrongStatusError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransferWrongStatusError.ProtoReflect.Descriptor instead.
 func (*TransferWrongStatusError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{111}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{113}
 }
 
 func (x *TransferWrongStatusError) GetStatus() WarehouseTransferStatus {
@@ -8036,7 +8147,7 @@ type TransferToItselfError struct {
 
 func (x *TransferToItselfError) Reset() {
 	*x = TransferToItselfError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[112]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[114]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8048,7 +8159,7 @@ func (x *TransferToItselfError) String() string {
 func (*TransferToItselfError) ProtoMessage() {}
 
 func (x *TransferToItselfError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[112]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[114]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8061,7 +8172,7 @@ func (x *TransferToItselfError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransferToItselfError.ProtoReflect.Descriptor instead.
 func (*TransferToItselfError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{112}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{114}
 }
 
 // InvalidArgument — a transfer lists a product twice.
@@ -8073,7 +8184,7 @@ type TransferProductTwiceError struct {
 
 func (x *TransferProductTwiceError) Reset() {
 	*x = TransferProductTwiceError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[113]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[115]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8085,7 +8196,7 @@ func (x *TransferProductTwiceError) String() string {
 func (*TransferProductTwiceError) ProtoMessage() {}
 
 func (x *TransferProductTwiceError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[113]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[115]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8098,7 +8209,7 @@ func (x *TransferProductTwiceError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransferProductTwiceError.ProtoReflect.Descriptor instead.
 func (*TransferProductTwiceError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{113}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{115}
 }
 
 // InvalidArgument — a transfer line names a product that is not the team's own (id only, as
@@ -8112,7 +8223,7 @@ type TransferProductNotOwnedError struct {
 
 func (x *TransferProductNotOwnedError) Reset() {
 	*x = TransferProductNotOwnedError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[114]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[116]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8124,7 +8235,7 @@ func (x *TransferProductNotOwnedError) String() string {
 func (*TransferProductNotOwnedError) ProtoMessage() {}
 
 func (x *TransferProductNotOwnedError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[114]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[116]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8137,7 +8248,7 @@ func (x *TransferProductNotOwnedError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransferProductNotOwnedError.ProtoReflect.Descriptor instead.
 func (*TransferProductNotOwnedError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{114}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{116}
 }
 
 func (x *TransferProductNotOwnedError) GetProductId() uint64 {
@@ -8156,7 +8267,7 @@ type TransferAccountRequiredError struct {
 
 func (x *TransferAccountRequiredError) Reset() {
 	*x = TransferAccountRequiredError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[115]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[117]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8168,7 +8279,7 @@ func (x *TransferAccountRequiredError) String() string {
 func (*TransferAccountRequiredError) ProtoMessage() {}
 
 func (x *TransferAccountRequiredError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[115]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[117]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8181,7 +8292,7 @@ func (x *TransferAccountRequiredError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransferAccountRequiredError.ProtoReflect.Descriptor instead.
 func (*TransferAccountRequiredError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{115}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{117}
 }
 
 // InvalidArgument — a line of the transfer is not counted exactly once.
@@ -8193,7 +8304,7 @@ type TransferCountEveryLineError struct {
 
 func (x *TransferCountEveryLineError) Reset() {
 	*x = TransferCountEveryLineError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[116]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[118]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8205,7 +8316,7 @@ func (x *TransferCountEveryLineError) String() string {
 func (*TransferCountEveryLineError) ProtoMessage() {}
 
 func (x *TransferCountEveryLineError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[116]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[118]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8218,7 +8329,7 @@ func (x *TransferCountEveryLineError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransferCountEveryLineError.ProtoReflect.Descriptor instead.
 func (*TransferCountEveryLineError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{116}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{118}
 }
 
 // InvalidArgument — a counted line does not add up.
@@ -8240,7 +8351,7 @@ type TransferCountInvalidError struct {
 
 func (x *TransferCountInvalidError) Reset() {
 	*x = TransferCountInvalidError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[117]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[119]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8252,7 +8363,7 @@ func (x *TransferCountInvalidError) String() string {
 func (*TransferCountInvalidError) ProtoMessage() {}
 
 func (x *TransferCountInvalidError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[117]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[119]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8265,7 +8376,7 @@ func (x *TransferCountInvalidError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransferCountInvalidError.ProtoReflect.Descriptor instead.
 func (*TransferCountInvalidError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{117}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{119}
 }
 
 func (x *TransferCountInvalidError) GetProductId() uint64 {
@@ -8333,7 +8444,7 @@ type TransferNoLabelPhotoError struct {
 
 func (x *TransferNoLabelPhotoError) Reset() {
 	*x = TransferNoLabelPhotoError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[118]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[120]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8345,7 +8456,7 @@ func (x *TransferNoLabelPhotoError) String() string {
 func (*TransferNoLabelPhotoError) ProtoMessage() {}
 
 func (x *TransferNoLabelPhotoError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[118]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[120]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8358,7 +8469,7 @@ func (x *TransferNoLabelPhotoError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransferNoLabelPhotoError.ProtoReflect.Descriptor instead.
 func (*TransferNoLabelPhotoError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{118}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{120}
 }
 
 // NotFound — the custom shipment is not the team's, or not there.
@@ -8370,7 +8481,7 @@ type CustomShipmentNotFoundError struct {
 
 func (x *CustomShipmentNotFoundError) Reset() {
 	*x = CustomShipmentNotFoundError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[119]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[121]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8382,7 +8493,7 @@ func (x *CustomShipmentNotFoundError) String() string {
 func (*CustomShipmentNotFoundError) ProtoMessage() {}
 
 func (x *CustomShipmentNotFoundError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[119]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[121]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8395,7 +8506,7 @@ func (x *CustomShipmentNotFoundError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CustomShipmentNotFoundError.ProtoReflect.Descriptor instead.
 func (*CustomShipmentNotFoundError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{119}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{121}
 }
 
 // NotFound — the reship's restock is not there.
@@ -8407,7 +8518,7 @@ type CustomShipmentRestockNotFoundError struct {
 
 func (x *CustomShipmentRestockNotFoundError) Reset() {
 	*x = CustomShipmentRestockNotFoundError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[120]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[122]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8419,7 +8530,7 @@ func (x *CustomShipmentRestockNotFoundError) String() string {
 func (*CustomShipmentRestockNotFoundError) ProtoMessage() {}
 
 func (x *CustomShipmentRestockNotFoundError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[120]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[122]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8432,7 +8543,7 @@ func (x *CustomShipmentRestockNotFoundError) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use CustomShipmentRestockNotFoundError.ProtoReflect.Descriptor instead.
 func (*CustomShipmentRestockNotFoundError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{120}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{122}
 }
 
 // AlreadyExists — the idempotency key is already another custom shipment's of the team.
@@ -8444,7 +8555,7 @@ type CustomShipmentKeyUsedError struct {
 
 func (x *CustomShipmentKeyUsedError) Reset() {
 	*x = CustomShipmentKeyUsedError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[121]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[123]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8456,7 +8567,7 @@ func (x *CustomShipmentKeyUsedError) String() string {
 func (*CustomShipmentKeyUsedError) ProtoMessage() {}
 
 func (x *CustomShipmentKeyUsedError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[121]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[123]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8469,7 +8580,7 @@ func (x *CustomShipmentKeyUsedError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CustomShipmentKeyUsedError.ProtoReflect.Descriptor instead.
 func (*CustomShipmentKeyUsedError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{121}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{123}
 }
 
 // FailedPrecondition — too few in the warehouse — every short line named.
@@ -8482,7 +8593,7 @@ type CustomShipmentShortError struct {
 
 func (x *CustomShipmentShortError) Reset() {
 	*x = CustomShipmentShortError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[122]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[124]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8494,7 +8605,7 @@ func (x *CustomShipmentShortError) String() string {
 func (*CustomShipmentShortError) ProtoMessage() {}
 
 func (x *CustomShipmentShortError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[122]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[124]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8507,7 +8618,7 @@ func (x *CustomShipmentShortError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CustomShipmentShortError.ProtoReflect.Descriptor instead.
 func (*CustomShipmentShortError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{122}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{124}
 }
 
 func (x *CustomShipmentShortError) GetLines() []*ShortLine {
@@ -8528,7 +8639,7 @@ type ReshipShortError struct {
 
 func (x *ReshipShortError) Reset() {
 	*x = ReshipShortError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[123]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[125]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8540,7 +8651,7 @@ func (x *ReshipShortError) String() string {
 func (*ReshipShortError) ProtoMessage() {}
 
 func (x *ReshipShortError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[123]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[125]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8553,7 +8664,7 @@ func (x *ReshipShortError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReshipShortError.ProtoReflect.Descriptor instead.
 func (*ReshipShortError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{123}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{125}
 }
 
 func (x *ReshipShortError) GetLines() []*ReshipShortLine {
@@ -8574,7 +8685,7 @@ type CustomShipmentNotReceivedError struct {
 
 func (x *CustomShipmentNotReceivedError) Reset() {
 	*x = CustomShipmentNotReceivedError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[124]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[126]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8586,7 +8697,7 @@ func (x *CustomShipmentNotReceivedError) String() string {
 func (*CustomShipmentNotReceivedError) ProtoMessage() {}
 
 func (x *CustomShipmentNotReceivedError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[124]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[126]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8599,7 +8710,7 @@ func (x *CustomShipmentNotReceivedError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CustomShipmentNotReceivedError.ProtoReflect.Descriptor instead.
 func (*CustomShipmentNotReceivedError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{124}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{126}
 }
 
 func (x *CustomShipmentNotReceivedError) GetRestockStatus() RestockRequestStatus {
@@ -8618,7 +8729,7 @@ type CustomShipmentAccountNeededError struct {
 
 func (x *CustomShipmentAccountNeededError) Reset() {
 	*x = CustomShipmentAccountNeededError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[125]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[127]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8630,7 +8741,7 @@ func (x *CustomShipmentAccountNeededError) String() string {
 func (*CustomShipmentAccountNeededError) ProtoMessage() {}
 
 func (x *CustomShipmentAccountNeededError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[125]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[127]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8643,7 +8754,7 @@ func (x *CustomShipmentAccountNeededError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CustomShipmentAccountNeededError.ProtoReflect.Descriptor instead.
 func (*CustomShipmentAccountNeededError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{125}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{127}
 }
 
 // InvalidArgument — a courier the warehouse pays names an account or a cost at create.
@@ -8655,7 +8766,7 @@ type CustomShipmentWarehousePaysError struct {
 
 func (x *CustomShipmentWarehousePaysError) Reset() {
 	*x = CustomShipmentWarehousePaysError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[126]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[128]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8667,7 +8778,7 @@ func (x *CustomShipmentWarehousePaysError) String() string {
 func (*CustomShipmentWarehousePaysError) ProtoMessage() {}
 
 func (x *CustomShipmentWarehousePaysError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[126]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[128]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8680,7 +8791,7 @@ func (x *CustomShipmentWarehousePaysError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CustomShipmentWarehousePaysError.ProtoReflect.Descriptor instead.
 func (*CustomShipmentWarehousePaysError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{126}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{128}
 }
 
 // InvalidArgument — a sample names a restock or a restock line.
@@ -8692,7 +8803,7 @@ type CustomShipmentSampleShapeError struct {
 
 func (x *CustomShipmentSampleShapeError) Reset() {
 	*x = CustomShipmentSampleShapeError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[127]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[129]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8704,7 +8815,7 @@ func (x *CustomShipmentSampleShapeError) String() string {
 func (*CustomShipmentSampleShapeError) ProtoMessage() {}
 
 func (x *CustomShipmentSampleShapeError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[127]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[129]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8717,7 +8828,7 @@ func (x *CustomShipmentSampleShapeError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CustomShipmentSampleShapeError.ProtoReflect.Descriptor instead.
 func (*CustomShipmentSampleShapeError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{127}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{129}
 }
 
 // InvalidArgument — a reship names no restock or none of its lines.
@@ -8729,7 +8840,7 @@ type CustomShipmentReshipShapeError struct {
 
 func (x *CustomShipmentReshipShapeError) Reset() {
 	*x = CustomShipmentReshipShapeError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[128]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[130]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8741,7 +8852,7 @@ func (x *CustomShipmentReshipShapeError) String() string {
 func (*CustomShipmentReshipShapeError) ProtoMessage() {}
 
 func (x *CustomShipmentReshipShapeError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[128]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[130]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8754,7 +8865,7 @@ func (x *CustomShipmentReshipShapeError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CustomShipmentReshipShapeError.ProtoReflect.Descriptor instead.
 func (*CustomShipmentReshipShapeError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{128}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{130}
 }
 
 // InvalidArgument — a product or a restock line appears twice.
@@ -8766,7 +8877,7 @@ type CustomShipmentLineTwiceError struct {
 
 func (x *CustomShipmentLineTwiceError) Reset() {
 	*x = CustomShipmentLineTwiceError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[129]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[131]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8778,7 +8889,7 @@ func (x *CustomShipmentLineTwiceError) String() string {
 func (*CustomShipmentLineTwiceError) ProtoMessage() {}
 
 func (x *CustomShipmentLineTwiceError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[129]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[131]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8791,7 +8902,7 @@ func (x *CustomShipmentLineTwiceError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CustomShipmentLineTwiceError.ProtoReflect.Descriptor instead.
 func (*CustomShipmentLineTwiceError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{129}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{131}
 }
 
 // InvalidArgument — a sample names a product that is not the team's own (id only, as restock_product_not_owned).
@@ -8804,7 +8915,7 @@ type CustomShipmentNotOwnedError struct {
 
 func (x *CustomShipmentNotOwnedError) Reset() {
 	*x = CustomShipmentNotOwnedError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[130]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[132]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8816,7 +8927,7 @@ func (x *CustomShipmentNotOwnedError) String() string {
 func (*CustomShipmentNotOwnedError) ProtoMessage() {}
 
 func (x *CustomShipmentNotOwnedError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[130]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[132]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8829,7 +8940,7 @@ func (x *CustomShipmentNotOwnedError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CustomShipmentNotOwnedError.ProtoReflect.Descriptor instead.
 func (*CustomShipmentNotOwnedError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{130}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{132}
 }
 
 func (x *CustomShipmentNotOwnedError) GetProductId() uint64 {
@@ -8848,7 +8959,7 @@ type CustomShipmentWrongWarehouseError struct {
 
 func (x *CustomShipmentWrongWarehouseError) Reset() {
 	*x = CustomShipmentWrongWarehouseError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[131]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[133]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8860,7 +8971,7 @@ func (x *CustomShipmentWrongWarehouseError) String() string {
 func (*CustomShipmentWrongWarehouseError) ProtoMessage() {}
 
 func (x *CustomShipmentWrongWarehouseError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[131]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[133]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8873,7 +8984,7 @@ func (x *CustomShipmentWrongWarehouseError) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use CustomShipmentWrongWarehouseError.ProtoReflect.Descriptor instead.
 func (*CustomShipmentWrongWarehouseError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{131}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{133}
 }
 
 // InvalidArgument — a line names a restock line that is not this restock's; line_id is it.
@@ -8886,7 +8997,7 @@ type CustomShipmentLineUnknownError struct {
 
 func (x *CustomShipmentLineUnknownError) Reset() {
 	*x = CustomShipmentLineUnknownError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[132]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[134]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8898,7 +9009,7 @@ func (x *CustomShipmentLineUnknownError) String() string {
 func (*CustomShipmentLineUnknownError) ProtoMessage() {}
 
 func (x *CustomShipmentLineUnknownError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[132]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[134]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8911,7 +9022,7 @@ func (x *CustomShipmentLineUnknownError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CustomShipmentLineUnknownError.ProtoReflect.Descriptor instead.
 func (*CustomShipmentLineUnknownError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{132}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{134}
 }
 
 func (x *CustomShipmentLineUnknownError) GetLineId() uint64 {
@@ -8930,7 +9041,7 @@ type CustomShipmentTwoSuppliersError struct {
 
 func (x *CustomShipmentTwoSuppliersError) Reset() {
 	*x = CustomShipmentTwoSuppliersError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[133]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[135]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8942,7 +9053,7 @@ func (x *CustomShipmentTwoSuppliersError) String() string {
 func (*CustomShipmentTwoSuppliersError) ProtoMessage() {}
 
 func (x *CustomShipmentTwoSuppliersError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[133]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[135]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8955,7 +9066,7 @@ func (x *CustomShipmentTwoSuppliersError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CustomShipmentTwoSuppliersError.ProtoReflect.Descriptor instead.
 func (*CustomShipmentTwoSuppliersError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{133}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{135}
 }
 
 // FailedPrecondition — the custom shipment is in the wrong status for this.
@@ -8970,7 +9081,7 @@ type CustomShipmentWrongStatusError struct {
 
 func (x *CustomShipmentWrongStatusError) Reset() {
 	*x = CustomShipmentWrongStatusError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[134]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[136]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8982,7 +9093,7 @@ func (x *CustomShipmentWrongStatusError) String() string {
 func (*CustomShipmentWrongStatusError) ProtoMessage() {}
 
 func (x *CustomShipmentWrongStatusError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[134]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[136]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8995,7 +9106,7 @@ func (x *CustomShipmentWrongStatusError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CustomShipmentWrongStatusError.ProtoReflect.Descriptor instead.
 func (*CustomShipmentWrongStatusError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{134}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{136}
 }
 
 func (x *CustomShipmentWrongStatusError) GetStatus() CustomShipmentStatus {
@@ -9021,7 +9132,7 @@ type CustomShipmentTeamPaysNotError struct {
 
 func (x *CustomShipmentTeamPaysNotError) Reset() {
 	*x = CustomShipmentTeamPaysNotError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[135]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[137]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9033,7 +9144,7 @@ func (x *CustomShipmentTeamPaysNotError) String() string {
 func (*CustomShipmentTeamPaysNotError) ProtoMessage() {}
 
 func (x *CustomShipmentTeamPaysNotError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[135]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[137]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9046,7 +9157,7 @@ func (x *CustomShipmentTeamPaysNotError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CustomShipmentTeamPaysNotError.ProtoReflect.Descriptor instead.
 func (*CustomShipmentTeamPaysNotError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{135}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{137}
 }
 
 // FailedPrecondition — only a requested custom shipment's sample take is undone.
@@ -9067,7 +9178,7 @@ type NotARequestedParcelSampleError struct {
 
 func (x *NotARequestedParcelSampleError) Reset() {
 	*x = NotARequestedParcelSampleError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[136]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[138]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9079,7 +9190,7 @@ func (x *NotARequestedParcelSampleError) String() string {
 func (*NotARequestedParcelSampleError) ProtoMessage() {}
 
 func (x *NotARequestedParcelSampleError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[136]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[138]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9092,7 +9203,7 @@ func (x *NotARequestedParcelSampleError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NotARequestedParcelSampleError.ProtoReflect.Descriptor instead.
 func (*NotARequestedParcelSampleError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{136}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{138}
 }
 
 func (x *NotARequestedParcelSampleError) GetCustomShipmentId() uint64 {
@@ -9146,7 +9257,7 @@ type CustomShipmentCostNeededError struct {
 
 func (x *CustomShipmentCostNeededError) Reset() {
 	*x = CustomShipmentCostNeededError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[137]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[139]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9158,7 +9269,7 @@ func (x *CustomShipmentCostNeededError) String() string {
 func (*CustomShipmentCostNeededError) ProtoMessage() {}
 
 func (x *CustomShipmentCostNeededError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[137]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[139]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9171,7 +9282,7 @@ func (x *CustomShipmentCostNeededError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CustomShipmentCostNeededError.ProtoReflect.Descriptor instead.
 func (*CustomShipmentCostNeededError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{137}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{139}
 }
 
 // InvalidArgument — the selling team pays this courier — the warehouse types no cost.
@@ -9183,7 +9294,7 @@ type CustomShipmentCostRefusedError struct {
 
 func (x *CustomShipmentCostRefusedError) Reset() {
 	*x = CustomShipmentCostRefusedError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[138]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[140]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9195,7 +9306,7 @@ func (x *CustomShipmentCostRefusedError) String() string {
 func (*CustomShipmentCostRefusedError) ProtoMessage() {}
 
 func (x *CustomShipmentCostRefusedError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[138]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[140]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9208,7 +9319,7 @@ func (x *CustomShipmentCostRefusedError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CustomShipmentCostRefusedError.ProtoReflect.Descriptor instead.
 func (*CustomShipmentCostRefusedError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{138}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{140}
 }
 
 // InvalidArgument — a goods-missing line names a line that is not this parcel's; line_id is it.
@@ -9221,7 +9332,7 @@ type MissingLineUnknownError struct {
 
 func (x *MissingLineUnknownError) Reset() {
 	*x = MissingLineUnknownError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[139]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[141]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9233,7 +9344,7 @@ func (x *MissingLineUnknownError) String() string {
 func (*MissingLineUnknownError) ProtoMessage() {}
 
 func (x *MissingLineUnknownError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[139]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[141]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9246,7 +9357,7 @@ func (x *MissingLineUnknownError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MissingLineUnknownError.ProtoReflect.Descriptor instead.
 func (*MissingLineUnknownError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{139}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{141}
 }
 
 func (x *MissingLineUnknownError) GetLineId() uint64 {
@@ -9269,7 +9380,7 @@ type MissingLineTwiceError struct {
 
 func (x *MissingLineTwiceError) Reset() {
 	*x = MissingLineTwiceError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[140]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[142]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9281,7 +9392,7 @@ func (x *MissingLineTwiceError) String() string {
 func (*MissingLineTwiceError) ProtoMessage() {}
 
 func (x *MissingLineTwiceError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[140]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[142]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9294,7 +9405,7 @@ func (x *MissingLineTwiceError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MissingLineTwiceError.ProtoReflect.Descriptor instead.
 func (*MissingLineTwiceError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{140}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{142}
 }
 
 func (x *MissingLineTwiceError) GetLineId() uint64 {
@@ -9331,7 +9442,7 @@ type MissingRackError struct {
 
 func (x *MissingRackError) Reset() {
 	*x = MissingRackError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[141]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[143]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9343,7 +9454,7 @@ func (x *MissingRackError) String() string {
 func (*MissingRackError) ProtoMessage() {}
 
 func (x *MissingRackError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[141]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[143]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9356,7 +9467,7 @@ func (x *MissingRackError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MissingRackError.ProtoReflect.Descriptor instead.
 func (*MissingRackError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{141}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{143}
 }
 
 func (x *MissingRackError) GetLineId() uint64 {
@@ -9390,7 +9501,7 @@ type MissingReshipRackError struct {
 
 func (x *MissingReshipRackError) Reset() {
 	*x = MissingReshipRackError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[142]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[144]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9402,7 +9513,7 @@ func (x *MissingReshipRackError) String() string {
 func (*MissingReshipRackError) ProtoMessage() {}
 
 func (x *MissingReshipRackError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[142]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[144]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9415,7 +9526,7 @@ func (x *MissingReshipRackError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MissingReshipRackError.ProtoReflect.Descriptor instead.
 func (*MissingReshipRackError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{142}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{144}
 }
 
 func (x *MissingReshipRackError) GetLineId() uint64 {
@@ -9444,7 +9555,7 @@ type MissingTooManyError struct {
 
 func (x *MissingTooManyError) Reset() {
 	*x = MissingTooManyError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[143]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[145]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9456,7 +9567,7 @@ func (x *MissingTooManyError) String() string {
 func (*MissingTooManyError) ProtoMessage() {}
 
 func (x *MissingTooManyError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[143]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[145]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9469,7 +9580,7 @@ func (x *MissingTooManyError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MissingTooManyError.ProtoReflect.Descriptor instead.
 func (*MissingTooManyError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{143}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{145}
 }
 
 func (x *MissingTooManyError) GetLineId() uint64 {
@@ -9530,7 +9641,7 @@ type InboundOnlyError struct {
 
 func (x *InboundOnlyError) Reset() {
 	*x = InboundOnlyError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[144]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[146]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9542,7 +9653,7 @@ func (x *InboundOnlyError) String() string {
 func (*InboundOnlyError) ProtoMessage() {}
 
 func (x *InboundOnlyError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[144]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[146]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9555,7 +9666,7 @@ func (x *InboundOnlyError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InboundOnlyError.ProtoReflect.Descriptor instead.
 func (*InboundOnlyError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{144}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{146}
 }
 
 // InvalidArgument — a line names an item that is not this parcel's.
@@ -9567,7 +9678,7 @@ type InboundLineUnknownError struct {
 
 func (x *InboundLineUnknownError) Reset() {
 	*x = InboundLineUnknownError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[145]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[147]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9579,7 +9690,7 @@ func (x *InboundLineUnknownError) String() string {
 func (*InboundLineUnknownError) ProtoMessage() {}
 
 func (x *InboundLineUnknownError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[145]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[147]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9592,7 +9703,7 @@ func (x *InboundLineUnknownError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InboundLineUnknownError.ProtoReflect.Descriptor instead.
 func (*InboundLineUnknownError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{145}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{147}
 }
 
 // InvalidArgument — a parcel line appears twice.
@@ -9604,7 +9715,7 @@ type InboundLineTwiceError struct {
 
 func (x *InboundLineTwiceError) Reset() {
 	*x = InboundLineTwiceError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[146]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[148]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9616,7 +9727,7 @@ func (x *InboundLineTwiceError) String() string {
 func (*InboundLineTwiceError) ProtoMessage() {}
 
 func (x *InboundLineTwiceError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[146]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[148]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9629,7 +9740,7 @@ func (x *InboundLineTwiceError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InboundLineTwiceError.ProtoReflect.Descriptor instead.
 func (*InboundLineTwiceError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{146}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{148}
 }
 
 // InvalidArgument — a line of the parcel is not counted at Terima.
@@ -9641,7 +9752,7 @@ type InboundCountMissingError struct {
 
 func (x *InboundCountMissingError) Reset() {
 	*x = InboundCountMissingError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[147]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[149]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9653,7 +9764,7 @@ func (x *InboundCountMissingError) String() string {
 func (*InboundCountMissingError) ProtoMessage() {}
 
 func (x *InboundCountMissingError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[147]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[149]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9666,7 +9777,7 @@ func (x *InboundCountMissingError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InboundCountMissingError.ProtoReflect.Descriptor instead.
 func (*InboundCountMissingError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{147}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{149}
 }
 
 // InvalidArgument — more in the box than the line says.
@@ -9678,7 +9789,7 @@ type InboundOverCountError struct {
 
 func (x *InboundOverCountError) Reset() {
 	*x = InboundOverCountError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[148]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[150]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9690,7 +9801,7 @@ func (x *InboundOverCountError) String() string {
 func (*InboundOverCountError) ProtoMessage() {}
 
 func (x *InboundOverCountError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[148]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[150]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9703,7 +9814,7 @@ func (x *InboundOverCountError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InboundOverCountError.ProtoReflect.Descriptor instead.
 func (*InboundOverCountError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{148}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{150}
 }
 
 // InvalidArgument — broken is more than received.
@@ -9715,7 +9826,7 @@ type InboundBrokenOverReceivedError struct {
 
 func (x *InboundBrokenOverReceivedError) Reset() {
 	*x = InboundBrokenOverReceivedError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[149]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[151]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9727,7 +9838,7 @@ func (x *InboundBrokenOverReceivedError) String() string {
 func (*InboundBrokenOverReceivedError) ProtoMessage() {}
 
 func (x *InboundBrokenOverReceivedError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[149]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[151]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9740,7 +9851,7 @@ func (x *InboundBrokenOverReceivedError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InboundBrokenOverReceivedError.ProtoReflect.Descriptor instead.
 func (*InboundBrokenOverReceivedError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{149}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{151}
 }
 
 // InvalidArgument — the good units name no rack of this warehouse.
@@ -9752,7 +9863,7 @@ type InboundNoRackError struct {
 
 func (x *InboundNoRackError) Reset() {
 	*x = InboundNoRackError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[150]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[152]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9764,7 +9875,7 @@ func (x *InboundNoRackError) String() string {
 func (*InboundNoRackError) ProtoMessage() {}
 
 func (x *InboundNoRackError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[150]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[152]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9777,7 +9888,7 @@ func (x *InboundNoRackError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InboundNoRackError.ProtoReflect.Descriptor instead.
 func (*InboundNoRackError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{150}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{152}
 }
 
 // NotFound — the tag is not there.
@@ -9789,7 +9900,7 @@ type CustomShipmentTagNotFoundError struct {
 
 func (x *CustomShipmentTagNotFoundError) Reset() {
 	*x = CustomShipmentTagNotFoundError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[151]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[153]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9801,7 +9912,7 @@ func (x *CustomShipmentTagNotFoundError) String() string {
 func (*CustomShipmentTagNotFoundError) ProtoMessage() {}
 
 func (x *CustomShipmentTagNotFoundError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[151]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[153]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9814,7 +9925,7 @@ func (x *CustomShipmentTagNotFoundError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CustomShipmentTagNotFoundError.ProtoReflect.Descriptor instead.
 func (*CustomShipmentTagNotFoundError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{151}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{153}
 }
 
 // InvalidArgument — a tag needs a name.
@@ -9826,7 +9937,7 @@ type CustomShipmentTagNameEmptyError struct {
 
 func (x *CustomShipmentTagNameEmptyError) Reset() {
 	*x = CustomShipmentTagNameEmptyError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[152]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[154]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9838,7 +9949,7 @@ func (x *CustomShipmentTagNameEmptyError) String() string {
 func (*CustomShipmentTagNameEmptyError) ProtoMessage() {}
 
 func (x *CustomShipmentTagNameEmptyError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[152]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[154]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9851,7 +9962,7 @@ func (x *CustomShipmentTagNameEmptyError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CustomShipmentTagNameEmptyError.ProtoReflect.Descriptor instead.
 func (*CustomShipmentTagNameEmptyError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{152}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{154}
 }
 
 // InvalidArgument — a custom tag sent to the system-tag call.
@@ -9863,7 +9974,7 @@ type CustomShipmentTagNotSystemError struct {
 
 func (x *CustomShipmentTagNotSystemError) Reset() {
 	*x = CustomShipmentTagNotSystemError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[153]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[155]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9875,7 +9986,7 @@ func (x *CustomShipmentTagNotSystemError) String() string {
 func (*CustomShipmentTagNotSystemError) ProtoMessage() {}
 
 func (x *CustomShipmentTagNotSystemError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[153]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[155]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9888,7 +9999,7 @@ func (x *CustomShipmentTagNotSystemError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CustomShipmentTagNotSystemError.ProtoReflect.Descriptor instead.
 func (*CustomShipmentTagNotSystemError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{153}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{155}
 }
 
 // AlreadyExists — another custom shipment tag already carries this name.
@@ -9900,7 +10011,7 @@ type CustomShipmentTagNameTakenError struct {
 
 func (x *CustomShipmentTagNameTakenError) Reset() {
 	*x = CustomShipmentTagNameTakenError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[154]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[156]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9912,7 +10023,7 @@ func (x *CustomShipmentTagNameTakenError) String() string {
 func (*CustomShipmentTagNameTakenError) ProtoMessage() {}
 
 func (x *CustomShipmentTagNameTakenError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[154]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[156]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9925,7 +10036,7 @@ func (x *CustomShipmentTagNameTakenError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CustomShipmentTagNameTakenError.ProtoReflect.Descriptor instead.
 func (*CustomShipmentTagNameTakenError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{154}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{156}
 }
 
 // FailedPrecondition — the tag is the app's own — never by hand.
@@ -9937,7 +10048,7 @@ type CustomShipmentTagAppOwnedError struct {
 
 func (x *CustomShipmentTagAppOwnedError) Reset() {
 	*x = CustomShipmentTagAppOwnedError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[155]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[157]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9949,7 +10060,7 @@ func (x *CustomShipmentTagAppOwnedError) String() string {
 func (*CustomShipmentTagAppOwnedError) ProtoMessage() {}
 
 func (x *CustomShipmentTagAppOwnedError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[155]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[157]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9962,7 +10073,7 @@ func (x *CustomShipmentTagAppOwnedError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CustomShipmentTagAppOwnedError.ProtoReflect.Descriptor instead.
 func (*CustomShipmentTagAppOwnedError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{155}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{157}
 }
 
 // AlreadyExists — the idempotency key is already another resolution's of this restock.
@@ -9974,7 +10085,7 @@ type ResolutionKeyUsedError struct {
 
 func (x *ResolutionKeyUsedError) Reset() {
 	*x = ResolutionKeyUsedError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[156]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[158]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9986,7 +10097,7 @@ func (x *ResolutionKeyUsedError) String() string {
 func (*ResolutionKeyUsedError) ProtoMessage() {}
 
 func (x *ResolutionKeyUsedError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[156]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[158]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9999,7 +10110,7 @@ func (x *ResolutionKeyUsedError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolutionKeyUsedError.ProtoReflect.Descriptor instead.
 func (*ResolutionKeyUsedError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{156}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{158}
 }
 
 // NotFound — the return's outbound reship is not this restock's, or not there.
@@ -10011,7 +10122,7 @@ type ResolutionParcelNotFoundError struct {
 
 func (x *ResolutionParcelNotFoundError) Reset() {
 	*x = ResolutionParcelNotFoundError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[157]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[159]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10023,7 +10134,7 @@ func (x *ResolutionParcelNotFoundError) String() string {
 func (*ResolutionParcelNotFoundError) ProtoMessage() {}
 
 func (x *ResolutionParcelNotFoundError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[157]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[159]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10036,7 +10147,7 @@ func (x *ResolutionParcelNotFoundError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolutionParcelNotFoundError.ProtoReflect.Descriptor instead.
 func (*ResolutionParcelNotFoundError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{157}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{159}
 }
 
 // FailedPrecondition — only a received restock carrying a problem tag is resolved.
@@ -10050,7 +10161,7 @@ type ResolutionNotAProblemError struct {
 
 func (x *ResolutionNotAProblemError) Reset() {
 	*x = ResolutionNotAProblemError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[158]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[160]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10062,7 +10173,7 @@ func (x *ResolutionNotAProblemError) String() string {
 func (*ResolutionNotAProblemError) ProtoMessage() {}
 
 func (x *ResolutionNotAProblemError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[158]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[160]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10075,7 +10186,7 @@ func (x *ResolutionNotAProblemError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolutionNotAProblemError.ProtoReflect.Descriptor instead.
 func (*ResolutionNotAProblemError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{158}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{160}
 }
 
 func (x *ResolutionNotAProblemError) GetRestockStatus() RestockRequestStatus {
@@ -10094,7 +10205,7 @@ type ResolutionReturnOnLostError struct {
 
 func (x *ResolutionReturnOnLostError) Reset() {
 	*x = ResolutionReturnOnLostError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[159]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[161]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10106,7 +10217,7 @@ func (x *ResolutionReturnOnLostError) String() string {
 func (*ResolutionReturnOnLostError) ProtoMessage() {}
 
 func (x *ResolutionReturnOnLostError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[159]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[161]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10119,7 +10230,7 @@ func (x *ResolutionReturnOnLostError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolutionReturnOnLostError.ProtoReflect.Descriptor instead.
 func (*ResolutionReturnOnLostError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{159}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{161}
 }
 
 // FailedPrecondition — this reship is already a resolution of the restock.
@@ -10131,7 +10242,7 @@ type ResolutionParcelTakenError struct {
 
 func (x *ResolutionParcelTakenError) Reset() {
 	*x = ResolutionParcelTakenError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[160]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[162]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10143,7 +10254,7 @@ func (x *ResolutionParcelTakenError) String() string {
 func (*ResolutionParcelTakenError) ProtoMessage() {}
 
 func (x *ResolutionParcelTakenError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[160]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[162]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10156,7 +10267,7 @@ func (x *ResolutionParcelTakenError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolutionParcelTakenError.ProtoReflect.Descriptor instead.
 func (*ResolutionParcelTakenError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{160}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{162}
 }
 
 // FailedPrecondition — a cancelled reship cannot be a return.
@@ -10168,7 +10279,7 @@ type ResolutionParcelDeadError struct {
 
 func (x *ResolutionParcelDeadError) Reset() {
 	*x = ResolutionParcelDeadError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[161]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[163]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10180,7 +10291,7 @@ func (x *ResolutionParcelDeadError) String() string {
 func (*ResolutionParcelDeadError) ProtoMessage() {}
 
 func (x *ResolutionParcelDeadError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[161]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[163]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10193,7 +10304,7 @@ func (x *ResolutionParcelDeadError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolutionParcelDeadError.ProtoReflect.Descriptor instead.
 func (*ResolutionParcelDeadError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{161}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{163}
 }
 
 // FailedPrecondition — this restock is already settled.
@@ -10205,7 +10316,7 @@ type RestockAlreadySettledError struct {
 
 func (x *RestockAlreadySettledError) Reset() {
 	*x = RestockAlreadySettledError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[162]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[164]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10217,7 +10328,7 @@ func (x *RestockAlreadySettledError) String() string {
 func (*RestockAlreadySettledError) ProtoMessage() {}
 
 func (x *RestockAlreadySettledError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[162]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[164]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10230,7 +10341,7 @@ func (x *RestockAlreadySettledError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockAlreadySettledError.ProtoReflect.Descriptor instead.
 func (*RestockAlreadySettledError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{162}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{164}
 }
 
 // InvalidArgument — a resolution names fields of another kind.
@@ -10242,7 +10353,7 @@ type ResolutionShapeInvalidError struct {
 
 func (x *ResolutionShapeInvalidError) Reset() {
 	*x = ResolutionShapeInvalidError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[163]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[165]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10254,7 +10365,7 @@ func (x *ResolutionShapeInvalidError) String() string {
 func (*ResolutionShapeInvalidError) ProtoMessage() {}
 
 func (x *ResolutionShapeInvalidError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[163]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[165]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10267,7 +10378,7 @@ func (x *ResolutionShapeInvalidError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolutionShapeInvalidError.ProtoReflect.Descriptor instead.
 func (*ResolutionShapeInvalidError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{163}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{165}
 }
 
 // InvalidArgument — a reshipping names a product that is not the team's own (id only, as restock_product_not_owned).
@@ -10280,7 +10391,7 @@ type ReshippingNotOwnedError struct {
 
 func (x *ReshippingNotOwnedError) Reset() {
 	*x = ReshippingNotOwnedError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[164]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[166]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10292,7 +10403,7 @@ func (x *ReshippingNotOwnedError) String() string {
 func (*ReshippingNotOwnedError) ProtoMessage() {}
 
 func (x *ReshippingNotOwnedError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[164]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[166]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10305,7 +10416,7 @@ func (x *ReshippingNotOwnedError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReshippingNotOwnedError.ProtoReflect.Descriptor instead.
 func (*ReshippingNotOwnedError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{164}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{166}
 }
 
 func (x *ReshippingNotOwnedError) GetProductId() uint64 {
@@ -10324,7 +10435,7 @@ type ReshippingLineTwiceError struct {
 
 func (x *ReshippingLineTwiceError) Reset() {
 	*x = ReshippingLineTwiceError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[165]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[167]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10336,7 +10447,7 @@ func (x *ReshippingLineTwiceError) String() string {
 func (*ReshippingLineTwiceError) ProtoMessage() {}
 
 func (x *ReshippingLineTwiceError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[165]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[167]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10349,7 +10460,7 @@ func (x *ReshippingLineTwiceError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReshippingLineTwiceError.ProtoReflect.Descriptor instead.
 func (*ReshippingLineTwiceError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{165}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{167}
 }
 
 // InvalidArgument — the reshipping's supplier is not one a line of the restock names.
@@ -10361,7 +10472,7 @@ type ReshippingSupplierInvalidError struct {
 
 func (x *ReshippingSupplierInvalidError) Reset() {
 	*x = ReshippingSupplierInvalidError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[166]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[168]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10373,7 +10484,7 @@ func (x *ReshippingSupplierInvalidError) String() string {
 func (*ReshippingSupplierInvalidError) ProtoMessage() {}
 
 func (x *ReshippingSupplierInvalidError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[166]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[168]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10386,7 +10497,7 @@ func (x *ReshippingSupplierInvalidError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReshippingSupplierInvalidError.ProtoReflect.Descriptor instead.
 func (*ReshippingSupplierInvalidError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{166}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{168}
 }
 
 // InvalidArgument — a stock search term is shorter than 2 characters.
@@ -10398,7 +10509,7 @@ type StockSearchTooShortError struct {
 
 func (x *StockSearchTooShortError) Reset() {
 	*x = StockSearchTooShortError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[167]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[169]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10410,7 +10521,7 @@ func (x *StockSearchTooShortError) String() string {
 func (*StockSearchTooShortError) ProtoMessage() {}
 
 func (x *StockSearchTooShortError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[167]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[169]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10423,7 +10534,7 @@ func (x *StockSearchTooShortError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StockSearchTooShortError.ProtoReflect.Descriptor instead.
 func (*StockSearchTooShortError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{167}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{169}
 }
 
 // InvalidArgument — SupplierGoods asked for a grouping it does not know.
@@ -10437,7 +10548,7 @@ type SupplierGoodsGroupUnknownError struct {
 
 func (x *SupplierGoodsGroupUnknownError) Reset() {
 	*x = SupplierGoodsGroupUnknownError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[168]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[170]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10449,7 +10560,7 @@ func (x *SupplierGoodsGroupUnknownError) String() string {
 func (*SupplierGoodsGroupUnknownError) ProtoMessage() {}
 
 func (x *SupplierGoodsGroupUnknownError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[168]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[170]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10462,7 +10573,7 @@ func (x *SupplierGoodsGroupUnknownError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SupplierGoodsGroupUnknownError.ProtoReflect.Descriptor instead.
 func (*SupplierGoodsGroupUnknownError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{168}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{170}
 }
 
 func (x *SupplierGoodsGroupUnknownError) GetGroup() SupplierGoodsGroup {
@@ -10494,7 +10605,7 @@ type LineOnOpname struct {
 
 func (x *LineOnOpname) Reset() {
 	*x = LineOnOpname{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[169]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[171]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10506,7 +10617,7 @@ func (x *LineOnOpname) String() string {
 func (*LineOnOpname) ProtoMessage() {}
 
 func (x *LineOnOpname) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[169]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[171]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10519,7 +10630,7 @@ func (x *LineOnOpname) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LineOnOpname.ProtoReflect.Descriptor instead.
 func (*LineOnOpname) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{169}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{171}
 }
 
 func (x *LineOnOpname) GetProductId() uint64 {
@@ -10600,7 +10711,7 @@ type ShortLine struct {
 
 func (x *ShortLine) Reset() {
 	*x = ShortLine{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[170]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[172]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10612,7 +10723,7 @@ func (x *ShortLine) String() string {
 func (*ShortLine) ProtoMessage() {}
 
 func (x *ShortLine) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[170]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[172]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10625,7 +10736,7 @@ func (x *ShortLine) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShortLine.ProtoReflect.Descriptor instead.
 func (*ShortLine) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{170}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{172}
 }
 
 func (x *ShortLine) GetProductId() uint64 {
@@ -10676,7 +10787,7 @@ type ReshipShortLine struct {
 
 func (x *ReshipShortLine) Reset() {
 	*x = ReshipShortLine{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[171]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[173]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10688,7 +10799,7 @@ func (x *ReshipShortLine) String() string {
 func (*ReshipShortLine) ProtoMessage() {}
 
 func (x *ReshipShortLine) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[171]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[173]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10701,7 +10812,7 @@ func (x *ReshipShortLine) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReshipShortLine.ProtoReflect.Descriptor instead.
 func (*ReshipShortLine) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{171}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{173}
 }
 
 func (x *ReshipShortLine) GetRestockItemId() uint64 {
@@ -10764,7 +10875,7 @@ type MetricFieldUnknownError struct {
 
 func (x *MetricFieldUnknownError) Reset() {
 	*x = MetricFieldUnknownError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[172]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[174]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10776,7 +10887,7 @@ func (x *MetricFieldUnknownError) String() string {
 func (*MetricFieldUnknownError) ProtoMessage() {}
 
 func (x *MetricFieldUnknownError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[172]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[174]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10789,7 +10900,7 @@ func (x *MetricFieldUnknownError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MetricFieldUnknownError.ProtoReflect.Descriptor instead.
 func (*MetricFieldUnknownError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{172}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{174}
 }
 
 func (x *MetricFieldUnknownError) GetField() string {
@@ -10813,7 +10924,7 @@ type MetricValueHiddenError struct {
 
 func (x *MetricValueHiddenError) Reset() {
 	*x = MetricValueHiddenError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[173]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[175]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10825,7 +10936,7 @@ func (x *MetricValueHiddenError) String() string {
 func (*MetricValueHiddenError) ProtoMessage() {}
 
 func (x *MetricValueHiddenError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[173]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[175]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10838,7 +10949,7 @@ func (x *MetricValueHiddenError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MetricValueHiddenError.ProtoReflect.Descriptor instead.
 func (*MetricValueHiddenError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{173}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{175}
 }
 
 func (x *MetricValueHiddenError) GetMetricId() string {
@@ -10866,7 +10977,7 @@ type CreateBatchOwnerOnlyError struct {
 
 func (x *CreateBatchOwnerOnlyError) Reset() {
 	*x = CreateBatchOwnerOnlyError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[174]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[176]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10878,7 +10989,7 @@ func (x *CreateBatchOwnerOnlyError) String() string {
 func (*CreateBatchOwnerOnlyError) ProtoMessage() {}
 
 func (x *CreateBatchOwnerOnlyError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[174]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[176]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10891,7 +11002,7 @@ func (x *CreateBatchOwnerOnlyError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateBatchOwnerOnlyError.ProtoReflect.Descriptor instead.
 func (*CreateBatchOwnerOnlyError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{174}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{176}
 }
 
 // FailedPrecondition — a created batch has no parcel: it is not signed for at the door (*Tandai Tiba*), given up as lost,
@@ -10905,7 +11016,7 @@ type RestockIsCreatedBatchError struct {
 
 func (x *RestockIsCreatedBatchError) Reset() {
 	*x = RestockIsCreatedBatchError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[175]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[177]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10917,7 +11028,7 @@ func (x *RestockIsCreatedBatchError) String() string {
 func (*RestockIsCreatedBatchError) ProtoMessage() {}
 
 func (x *RestockIsCreatedBatchError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[175]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[177]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10930,7 +11041,7 @@ func (x *RestockIsCreatedBatchError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestockIsCreatedBatchError.ProtoReflect.Descriptor instead.
 func (*RestockIsCreatedBatchError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{175}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{177}
 }
 
 // FailedPrecondition — a created batch is edited or cancelled only until the warehouse receives it (*Terima*); this one
@@ -10945,7 +11056,7 @@ type CreatedBatchNotOpenError struct {
 
 func (x *CreatedBatchNotOpenError) Reset() {
 	*x = CreatedBatchNotOpenError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[176]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[178]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10957,7 +11068,7 @@ func (x *CreatedBatchNotOpenError) String() string {
 func (*CreatedBatchNotOpenError) ProtoMessage() {}
 
 func (x *CreatedBatchNotOpenError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[176]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[178]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10970,7 +11081,7 @@ func (x *CreatedBatchNotOpenError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatedBatchNotOpenError.ProtoReflect.Descriptor instead.
 func (*CreatedBatchNotOpenError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{176}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{178}
 }
 
 func (x *CreatedBatchNotOpenError) GetRestockStatus() RestockRequestStatus {
@@ -10991,7 +11102,7 @@ type CreatedBatchNoCourierError struct {
 
 func (x *CreatedBatchNoCourierError) Reset() {
 	*x = CreatedBatchNoCourierError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[177]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[179]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11003,7 +11114,7 @@ func (x *CreatedBatchNoCourierError) String() string {
 func (*CreatedBatchNoCourierError) ProtoMessage() {}
 
 func (x *CreatedBatchNoCourierError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[177]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[179]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11016,7 +11127,7 @@ func (x *CreatedBatchNoCourierError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatedBatchNoCourierError.ProtoReflect.Descriptor instead.
 func (*CreatedBatchNoCourierError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{177}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{179}
 }
 
 // FailedPrecondition — KOREKSI JUMLAH TERIMA of a created batch's line that claimed a lost unit at its *Terima* (its good
@@ -11034,7 +11145,7 @@ type CreatedBatchCorrectionClaimsError struct {
 
 func (x *CreatedBatchCorrectionClaimsError) Reset() {
 	*x = CreatedBatchCorrectionClaimsError{}
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[178]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[180]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11046,7 +11157,7 @@ func (x *CreatedBatchCorrectionClaimsError) String() string {
 func (*CreatedBatchCorrectionClaimsError) ProtoMessage() {}
 
 func (x *CreatedBatchCorrectionClaimsError) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[178]
+	mi := &file_warehouse_inventory_v1_inventory_error_proto_msgTypes[180]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11059,7 +11170,7 @@ func (x *CreatedBatchCorrectionClaimsError) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use CreatedBatchCorrectionClaimsError.ProtoReflect.Descriptor instead.
 func (*CreatedBatchCorrectionClaimsError) Descriptor() ([]byte, []int) {
-	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{178}
+	return file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP(), []int{180}
 }
 
 func (x *CreatedBatchCorrectionClaimsError) GetProductId() uint64 {
@@ -11080,7 +11191,7 @@ var File_warehouse_inventory_v1_inventory_error_proto protoreflect.FileDescripto
 
 const file_warehouse_inventory_v1_inventory_error_proto_rawDesc = "" +
 	"\n" +
-	",warehouse/inventory/v1/inventory_error.proto\x12\x16warehouse.inventory.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a/warehouse/analytic_base/v1/metric_refusal.proto\x1a,warehouse/inventory/v1/custom_shipment.proto\x1a&warehouse/inventory/v1/inventory.proto\x1a#warehouse/inventory/v1/opname.proto\x1a.warehouse/inventory/v1/order_transaction.proto\x1a,warehouse/inventory/v1/restock_request.proto\x1a/warehouse/inventory/v1/warehouse_transfer.proto\"\xeb\x8d\x01\n" +
+	",warehouse/inventory/v1/inventory_error.proto\x12\x16warehouse.inventory.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a/warehouse/analytic_base/v1/metric_refusal.proto\x1a,warehouse/inventory/v1/custom_shipment.proto\x1a&warehouse/inventory/v1/inventory.proto\x1a#warehouse/inventory/v1/opname.proto\x1a.warehouse/inventory/v1/order_transaction.proto\x1a,warehouse/inventory/v1/restock_request.proto\x1a/warehouse/inventory/v1/warehouse_transfer.proto\"̏\x01\n" +
 	"\x15InventoryServiceError\x12T\n" +
 	"\x0fstock_on_opname\x18\x01 \x01(\v2*.warehouse.inventory.v1.StockOnOpnameErrorH\x00R\rstockOnOpname\x12Q\n" +
 	"\x0erack_on_opname\x18\x02 \x01(\v2).warehouse.inventory.v1.RackOnOpnameErrorH\x00R\frackOnOpname\x12T\n" +
@@ -11261,7 +11372,9 @@ const file_warehouse_inventory_v1_inventory_error_proto_rawDesc = "" +
 	"\x18restock_is_created_batch\x18\xad\x01 \x01(\v22.warehouse.inventory.v1.RestockIsCreatedBatchErrorH\x00R\x15restockIsCreatedBatch\x12h\n" +
 	"\x16created_batch_not_open\x18\xae\x01 \x01(\v20.warehouse.inventory.v1.CreatedBatchNotOpenErrorH\x00R\x13createdBatchNotOpen\x12n\n" +
 	"\x18created_batch_no_courier\x18\xaf\x01 \x01(\v22.warehouse.inventory.v1.CreatedBatchNoCourierErrorH\x00R\x15createdBatchNoCourier\x12\x83\x01\n" +
-	"\x1fcreated_batch_correction_claims\x18\xb0\x01 \x01(\v29.warehouse.inventory.v1.CreatedBatchCorrectionClaimsErrorH\x00R\x1ccreatedBatchCorrectionClaimsB\x05\n" +
+	"\x1fcreated_batch_correction_claims\x18\xb0\x01 \x01(\v29.warehouse.inventory.v1.CreatedBatchCorrectionClaimsErrorH\x00R\x1ccreatedBatchCorrectionClaims\x12s\n" +
+	"\x19restock_supplier_archived\x18\xb1\x01 \x01(\v24.warehouse.inventory.v1.RestockSupplierArchivedErrorH\x00R\x17restockSupplierArchived\x12j\n" +
+	"\x16restock_store_archived\x18\xb2\x01 \x01(\v21.warehouse.inventory.v1.RestockStoreArchivedErrorH\x00R\x14restockStoreArchivedB\x05\n" +
 	"\x03err\"\xa1\x02\n" +
 	"\x12StockOnOpnameError\x12\x1d\n" +
 	"\n" +
@@ -11420,7 +11533,9 @@ const file_warehouse_inventory_v1_inventory_error_proto_rawDesc = "" +
 	"\x13OpnameOwnCountError\"\x16\n" +
 	"\x14RestockNotFoundError\"\x17\n" +
 	"\x15SupplierNotFoundError\"\x14\n" +
-	"\x12StoreNotFoundError\"\x18\n" +
+	"\x12StoreNotFoundError\"\x1e\n" +
+	"\x1cRestockSupplierArchivedError\"\x1b\n" +
+	"\x19RestockStoreArchivedError\"\x18\n" +
 	"\x16RestockNotOngoingError\"\x1b\n" +
 	"\x19RestockNotAcceptableError\"\x19\n" +
 	"\x17RestockNotAcceptedError\"\x15\n" +
@@ -11673,7 +11788,7 @@ func file_warehouse_inventory_v1_inventory_error_proto_rawDescGZIP() []byte {
 }
 
 var file_warehouse_inventory_v1_inventory_error_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_warehouse_inventory_v1_inventory_error_proto_msgTypes = make([]protoimpl.MessageInfo, 179)
+var file_warehouse_inventory_v1_inventory_error_proto_msgTypes = make([]protoimpl.MessageInfo, 181)
 var file_warehouse_inventory_v1_inventory_error_proto_goTypes = []any{
 	(ReturnCountMismatchReason)(0),             // 0: warehouse.inventory.v1.ReturnCountMismatchReason
 	(AccountNotActiveReason)(0),                // 1: warehouse.inventory.v1.AccountNotActiveReason
@@ -11747,127 +11862,129 @@ var file_warehouse_inventory_v1_inventory_error_proto_goTypes = []any{
 	(*RestockNotFoundError)(nil),               // 69: warehouse.inventory.v1.RestockNotFoundError
 	(*SupplierNotFoundError)(nil),              // 70: warehouse.inventory.v1.SupplierNotFoundError
 	(*StoreNotFoundError)(nil),                 // 71: warehouse.inventory.v1.StoreNotFoundError
-	(*RestockNotOngoingError)(nil),             // 72: warehouse.inventory.v1.RestockNotOngoingError
-	(*RestockNotAcceptableError)(nil),          // 73: warehouse.inventory.v1.RestockNotAcceptableError
-	(*RestockNotAcceptedError)(nil),            // 74: warehouse.inventory.v1.RestockNotAcceptedError
-	(*RestockNoItemsError)(nil),                // 75: warehouse.inventory.v1.RestockNoItemsError
-	(*RestockNotEditableError)(nil),            // 76: warehouse.inventory.v1.RestockNotEditableError
-	(*RestockNotArrivableError)(nil),           // 77: warehouse.inventory.v1.RestockNotArrivableError
-	(*RestockArrivedLinesOnlyError)(nil),       // 78: warehouse.inventory.v1.RestockArrivedLinesOnlyError
-	(*RestockLineRemovedError)(nil),            // 79: warehouse.inventory.v1.RestockLineRemovedError
-	(*RestockArrivedSupplierLockedError)(nil),  // 80: warehouse.inventory.v1.RestockArrivedSupplierLockedError
-	(*RestockCountIncompleteError)(nil),        // 81: warehouse.inventory.v1.RestockCountIncompleteError
-	(*RestockOverCountError)(nil),              // 82: warehouse.inventory.v1.RestockOverCountError
-	(*RestockBrokenOverReceivedError)(nil),     // 83: warehouse.inventory.v1.RestockBrokenOverReceivedError
-	(*RestockLineNoPlaceError)(nil),            // 84: warehouse.inventory.v1.RestockLineNoPlaceError
-	(*RestockPlacementMismatchError)(nil),      // 85: warehouse.inventory.v1.RestockPlacementMismatchError
-	(*RestockPlacementDuplicateError)(nil),     // 86: warehouse.inventory.v1.RestockPlacementDuplicateError
-	(*RestockProductTwiceError)(nil),           // 87: warehouse.inventory.v1.RestockProductTwiceError
-	(*RestockProductNotOwnedError)(nil),        // 88: warehouse.inventory.v1.RestockProductNotOwnedError
-	(*RestockAccountRequiredError)(nil),        // 89: warehouse.inventory.v1.RestockAccountRequiredError
-	(*RestockStoreWithoutSupplierError)(nil),   // 90: warehouse.inventory.v1.RestockStoreWithoutSupplierError
-	(*RestockStoreNotTheSuppliersError)(nil),   // 91: warehouse.inventory.v1.RestockStoreNotTheSuppliersError
-	(*RestockExpiryInvalidError)(nil),          // 92: warehouse.inventory.v1.RestockExpiryInvalidError
-	(*RestockNoteEmptyError)(nil),              // 93: warehouse.inventory.v1.RestockNoteEmptyError
-	(*RestockNoLabelPhotoError)(nil),           // 94: warehouse.inventory.v1.RestockNoLabelPhotoError
-	(*RestockReferenceInUseError)(nil),         // 95: warehouse.inventory.v1.RestockReferenceInUseError
-	(*AccountNotActiveError)(nil),              // 96: warehouse.inventory.v1.AccountNotActiveError
-	(*RestockTagNotFoundError)(nil),            // 97: warehouse.inventory.v1.RestockTagNotFoundError
-	(*RestockTagNameEmptyError)(nil),           // 98: warehouse.inventory.v1.RestockTagNameEmptyError
-	(*RestockTagNotSystemError)(nil),           // 99: warehouse.inventory.v1.RestockTagNotSystemError
-	(*RestockTagNameTakenError)(nil),           // 100: warehouse.inventory.v1.RestockTagNameTakenError
-	(*RestockTagAppOwnedError)(nil),            // 101: warehouse.inventory.v1.RestockTagAppOwnedError
-	(*CountReasonMissingError)(nil),            // 102: warehouse.inventory.v1.CountReasonMissingError
-	(*CountLineTwiceError)(nil),                // 103: warehouse.inventory.v1.CountLineTwiceError
-	(*CountLineUnknownError)(nil),              // 104: warehouse.inventory.v1.CountLineUnknownError
-	(*CountNoChangeError)(nil),                 // 105: warehouse.inventory.v1.CountNoChangeError
-	(*CountBelowBrokenError)(nil),              // 106: warehouse.inventory.v1.CountBelowBrokenError
-	(*CountOverLineError)(nil),                 // 107: warehouse.inventory.v1.CountOverLineError
-	(*CountNotAcceptedError)(nil),              // 108: warehouse.inventory.v1.CountNotAcceptedError
-	(*CountStaleError)(nil),                    // 109: warehouse.inventory.v1.CountStaleError
-	(*CountOverBatchError)(nil),                // 110: warehouse.inventory.v1.CountOverBatchError
-	(*CountOverRackError)(nil),                 // 111: warehouse.inventory.v1.CountOverRackError
-	(*TransferNotFoundError)(nil),              // 112: warehouse.inventory.v1.TransferNotFoundError
-	(*TransferShortError)(nil),                 // 113: warehouse.inventory.v1.TransferShortError
-	(*TransferWrongStatusError)(nil),           // 114: warehouse.inventory.v1.TransferWrongStatusError
-	(*TransferToItselfError)(nil),              // 115: warehouse.inventory.v1.TransferToItselfError
-	(*TransferProductTwiceError)(nil),          // 116: warehouse.inventory.v1.TransferProductTwiceError
-	(*TransferProductNotOwnedError)(nil),       // 117: warehouse.inventory.v1.TransferProductNotOwnedError
-	(*TransferAccountRequiredError)(nil),       // 118: warehouse.inventory.v1.TransferAccountRequiredError
-	(*TransferCountEveryLineError)(nil),        // 119: warehouse.inventory.v1.TransferCountEveryLineError
-	(*TransferCountInvalidError)(nil),          // 120: warehouse.inventory.v1.TransferCountInvalidError
-	(*TransferNoLabelPhotoError)(nil),          // 121: warehouse.inventory.v1.TransferNoLabelPhotoError
-	(*CustomShipmentNotFoundError)(nil),        // 122: warehouse.inventory.v1.CustomShipmentNotFoundError
-	(*CustomShipmentRestockNotFoundError)(nil), // 123: warehouse.inventory.v1.CustomShipmentRestockNotFoundError
-	(*CustomShipmentKeyUsedError)(nil),         // 124: warehouse.inventory.v1.CustomShipmentKeyUsedError
-	(*CustomShipmentShortError)(nil),           // 125: warehouse.inventory.v1.CustomShipmentShortError
-	(*ReshipShortError)(nil),                   // 126: warehouse.inventory.v1.ReshipShortError
-	(*CustomShipmentNotReceivedError)(nil),     // 127: warehouse.inventory.v1.CustomShipmentNotReceivedError
-	(*CustomShipmentAccountNeededError)(nil),   // 128: warehouse.inventory.v1.CustomShipmentAccountNeededError
-	(*CustomShipmentWarehousePaysError)(nil),   // 129: warehouse.inventory.v1.CustomShipmentWarehousePaysError
-	(*CustomShipmentSampleShapeError)(nil),     // 130: warehouse.inventory.v1.CustomShipmentSampleShapeError
-	(*CustomShipmentReshipShapeError)(nil),     // 131: warehouse.inventory.v1.CustomShipmentReshipShapeError
-	(*CustomShipmentLineTwiceError)(nil),       // 132: warehouse.inventory.v1.CustomShipmentLineTwiceError
-	(*CustomShipmentNotOwnedError)(nil),        // 133: warehouse.inventory.v1.CustomShipmentNotOwnedError
-	(*CustomShipmentWrongWarehouseError)(nil),  // 134: warehouse.inventory.v1.CustomShipmentWrongWarehouseError
-	(*CustomShipmentLineUnknownError)(nil),     // 135: warehouse.inventory.v1.CustomShipmentLineUnknownError
-	(*CustomShipmentTwoSuppliersError)(nil),    // 136: warehouse.inventory.v1.CustomShipmentTwoSuppliersError
-	(*CustomShipmentWrongStatusError)(nil),     // 137: warehouse.inventory.v1.CustomShipmentWrongStatusError
-	(*CustomShipmentTeamPaysNotError)(nil),     // 138: warehouse.inventory.v1.CustomShipmentTeamPaysNotError
-	(*NotARequestedParcelSampleError)(nil),     // 139: warehouse.inventory.v1.NotARequestedParcelSampleError
-	(*CustomShipmentCostNeededError)(nil),      // 140: warehouse.inventory.v1.CustomShipmentCostNeededError
-	(*CustomShipmentCostRefusedError)(nil),     // 141: warehouse.inventory.v1.CustomShipmentCostRefusedError
-	(*MissingLineUnknownError)(nil),            // 142: warehouse.inventory.v1.MissingLineUnknownError
-	(*MissingLineTwiceError)(nil),              // 143: warehouse.inventory.v1.MissingLineTwiceError
-	(*MissingRackError)(nil),                   // 144: warehouse.inventory.v1.MissingRackError
-	(*MissingReshipRackError)(nil),             // 145: warehouse.inventory.v1.MissingReshipRackError
-	(*MissingTooManyError)(nil),                // 146: warehouse.inventory.v1.MissingTooManyError
-	(*InboundOnlyError)(nil),                   // 147: warehouse.inventory.v1.InboundOnlyError
-	(*InboundLineUnknownError)(nil),            // 148: warehouse.inventory.v1.InboundLineUnknownError
-	(*InboundLineTwiceError)(nil),              // 149: warehouse.inventory.v1.InboundLineTwiceError
-	(*InboundCountMissingError)(nil),           // 150: warehouse.inventory.v1.InboundCountMissingError
-	(*InboundOverCountError)(nil),              // 151: warehouse.inventory.v1.InboundOverCountError
-	(*InboundBrokenOverReceivedError)(nil),     // 152: warehouse.inventory.v1.InboundBrokenOverReceivedError
-	(*InboundNoRackError)(nil),                 // 153: warehouse.inventory.v1.InboundNoRackError
-	(*CustomShipmentTagNotFoundError)(nil),     // 154: warehouse.inventory.v1.CustomShipmentTagNotFoundError
-	(*CustomShipmentTagNameEmptyError)(nil),    // 155: warehouse.inventory.v1.CustomShipmentTagNameEmptyError
-	(*CustomShipmentTagNotSystemError)(nil),    // 156: warehouse.inventory.v1.CustomShipmentTagNotSystemError
-	(*CustomShipmentTagNameTakenError)(nil),    // 157: warehouse.inventory.v1.CustomShipmentTagNameTakenError
-	(*CustomShipmentTagAppOwnedError)(nil),     // 158: warehouse.inventory.v1.CustomShipmentTagAppOwnedError
-	(*ResolutionKeyUsedError)(nil),             // 159: warehouse.inventory.v1.ResolutionKeyUsedError
-	(*ResolutionParcelNotFoundError)(nil),      // 160: warehouse.inventory.v1.ResolutionParcelNotFoundError
-	(*ResolutionNotAProblemError)(nil),         // 161: warehouse.inventory.v1.ResolutionNotAProblemError
-	(*ResolutionReturnOnLostError)(nil),        // 162: warehouse.inventory.v1.ResolutionReturnOnLostError
-	(*ResolutionParcelTakenError)(nil),         // 163: warehouse.inventory.v1.ResolutionParcelTakenError
-	(*ResolutionParcelDeadError)(nil),          // 164: warehouse.inventory.v1.ResolutionParcelDeadError
-	(*RestockAlreadySettledError)(nil),         // 165: warehouse.inventory.v1.RestockAlreadySettledError
-	(*ResolutionShapeInvalidError)(nil),        // 166: warehouse.inventory.v1.ResolutionShapeInvalidError
-	(*ReshippingNotOwnedError)(nil),            // 167: warehouse.inventory.v1.ReshippingNotOwnedError
-	(*ReshippingLineTwiceError)(nil),           // 168: warehouse.inventory.v1.ReshippingLineTwiceError
-	(*ReshippingSupplierInvalidError)(nil),     // 169: warehouse.inventory.v1.ReshippingSupplierInvalidError
-	(*StockSearchTooShortError)(nil),           // 170: warehouse.inventory.v1.StockSearchTooShortError
-	(*SupplierGoodsGroupUnknownError)(nil),     // 171: warehouse.inventory.v1.SupplierGoodsGroupUnknownError
-	(*LineOnOpname)(nil),                       // 172: warehouse.inventory.v1.LineOnOpname
-	(*ShortLine)(nil),                          // 173: warehouse.inventory.v1.ShortLine
-	(*ReshipShortLine)(nil),                    // 174: warehouse.inventory.v1.ReshipShortLine
-	(*MetricFieldUnknownError)(nil),            // 175: warehouse.inventory.v1.MetricFieldUnknownError
-	(*MetricValueHiddenError)(nil),             // 176: warehouse.inventory.v1.MetricValueHiddenError
-	(*CreateBatchOwnerOnlyError)(nil),          // 177: warehouse.inventory.v1.CreateBatchOwnerOnlyError
-	(*RestockIsCreatedBatchError)(nil),         // 178: warehouse.inventory.v1.RestockIsCreatedBatchError
-	(*CreatedBatchNotOpenError)(nil),           // 179: warehouse.inventory.v1.CreatedBatchNotOpenError
-	(*CreatedBatchNoCourierError)(nil),         // 180: warehouse.inventory.v1.CreatedBatchNoCourierError
-	(*CreatedBatchCorrectionClaimsError)(nil),  // 181: warehouse.inventory.v1.CreatedBatchCorrectionClaimsError
-	(*v1.MetricRefusal)(nil),                   // 182: warehouse.analytic_base.v1.MetricRefusal
-	(*timestamppb.Timestamp)(nil),              // 183: google.protobuf.Timestamp
-	(OrderTransactionRefusalReason)(0),         // 184: warehouse.inventory.v1.OrderTransactionRefusalReason
-	(*OrderTransactionRefusedLine)(nil),        // 185: warehouse.inventory.v1.OrderTransactionRefusedLine
-	(OpnameDraftType)(0),                       // 186: warehouse.inventory.v1.OpnameDraftType
-	(*RestockReferenceHeld)(nil),               // 187: warehouse.inventory.v1.RestockReferenceHeld
-	(RestockRequestStatus)(0),                  // 188: warehouse.inventory.v1.RestockRequestStatus
-	(WarehouseTransferStatus)(0),               // 189: warehouse.inventory.v1.WarehouseTransferStatus
-	(CustomShipmentStatus)(0),                  // 190: warehouse.inventory.v1.CustomShipmentStatus
-	(CustomShipmentKind)(0),                    // 191: warehouse.inventory.v1.CustomShipmentKind
-	(SupplierGoodsGroup)(0),                    // 192: warehouse.inventory.v1.SupplierGoodsGroup
+	(*RestockSupplierArchivedError)(nil),       // 72: warehouse.inventory.v1.RestockSupplierArchivedError
+	(*RestockStoreArchivedError)(nil),          // 73: warehouse.inventory.v1.RestockStoreArchivedError
+	(*RestockNotOngoingError)(nil),             // 74: warehouse.inventory.v1.RestockNotOngoingError
+	(*RestockNotAcceptableError)(nil),          // 75: warehouse.inventory.v1.RestockNotAcceptableError
+	(*RestockNotAcceptedError)(nil),            // 76: warehouse.inventory.v1.RestockNotAcceptedError
+	(*RestockNoItemsError)(nil),                // 77: warehouse.inventory.v1.RestockNoItemsError
+	(*RestockNotEditableError)(nil),            // 78: warehouse.inventory.v1.RestockNotEditableError
+	(*RestockNotArrivableError)(nil),           // 79: warehouse.inventory.v1.RestockNotArrivableError
+	(*RestockArrivedLinesOnlyError)(nil),       // 80: warehouse.inventory.v1.RestockArrivedLinesOnlyError
+	(*RestockLineRemovedError)(nil),            // 81: warehouse.inventory.v1.RestockLineRemovedError
+	(*RestockArrivedSupplierLockedError)(nil),  // 82: warehouse.inventory.v1.RestockArrivedSupplierLockedError
+	(*RestockCountIncompleteError)(nil),        // 83: warehouse.inventory.v1.RestockCountIncompleteError
+	(*RestockOverCountError)(nil),              // 84: warehouse.inventory.v1.RestockOverCountError
+	(*RestockBrokenOverReceivedError)(nil),     // 85: warehouse.inventory.v1.RestockBrokenOverReceivedError
+	(*RestockLineNoPlaceError)(nil),            // 86: warehouse.inventory.v1.RestockLineNoPlaceError
+	(*RestockPlacementMismatchError)(nil),      // 87: warehouse.inventory.v1.RestockPlacementMismatchError
+	(*RestockPlacementDuplicateError)(nil),     // 88: warehouse.inventory.v1.RestockPlacementDuplicateError
+	(*RestockProductTwiceError)(nil),           // 89: warehouse.inventory.v1.RestockProductTwiceError
+	(*RestockProductNotOwnedError)(nil),        // 90: warehouse.inventory.v1.RestockProductNotOwnedError
+	(*RestockAccountRequiredError)(nil),        // 91: warehouse.inventory.v1.RestockAccountRequiredError
+	(*RestockStoreWithoutSupplierError)(nil),   // 92: warehouse.inventory.v1.RestockStoreWithoutSupplierError
+	(*RestockStoreNotTheSuppliersError)(nil),   // 93: warehouse.inventory.v1.RestockStoreNotTheSuppliersError
+	(*RestockExpiryInvalidError)(nil),          // 94: warehouse.inventory.v1.RestockExpiryInvalidError
+	(*RestockNoteEmptyError)(nil),              // 95: warehouse.inventory.v1.RestockNoteEmptyError
+	(*RestockNoLabelPhotoError)(nil),           // 96: warehouse.inventory.v1.RestockNoLabelPhotoError
+	(*RestockReferenceInUseError)(nil),         // 97: warehouse.inventory.v1.RestockReferenceInUseError
+	(*AccountNotActiveError)(nil),              // 98: warehouse.inventory.v1.AccountNotActiveError
+	(*RestockTagNotFoundError)(nil),            // 99: warehouse.inventory.v1.RestockTagNotFoundError
+	(*RestockTagNameEmptyError)(nil),           // 100: warehouse.inventory.v1.RestockTagNameEmptyError
+	(*RestockTagNotSystemError)(nil),           // 101: warehouse.inventory.v1.RestockTagNotSystemError
+	(*RestockTagNameTakenError)(nil),           // 102: warehouse.inventory.v1.RestockTagNameTakenError
+	(*RestockTagAppOwnedError)(nil),            // 103: warehouse.inventory.v1.RestockTagAppOwnedError
+	(*CountReasonMissingError)(nil),            // 104: warehouse.inventory.v1.CountReasonMissingError
+	(*CountLineTwiceError)(nil),                // 105: warehouse.inventory.v1.CountLineTwiceError
+	(*CountLineUnknownError)(nil),              // 106: warehouse.inventory.v1.CountLineUnknownError
+	(*CountNoChangeError)(nil),                 // 107: warehouse.inventory.v1.CountNoChangeError
+	(*CountBelowBrokenError)(nil),              // 108: warehouse.inventory.v1.CountBelowBrokenError
+	(*CountOverLineError)(nil),                 // 109: warehouse.inventory.v1.CountOverLineError
+	(*CountNotAcceptedError)(nil),              // 110: warehouse.inventory.v1.CountNotAcceptedError
+	(*CountStaleError)(nil),                    // 111: warehouse.inventory.v1.CountStaleError
+	(*CountOverBatchError)(nil),                // 112: warehouse.inventory.v1.CountOverBatchError
+	(*CountOverRackError)(nil),                 // 113: warehouse.inventory.v1.CountOverRackError
+	(*TransferNotFoundError)(nil),              // 114: warehouse.inventory.v1.TransferNotFoundError
+	(*TransferShortError)(nil),                 // 115: warehouse.inventory.v1.TransferShortError
+	(*TransferWrongStatusError)(nil),           // 116: warehouse.inventory.v1.TransferWrongStatusError
+	(*TransferToItselfError)(nil),              // 117: warehouse.inventory.v1.TransferToItselfError
+	(*TransferProductTwiceError)(nil),          // 118: warehouse.inventory.v1.TransferProductTwiceError
+	(*TransferProductNotOwnedError)(nil),       // 119: warehouse.inventory.v1.TransferProductNotOwnedError
+	(*TransferAccountRequiredError)(nil),       // 120: warehouse.inventory.v1.TransferAccountRequiredError
+	(*TransferCountEveryLineError)(nil),        // 121: warehouse.inventory.v1.TransferCountEveryLineError
+	(*TransferCountInvalidError)(nil),          // 122: warehouse.inventory.v1.TransferCountInvalidError
+	(*TransferNoLabelPhotoError)(nil),          // 123: warehouse.inventory.v1.TransferNoLabelPhotoError
+	(*CustomShipmentNotFoundError)(nil),        // 124: warehouse.inventory.v1.CustomShipmentNotFoundError
+	(*CustomShipmentRestockNotFoundError)(nil), // 125: warehouse.inventory.v1.CustomShipmentRestockNotFoundError
+	(*CustomShipmentKeyUsedError)(nil),         // 126: warehouse.inventory.v1.CustomShipmentKeyUsedError
+	(*CustomShipmentShortError)(nil),           // 127: warehouse.inventory.v1.CustomShipmentShortError
+	(*ReshipShortError)(nil),                   // 128: warehouse.inventory.v1.ReshipShortError
+	(*CustomShipmentNotReceivedError)(nil),     // 129: warehouse.inventory.v1.CustomShipmentNotReceivedError
+	(*CustomShipmentAccountNeededError)(nil),   // 130: warehouse.inventory.v1.CustomShipmentAccountNeededError
+	(*CustomShipmentWarehousePaysError)(nil),   // 131: warehouse.inventory.v1.CustomShipmentWarehousePaysError
+	(*CustomShipmentSampleShapeError)(nil),     // 132: warehouse.inventory.v1.CustomShipmentSampleShapeError
+	(*CustomShipmentReshipShapeError)(nil),     // 133: warehouse.inventory.v1.CustomShipmentReshipShapeError
+	(*CustomShipmentLineTwiceError)(nil),       // 134: warehouse.inventory.v1.CustomShipmentLineTwiceError
+	(*CustomShipmentNotOwnedError)(nil),        // 135: warehouse.inventory.v1.CustomShipmentNotOwnedError
+	(*CustomShipmentWrongWarehouseError)(nil),  // 136: warehouse.inventory.v1.CustomShipmentWrongWarehouseError
+	(*CustomShipmentLineUnknownError)(nil),     // 137: warehouse.inventory.v1.CustomShipmentLineUnknownError
+	(*CustomShipmentTwoSuppliersError)(nil),    // 138: warehouse.inventory.v1.CustomShipmentTwoSuppliersError
+	(*CustomShipmentWrongStatusError)(nil),     // 139: warehouse.inventory.v1.CustomShipmentWrongStatusError
+	(*CustomShipmentTeamPaysNotError)(nil),     // 140: warehouse.inventory.v1.CustomShipmentTeamPaysNotError
+	(*NotARequestedParcelSampleError)(nil),     // 141: warehouse.inventory.v1.NotARequestedParcelSampleError
+	(*CustomShipmentCostNeededError)(nil),      // 142: warehouse.inventory.v1.CustomShipmentCostNeededError
+	(*CustomShipmentCostRefusedError)(nil),     // 143: warehouse.inventory.v1.CustomShipmentCostRefusedError
+	(*MissingLineUnknownError)(nil),            // 144: warehouse.inventory.v1.MissingLineUnknownError
+	(*MissingLineTwiceError)(nil),              // 145: warehouse.inventory.v1.MissingLineTwiceError
+	(*MissingRackError)(nil),                   // 146: warehouse.inventory.v1.MissingRackError
+	(*MissingReshipRackError)(nil),             // 147: warehouse.inventory.v1.MissingReshipRackError
+	(*MissingTooManyError)(nil),                // 148: warehouse.inventory.v1.MissingTooManyError
+	(*InboundOnlyError)(nil),                   // 149: warehouse.inventory.v1.InboundOnlyError
+	(*InboundLineUnknownError)(nil),            // 150: warehouse.inventory.v1.InboundLineUnknownError
+	(*InboundLineTwiceError)(nil),              // 151: warehouse.inventory.v1.InboundLineTwiceError
+	(*InboundCountMissingError)(nil),           // 152: warehouse.inventory.v1.InboundCountMissingError
+	(*InboundOverCountError)(nil),              // 153: warehouse.inventory.v1.InboundOverCountError
+	(*InboundBrokenOverReceivedError)(nil),     // 154: warehouse.inventory.v1.InboundBrokenOverReceivedError
+	(*InboundNoRackError)(nil),                 // 155: warehouse.inventory.v1.InboundNoRackError
+	(*CustomShipmentTagNotFoundError)(nil),     // 156: warehouse.inventory.v1.CustomShipmentTagNotFoundError
+	(*CustomShipmentTagNameEmptyError)(nil),    // 157: warehouse.inventory.v1.CustomShipmentTagNameEmptyError
+	(*CustomShipmentTagNotSystemError)(nil),    // 158: warehouse.inventory.v1.CustomShipmentTagNotSystemError
+	(*CustomShipmentTagNameTakenError)(nil),    // 159: warehouse.inventory.v1.CustomShipmentTagNameTakenError
+	(*CustomShipmentTagAppOwnedError)(nil),     // 160: warehouse.inventory.v1.CustomShipmentTagAppOwnedError
+	(*ResolutionKeyUsedError)(nil),             // 161: warehouse.inventory.v1.ResolutionKeyUsedError
+	(*ResolutionParcelNotFoundError)(nil),      // 162: warehouse.inventory.v1.ResolutionParcelNotFoundError
+	(*ResolutionNotAProblemError)(nil),         // 163: warehouse.inventory.v1.ResolutionNotAProblemError
+	(*ResolutionReturnOnLostError)(nil),        // 164: warehouse.inventory.v1.ResolutionReturnOnLostError
+	(*ResolutionParcelTakenError)(nil),         // 165: warehouse.inventory.v1.ResolutionParcelTakenError
+	(*ResolutionParcelDeadError)(nil),          // 166: warehouse.inventory.v1.ResolutionParcelDeadError
+	(*RestockAlreadySettledError)(nil),         // 167: warehouse.inventory.v1.RestockAlreadySettledError
+	(*ResolutionShapeInvalidError)(nil),        // 168: warehouse.inventory.v1.ResolutionShapeInvalidError
+	(*ReshippingNotOwnedError)(nil),            // 169: warehouse.inventory.v1.ReshippingNotOwnedError
+	(*ReshippingLineTwiceError)(nil),           // 170: warehouse.inventory.v1.ReshippingLineTwiceError
+	(*ReshippingSupplierInvalidError)(nil),     // 171: warehouse.inventory.v1.ReshippingSupplierInvalidError
+	(*StockSearchTooShortError)(nil),           // 172: warehouse.inventory.v1.StockSearchTooShortError
+	(*SupplierGoodsGroupUnknownError)(nil),     // 173: warehouse.inventory.v1.SupplierGoodsGroupUnknownError
+	(*LineOnOpname)(nil),                       // 174: warehouse.inventory.v1.LineOnOpname
+	(*ShortLine)(nil),                          // 175: warehouse.inventory.v1.ShortLine
+	(*ReshipShortLine)(nil),                    // 176: warehouse.inventory.v1.ReshipShortLine
+	(*MetricFieldUnknownError)(nil),            // 177: warehouse.inventory.v1.MetricFieldUnknownError
+	(*MetricValueHiddenError)(nil),             // 178: warehouse.inventory.v1.MetricValueHiddenError
+	(*CreateBatchOwnerOnlyError)(nil),          // 179: warehouse.inventory.v1.CreateBatchOwnerOnlyError
+	(*RestockIsCreatedBatchError)(nil),         // 180: warehouse.inventory.v1.RestockIsCreatedBatchError
+	(*CreatedBatchNotOpenError)(nil),           // 181: warehouse.inventory.v1.CreatedBatchNotOpenError
+	(*CreatedBatchNoCourierError)(nil),         // 182: warehouse.inventory.v1.CreatedBatchNoCourierError
+	(*CreatedBatchCorrectionClaimsError)(nil),  // 183: warehouse.inventory.v1.CreatedBatchCorrectionClaimsError
+	(*v1.MetricRefusal)(nil),                   // 184: warehouse.analytic_base.v1.MetricRefusal
+	(*timestamppb.Timestamp)(nil),              // 185: google.protobuf.Timestamp
+	(OrderTransactionRefusalReason)(0),         // 186: warehouse.inventory.v1.OrderTransactionRefusalReason
+	(*OrderTransactionRefusedLine)(nil),        // 187: warehouse.inventory.v1.OrderTransactionRefusedLine
+	(OpnameDraftType)(0),                       // 188: warehouse.inventory.v1.OpnameDraftType
+	(*RestockReferenceHeld)(nil),               // 189: warehouse.inventory.v1.RestockReferenceHeld
+	(RestockRequestStatus)(0),                  // 190: warehouse.inventory.v1.RestockRequestStatus
+	(WarehouseTransferStatus)(0),               // 191: warehouse.inventory.v1.WarehouseTransferStatus
+	(CustomShipmentStatus)(0),                  // 192: warehouse.inventory.v1.CustomShipmentStatus
+	(CustomShipmentKind)(0),                    // 193: warehouse.inventory.v1.CustomShipmentKind
+	(SupplierGoodsGroup)(0),                    // 194: warehouse.inventory.v1.SupplierGoodsGroup
 }
 var file_warehouse_inventory_v1_inventory_error_proto_depIdxs = []int32{
 	4,   // 0: warehouse.inventory.v1.InventoryServiceError.stock_on_opname:type_name -> warehouse.inventory.v1.StockOnOpnameError
@@ -11938,146 +12055,148 @@ var file_warehouse_inventory_v1_inventory_error_proto_depIdxs = []int32{
 	69,  // 65: warehouse.inventory.v1.InventoryServiceError.restock_not_found:type_name -> warehouse.inventory.v1.RestockNotFoundError
 	70,  // 66: warehouse.inventory.v1.InventoryServiceError.supplier_not_found:type_name -> warehouse.inventory.v1.SupplierNotFoundError
 	71,  // 67: warehouse.inventory.v1.InventoryServiceError.store_not_found:type_name -> warehouse.inventory.v1.StoreNotFoundError
-	72,  // 68: warehouse.inventory.v1.InventoryServiceError.restock_not_ongoing:type_name -> warehouse.inventory.v1.RestockNotOngoingError
-	73,  // 69: warehouse.inventory.v1.InventoryServiceError.restock_not_acceptable:type_name -> warehouse.inventory.v1.RestockNotAcceptableError
-	74,  // 70: warehouse.inventory.v1.InventoryServiceError.restock_not_accepted:type_name -> warehouse.inventory.v1.RestockNotAcceptedError
-	75,  // 71: warehouse.inventory.v1.InventoryServiceError.restock_no_items:type_name -> warehouse.inventory.v1.RestockNoItemsError
-	76,  // 72: warehouse.inventory.v1.InventoryServiceError.restock_not_editable:type_name -> warehouse.inventory.v1.RestockNotEditableError
-	77,  // 73: warehouse.inventory.v1.InventoryServiceError.restock_not_arrivable:type_name -> warehouse.inventory.v1.RestockNotArrivableError
-	78,  // 74: warehouse.inventory.v1.InventoryServiceError.restock_arrived_lines_only:type_name -> warehouse.inventory.v1.RestockArrivedLinesOnlyError
-	79,  // 75: warehouse.inventory.v1.InventoryServiceError.restock_line_removed:type_name -> warehouse.inventory.v1.RestockLineRemovedError
-	80,  // 76: warehouse.inventory.v1.InventoryServiceError.restock_arrived_supplier_locked:type_name -> warehouse.inventory.v1.RestockArrivedSupplierLockedError
-	81,  // 77: warehouse.inventory.v1.InventoryServiceError.restock_count_incomplete:type_name -> warehouse.inventory.v1.RestockCountIncompleteError
-	82,  // 78: warehouse.inventory.v1.InventoryServiceError.restock_over_count:type_name -> warehouse.inventory.v1.RestockOverCountError
-	83,  // 79: warehouse.inventory.v1.InventoryServiceError.restock_broken_over_received:type_name -> warehouse.inventory.v1.RestockBrokenOverReceivedError
-	84,  // 80: warehouse.inventory.v1.InventoryServiceError.restock_line_no_place:type_name -> warehouse.inventory.v1.RestockLineNoPlaceError
-	85,  // 81: warehouse.inventory.v1.InventoryServiceError.restock_placement_mismatch:type_name -> warehouse.inventory.v1.RestockPlacementMismatchError
-	86,  // 82: warehouse.inventory.v1.InventoryServiceError.restock_placement_duplicate:type_name -> warehouse.inventory.v1.RestockPlacementDuplicateError
-	87,  // 83: warehouse.inventory.v1.InventoryServiceError.restock_product_twice:type_name -> warehouse.inventory.v1.RestockProductTwiceError
-	88,  // 84: warehouse.inventory.v1.InventoryServiceError.restock_product_not_owned:type_name -> warehouse.inventory.v1.RestockProductNotOwnedError
-	89,  // 85: warehouse.inventory.v1.InventoryServiceError.restock_account_required:type_name -> warehouse.inventory.v1.RestockAccountRequiredError
-	90,  // 86: warehouse.inventory.v1.InventoryServiceError.restock_store_without_supplier:type_name -> warehouse.inventory.v1.RestockStoreWithoutSupplierError
-	91,  // 87: warehouse.inventory.v1.InventoryServiceError.restock_store_not_the_suppliers:type_name -> warehouse.inventory.v1.RestockStoreNotTheSuppliersError
-	92,  // 88: warehouse.inventory.v1.InventoryServiceError.restock_expiry_invalid:type_name -> warehouse.inventory.v1.RestockExpiryInvalidError
-	93,  // 89: warehouse.inventory.v1.InventoryServiceError.restock_note_empty:type_name -> warehouse.inventory.v1.RestockNoteEmptyError
-	94,  // 90: warehouse.inventory.v1.InventoryServiceError.restock_no_label_photo:type_name -> warehouse.inventory.v1.RestockNoLabelPhotoError
-	95,  // 91: warehouse.inventory.v1.InventoryServiceError.restock_reference_in_use:type_name -> warehouse.inventory.v1.RestockReferenceInUseError
-	96,  // 92: warehouse.inventory.v1.InventoryServiceError.account_not_active:type_name -> warehouse.inventory.v1.AccountNotActiveError
-	97,  // 93: warehouse.inventory.v1.InventoryServiceError.restock_tag_not_found:type_name -> warehouse.inventory.v1.RestockTagNotFoundError
-	98,  // 94: warehouse.inventory.v1.InventoryServiceError.restock_tag_name_empty:type_name -> warehouse.inventory.v1.RestockTagNameEmptyError
-	99,  // 95: warehouse.inventory.v1.InventoryServiceError.restock_tag_not_system:type_name -> warehouse.inventory.v1.RestockTagNotSystemError
-	100, // 96: warehouse.inventory.v1.InventoryServiceError.restock_tag_name_taken:type_name -> warehouse.inventory.v1.RestockTagNameTakenError
-	101, // 97: warehouse.inventory.v1.InventoryServiceError.restock_tag_app_owned:type_name -> warehouse.inventory.v1.RestockTagAppOwnedError
-	102, // 98: warehouse.inventory.v1.InventoryServiceError.count_reason_missing:type_name -> warehouse.inventory.v1.CountReasonMissingError
-	103, // 99: warehouse.inventory.v1.InventoryServiceError.count_line_twice:type_name -> warehouse.inventory.v1.CountLineTwiceError
-	104, // 100: warehouse.inventory.v1.InventoryServiceError.count_line_unknown:type_name -> warehouse.inventory.v1.CountLineUnknownError
-	105, // 101: warehouse.inventory.v1.InventoryServiceError.count_no_change:type_name -> warehouse.inventory.v1.CountNoChangeError
-	106, // 102: warehouse.inventory.v1.InventoryServiceError.count_below_broken:type_name -> warehouse.inventory.v1.CountBelowBrokenError
-	107, // 103: warehouse.inventory.v1.InventoryServiceError.count_over_line:type_name -> warehouse.inventory.v1.CountOverLineError
-	108, // 104: warehouse.inventory.v1.InventoryServiceError.count_not_accepted:type_name -> warehouse.inventory.v1.CountNotAcceptedError
-	109, // 105: warehouse.inventory.v1.InventoryServiceError.count_stale:type_name -> warehouse.inventory.v1.CountStaleError
-	110, // 106: warehouse.inventory.v1.InventoryServiceError.count_over_batch:type_name -> warehouse.inventory.v1.CountOverBatchError
-	111, // 107: warehouse.inventory.v1.InventoryServiceError.count_over_rack:type_name -> warehouse.inventory.v1.CountOverRackError
-	112, // 108: warehouse.inventory.v1.InventoryServiceError.transfer_not_found:type_name -> warehouse.inventory.v1.TransferNotFoundError
-	113, // 109: warehouse.inventory.v1.InventoryServiceError.transfer_short:type_name -> warehouse.inventory.v1.TransferShortError
-	114, // 110: warehouse.inventory.v1.InventoryServiceError.transfer_wrong_status:type_name -> warehouse.inventory.v1.TransferWrongStatusError
-	115, // 111: warehouse.inventory.v1.InventoryServiceError.transfer_to_itself:type_name -> warehouse.inventory.v1.TransferToItselfError
-	116, // 112: warehouse.inventory.v1.InventoryServiceError.transfer_product_twice:type_name -> warehouse.inventory.v1.TransferProductTwiceError
-	117, // 113: warehouse.inventory.v1.InventoryServiceError.transfer_product_not_owned:type_name -> warehouse.inventory.v1.TransferProductNotOwnedError
-	118, // 114: warehouse.inventory.v1.InventoryServiceError.transfer_account_required:type_name -> warehouse.inventory.v1.TransferAccountRequiredError
-	119, // 115: warehouse.inventory.v1.InventoryServiceError.transfer_count_every_line:type_name -> warehouse.inventory.v1.TransferCountEveryLineError
-	120, // 116: warehouse.inventory.v1.InventoryServiceError.transfer_count_invalid:type_name -> warehouse.inventory.v1.TransferCountInvalidError
-	121, // 117: warehouse.inventory.v1.InventoryServiceError.transfer_no_label_photo:type_name -> warehouse.inventory.v1.TransferNoLabelPhotoError
-	122, // 118: warehouse.inventory.v1.InventoryServiceError.custom_shipment_not_found:type_name -> warehouse.inventory.v1.CustomShipmentNotFoundError
-	123, // 119: warehouse.inventory.v1.InventoryServiceError.custom_shipment_restock_not_found:type_name -> warehouse.inventory.v1.CustomShipmentRestockNotFoundError
-	124, // 120: warehouse.inventory.v1.InventoryServiceError.custom_shipment_key_used:type_name -> warehouse.inventory.v1.CustomShipmentKeyUsedError
-	125, // 121: warehouse.inventory.v1.InventoryServiceError.custom_shipment_short:type_name -> warehouse.inventory.v1.CustomShipmentShortError
-	126, // 122: warehouse.inventory.v1.InventoryServiceError.reship_short:type_name -> warehouse.inventory.v1.ReshipShortError
-	127, // 123: warehouse.inventory.v1.InventoryServiceError.custom_shipment_not_received:type_name -> warehouse.inventory.v1.CustomShipmentNotReceivedError
-	128, // 124: warehouse.inventory.v1.InventoryServiceError.custom_shipment_account_needed:type_name -> warehouse.inventory.v1.CustomShipmentAccountNeededError
-	129, // 125: warehouse.inventory.v1.InventoryServiceError.custom_shipment_warehouse_pays:type_name -> warehouse.inventory.v1.CustomShipmentWarehousePaysError
-	130, // 126: warehouse.inventory.v1.InventoryServiceError.custom_shipment_sample_shape:type_name -> warehouse.inventory.v1.CustomShipmentSampleShapeError
-	131, // 127: warehouse.inventory.v1.InventoryServiceError.custom_shipment_reship_shape:type_name -> warehouse.inventory.v1.CustomShipmentReshipShapeError
-	132, // 128: warehouse.inventory.v1.InventoryServiceError.custom_shipment_line_twice:type_name -> warehouse.inventory.v1.CustomShipmentLineTwiceError
-	133, // 129: warehouse.inventory.v1.InventoryServiceError.custom_shipment_not_owned:type_name -> warehouse.inventory.v1.CustomShipmentNotOwnedError
-	134, // 130: warehouse.inventory.v1.InventoryServiceError.custom_shipment_wrong_warehouse:type_name -> warehouse.inventory.v1.CustomShipmentWrongWarehouseError
-	135, // 131: warehouse.inventory.v1.InventoryServiceError.custom_shipment_line_unknown:type_name -> warehouse.inventory.v1.CustomShipmentLineUnknownError
-	136, // 132: warehouse.inventory.v1.InventoryServiceError.custom_shipment_two_suppliers:type_name -> warehouse.inventory.v1.CustomShipmentTwoSuppliersError
-	137, // 133: warehouse.inventory.v1.InventoryServiceError.custom_shipment_wrong_status:type_name -> warehouse.inventory.v1.CustomShipmentWrongStatusError
-	138, // 134: warehouse.inventory.v1.InventoryServiceError.custom_shipment_team_pays_not:type_name -> warehouse.inventory.v1.CustomShipmentTeamPaysNotError
-	139, // 135: warehouse.inventory.v1.InventoryServiceError.not_a_requested_parcel_sample:type_name -> warehouse.inventory.v1.NotARequestedParcelSampleError
-	140, // 136: warehouse.inventory.v1.InventoryServiceError.custom_shipment_cost_needed:type_name -> warehouse.inventory.v1.CustomShipmentCostNeededError
-	141, // 137: warehouse.inventory.v1.InventoryServiceError.custom_shipment_cost_refused:type_name -> warehouse.inventory.v1.CustomShipmentCostRefusedError
-	142, // 138: warehouse.inventory.v1.InventoryServiceError.missing_line_unknown:type_name -> warehouse.inventory.v1.MissingLineUnknownError
-	143, // 139: warehouse.inventory.v1.InventoryServiceError.missing_line_twice:type_name -> warehouse.inventory.v1.MissingLineTwiceError
-	144, // 140: warehouse.inventory.v1.InventoryServiceError.missing_rack:type_name -> warehouse.inventory.v1.MissingRackError
-	145, // 141: warehouse.inventory.v1.InventoryServiceError.missing_reship_rack:type_name -> warehouse.inventory.v1.MissingReshipRackError
-	146, // 142: warehouse.inventory.v1.InventoryServiceError.missing_too_many:type_name -> warehouse.inventory.v1.MissingTooManyError
-	147, // 143: warehouse.inventory.v1.InventoryServiceError.inbound_only:type_name -> warehouse.inventory.v1.InboundOnlyError
-	148, // 144: warehouse.inventory.v1.InventoryServiceError.inbound_line_unknown:type_name -> warehouse.inventory.v1.InboundLineUnknownError
-	149, // 145: warehouse.inventory.v1.InventoryServiceError.inbound_line_twice:type_name -> warehouse.inventory.v1.InboundLineTwiceError
-	150, // 146: warehouse.inventory.v1.InventoryServiceError.inbound_count_missing:type_name -> warehouse.inventory.v1.InboundCountMissingError
-	151, // 147: warehouse.inventory.v1.InventoryServiceError.inbound_over_count:type_name -> warehouse.inventory.v1.InboundOverCountError
-	152, // 148: warehouse.inventory.v1.InventoryServiceError.inbound_broken_over_received:type_name -> warehouse.inventory.v1.InboundBrokenOverReceivedError
-	153, // 149: warehouse.inventory.v1.InventoryServiceError.inbound_no_rack:type_name -> warehouse.inventory.v1.InboundNoRackError
-	154, // 150: warehouse.inventory.v1.InventoryServiceError.custom_shipment_tag_not_found:type_name -> warehouse.inventory.v1.CustomShipmentTagNotFoundError
-	155, // 151: warehouse.inventory.v1.InventoryServiceError.custom_shipment_tag_name_empty:type_name -> warehouse.inventory.v1.CustomShipmentTagNameEmptyError
-	156, // 152: warehouse.inventory.v1.InventoryServiceError.custom_shipment_tag_not_system:type_name -> warehouse.inventory.v1.CustomShipmentTagNotSystemError
-	157, // 153: warehouse.inventory.v1.InventoryServiceError.custom_shipment_tag_name_taken:type_name -> warehouse.inventory.v1.CustomShipmentTagNameTakenError
-	158, // 154: warehouse.inventory.v1.InventoryServiceError.custom_shipment_tag_app_owned:type_name -> warehouse.inventory.v1.CustomShipmentTagAppOwnedError
-	159, // 155: warehouse.inventory.v1.InventoryServiceError.resolution_key_used:type_name -> warehouse.inventory.v1.ResolutionKeyUsedError
-	160, // 156: warehouse.inventory.v1.InventoryServiceError.resolution_parcel_not_found:type_name -> warehouse.inventory.v1.ResolutionParcelNotFoundError
-	161, // 157: warehouse.inventory.v1.InventoryServiceError.resolution_not_a_problem:type_name -> warehouse.inventory.v1.ResolutionNotAProblemError
-	162, // 158: warehouse.inventory.v1.InventoryServiceError.resolution_return_on_lost:type_name -> warehouse.inventory.v1.ResolutionReturnOnLostError
-	163, // 159: warehouse.inventory.v1.InventoryServiceError.resolution_parcel_taken:type_name -> warehouse.inventory.v1.ResolutionParcelTakenError
-	164, // 160: warehouse.inventory.v1.InventoryServiceError.resolution_parcel_dead:type_name -> warehouse.inventory.v1.ResolutionParcelDeadError
-	165, // 161: warehouse.inventory.v1.InventoryServiceError.restock_already_settled:type_name -> warehouse.inventory.v1.RestockAlreadySettledError
-	166, // 162: warehouse.inventory.v1.InventoryServiceError.resolution_shape_invalid:type_name -> warehouse.inventory.v1.ResolutionShapeInvalidError
-	167, // 163: warehouse.inventory.v1.InventoryServiceError.reshipping_not_owned:type_name -> warehouse.inventory.v1.ReshippingNotOwnedError
-	168, // 164: warehouse.inventory.v1.InventoryServiceError.reshipping_line_twice:type_name -> warehouse.inventory.v1.ReshippingLineTwiceError
-	169, // 165: warehouse.inventory.v1.InventoryServiceError.reshipping_supplier_invalid:type_name -> warehouse.inventory.v1.ReshippingSupplierInvalidError
-	170, // 166: warehouse.inventory.v1.InventoryServiceError.stock_search_too_short:type_name -> warehouse.inventory.v1.StockSearchTooShortError
-	171, // 167: warehouse.inventory.v1.InventoryServiceError.supplier_goods_group_unknown:type_name -> warehouse.inventory.v1.SupplierGoodsGroupUnknownError
-	175, // 168: warehouse.inventory.v1.InventoryServiceError.metric_field_unknown:type_name -> warehouse.inventory.v1.MetricFieldUnknownError
-	176, // 169: warehouse.inventory.v1.InventoryServiceError.metric_value_hidden:type_name -> warehouse.inventory.v1.MetricValueHiddenError
-	182, // 170: warehouse.inventory.v1.InventoryServiceError.metric_refused:type_name -> warehouse.analytic_base.v1.MetricRefusal
-	177, // 171: warehouse.inventory.v1.InventoryServiceError.create_batch_owner_only:type_name -> warehouse.inventory.v1.CreateBatchOwnerOnlyError
-	178, // 172: warehouse.inventory.v1.InventoryServiceError.restock_is_created_batch:type_name -> warehouse.inventory.v1.RestockIsCreatedBatchError
-	179, // 173: warehouse.inventory.v1.InventoryServiceError.created_batch_not_open:type_name -> warehouse.inventory.v1.CreatedBatchNotOpenError
-	180, // 174: warehouse.inventory.v1.InventoryServiceError.created_batch_no_courier:type_name -> warehouse.inventory.v1.CreatedBatchNoCourierError
-	181, // 175: warehouse.inventory.v1.InventoryServiceError.created_batch_correction_claims:type_name -> warehouse.inventory.v1.CreatedBatchCorrectionClaimsError
-	183, // 176: warehouse.inventory.v1.StockOnOpnameError.started_at:type_name -> google.protobuf.Timestamp
-	183, // 177: warehouse.inventory.v1.RackOnOpnameError.started_at:type_name -> google.protobuf.Timestamp
-	172, // 178: warehouse.inventory.v1.LinesOnOpnameError.lines:type_name -> warehouse.inventory.v1.LineOnOpname
-	183, // 179: warehouse.inventory.v1.OpnameActiveExistsError.started_at:type_name -> google.protobuf.Timestamp
-	184, // 180: warehouse.inventory.v1.OrderTransactionRefusedError.reason:type_name -> warehouse.inventory.v1.OrderTransactionRefusalReason
-	185, // 181: warehouse.inventory.v1.OrderTransactionRefusedError.lines:type_name -> warehouse.inventory.v1.OrderTransactionRefusedLine
-	0,   // 182: warehouse.inventory.v1.ReturnCountMismatchError.reason:type_name -> warehouse.inventory.v1.ReturnCountMismatchReason
-	186, // 183: warehouse.inventory.v1.OpnameReasonMissingError.draft_type:type_name -> warehouse.inventory.v1.OpnameDraftType
-	187, // 184: warehouse.inventory.v1.RestockReferenceInUseError.held:type_name -> warehouse.inventory.v1.RestockReferenceHeld
-	1,   // 185: warehouse.inventory.v1.AccountNotActiveError.reason:type_name -> warehouse.inventory.v1.AccountNotActiveReason
-	188, // 186: warehouse.inventory.v1.CountNotAcceptedError.restock_status:type_name -> warehouse.inventory.v1.RestockRequestStatus
-	189, // 187: warehouse.inventory.v1.CountNotAcceptedError.transfer_status:type_name -> warehouse.inventory.v1.WarehouseTransferStatus
-	173, // 188: warehouse.inventory.v1.TransferShortError.lines:type_name -> warehouse.inventory.v1.ShortLine
-	189, // 189: warehouse.inventory.v1.TransferWrongStatusError.status:type_name -> warehouse.inventory.v1.WarehouseTransferStatus
-	189, // 190: warehouse.inventory.v1.TransferWrongStatusError.allowed:type_name -> warehouse.inventory.v1.WarehouseTransferStatus
-	2,   // 191: warehouse.inventory.v1.TransferCountInvalidError.reason:type_name -> warehouse.inventory.v1.TransferCountInvalidReason
-	173, // 192: warehouse.inventory.v1.CustomShipmentShortError.lines:type_name -> warehouse.inventory.v1.ShortLine
-	174, // 193: warehouse.inventory.v1.ReshipShortError.lines:type_name -> warehouse.inventory.v1.ReshipShortLine
-	188, // 194: warehouse.inventory.v1.CustomShipmentNotReceivedError.restock_status:type_name -> warehouse.inventory.v1.RestockRequestStatus
-	190, // 195: warehouse.inventory.v1.CustomShipmentWrongStatusError.status:type_name -> warehouse.inventory.v1.CustomShipmentStatus
-	190, // 196: warehouse.inventory.v1.CustomShipmentWrongStatusError.allowed:type_name -> warehouse.inventory.v1.CustomShipmentStatus
-	191, // 197: warehouse.inventory.v1.NotARequestedParcelSampleError.kind:type_name -> warehouse.inventory.v1.CustomShipmentKind
-	190, // 198: warehouse.inventory.v1.NotARequestedParcelSampleError.status:type_name -> warehouse.inventory.v1.CustomShipmentStatus
-	188, // 199: warehouse.inventory.v1.ResolutionNotAProblemError.restock_status:type_name -> warehouse.inventory.v1.RestockRequestStatus
-	192, // 200: warehouse.inventory.v1.SupplierGoodsGroupUnknownError.group:type_name -> warehouse.inventory.v1.SupplierGoodsGroup
-	183, // 201: warehouse.inventory.v1.LineOnOpname.started_at:type_name -> google.protobuf.Timestamp
-	188, // 202: warehouse.inventory.v1.CreatedBatchNotOpenError.restock_status:type_name -> warehouse.inventory.v1.RestockRequestStatus
-	203, // [203:203] is the sub-list for method output_type
-	203, // [203:203] is the sub-list for method input_type
-	203, // [203:203] is the sub-list for extension type_name
-	203, // [203:203] is the sub-list for extension extendee
-	0,   // [0:203] is the sub-list for field type_name
+	74,  // 68: warehouse.inventory.v1.InventoryServiceError.restock_not_ongoing:type_name -> warehouse.inventory.v1.RestockNotOngoingError
+	75,  // 69: warehouse.inventory.v1.InventoryServiceError.restock_not_acceptable:type_name -> warehouse.inventory.v1.RestockNotAcceptableError
+	76,  // 70: warehouse.inventory.v1.InventoryServiceError.restock_not_accepted:type_name -> warehouse.inventory.v1.RestockNotAcceptedError
+	77,  // 71: warehouse.inventory.v1.InventoryServiceError.restock_no_items:type_name -> warehouse.inventory.v1.RestockNoItemsError
+	78,  // 72: warehouse.inventory.v1.InventoryServiceError.restock_not_editable:type_name -> warehouse.inventory.v1.RestockNotEditableError
+	79,  // 73: warehouse.inventory.v1.InventoryServiceError.restock_not_arrivable:type_name -> warehouse.inventory.v1.RestockNotArrivableError
+	80,  // 74: warehouse.inventory.v1.InventoryServiceError.restock_arrived_lines_only:type_name -> warehouse.inventory.v1.RestockArrivedLinesOnlyError
+	81,  // 75: warehouse.inventory.v1.InventoryServiceError.restock_line_removed:type_name -> warehouse.inventory.v1.RestockLineRemovedError
+	82,  // 76: warehouse.inventory.v1.InventoryServiceError.restock_arrived_supplier_locked:type_name -> warehouse.inventory.v1.RestockArrivedSupplierLockedError
+	83,  // 77: warehouse.inventory.v1.InventoryServiceError.restock_count_incomplete:type_name -> warehouse.inventory.v1.RestockCountIncompleteError
+	84,  // 78: warehouse.inventory.v1.InventoryServiceError.restock_over_count:type_name -> warehouse.inventory.v1.RestockOverCountError
+	85,  // 79: warehouse.inventory.v1.InventoryServiceError.restock_broken_over_received:type_name -> warehouse.inventory.v1.RestockBrokenOverReceivedError
+	86,  // 80: warehouse.inventory.v1.InventoryServiceError.restock_line_no_place:type_name -> warehouse.inventory.v1.RestockLineNoPlaceError
+	87,  // 81: warehouse.inventory.v1.InventoryServiceError.restock_placement_mismatch:type_name -> warehouse.inventory.v1.RestockPlacementMismatchError
+	88,  // 82: warehouse.inventory.v1.InventoryServiceError.restock_placement_duplicate:type_name -> warehouse.inventory.v1.RestockPlacementDuplicateError
+	89,  // 83: warehouse.inventory.v1.InventoryServiceError.restock_product_twice:type_name -> warehouse.inventory.v1.RestockProductTwiceError
+	90,  // 84: warehouse.inventory.v1.InventoryServiceError.restock_product_not_owned:type_name -> warehouse.inventory.v1.RestockProductNotOwnedError
+	91,  // 85: warehouse.inventory.v1.InventoryServiceError.restock_account_required:type_name -> warehouse.inventory.v1.RestockAccountRequiredError
+	92,  // 86: warehouse.inventory.v1.InventoryServiceError.restock_store_without_supplier:type_name -> warehouse.inventory.v1.RestockStoreWithoutSupplierError
+	93,  // 87: warehouse.inventory.v1.InventoryServiceError.restock_store_not_the_suppliers:type_name -> warehouse.inventory.v1.RestockStoreNotTheSuppliersError
+	94,  // 88: warehouse.inventory.v1.InventoryServiceError.restock_expiry_invalid:type_name -> warehouse.inventory.v1.RestockExpiryInvalidError
+	95,  // 89: warehouse.inventory.v1.InventoryServiceError.restock_note_empty:type_name -> warehouse.inventory.v1.RestockNoteEmptyError
+	96,  // 90: warehouse.inventory.v1.InventoryServiceError.restock_no_label_photo:type_name -> warehouse.inventory.v1.RestockNoLabelPhotoError
+	97,  // 91: warehouse.inventory.v1.InventoryServiceError.restock_reference_in_use:type_name -> warehouse.inventory.v1.RestockReferenceInUseError
+	98,  // 92: warehouse.inventory.v1.InventoryServiceError.account_not_active:type_name -> warehouse.inventory.v1.AccountNotActiveError
+	99,  // 93: warehouse.inventory.v1.InventoryServiceError.restock_tag_not_found:type_name -> warehouse.inventory.v1.RestockTagNotFoundError
+	100, // 94: warehouse.inventory.v1.InventoryServiceError.restock_tag_name_empty:type_name -> warehouse.inventory.v1.RestockTagNameEmptyError
+	101, // 95: warehouse.inventory.v1.InventoryServiceError.restock_tag_not_system:type_name -> warehouse.inventory.v1.RestockTagNotSystemError
+	102, // 96: warehouse.inventory.v1.InventoryServiceError.restock_tag_name_taken:type_name -> warehouse.inventory.v1.RestockTagNameTakenError
+	103, // 97: warehouse.inventory.v1.InventoryServiceError.restock_tag_app_owned:type_name -> warehouse.inventory.v1.RestockTagAppOwnedError
+	104, // 98: warehouse.inventory.v1.InventoryServiceError.count_reason_missing:type_name -> warehouse.inventory.v1.CountReasonMissingError
+	105, // 99: warehouse.inventory.v1.InventoryServiceError.count_line_twice:type_name -> warehouse.inventory.v1.CountLineTwiceError
+	106, // 100: warehouse.inventory.v1.InventoryServiceError.count_line_unknown:type_name -> warehouse.inventory.v1.CountLineUnknownError
+	107, // 101: warehouse.inventory.v1.InventoryServiceError.count_no_change:type_name -> warehouse.inventory.v1.CountNoChangeError
+	108, // 102: warehouse.inventory.v1.InventoryServiceError.count_below_broken:type_name -> warehouse.inventory.v1.CountBelowBrokenError
+	109, // 103: warehouse.inventory.v1.InventoryServiceError.count_over_line:type_name -> warehouse.inventory.v1.CountOverLineError
+	110, // 104: warehouse.inventory.v1.InventoryServiceError.count_not_accepted:type_name -> warehouse.inventory.v1.CountNotAcceptedError
+	111, // 105: warehouse.inventory.v1.InventoryServiceError.count_stale:type_name -> warehouse.inventory.v1.CountStaleError
+	112, // 106: warehouse.inventory.v1.InventoryServiceError.count_over_batch:type_name -> warehouse.inventory.v1.CountOverBatchError
+	113, // 107: warehouse.inventory.v1.InventoryServiceError.count_over_rack:type_name -> warehouse.inventory.v1.CountOverRackError
+	114, // 108: warehouse.inventory.v1.InventoryServiceError.transfer_not_found:type_name -> warehouse.inventory.v1.TransferNotFoundError
+	115, // 109: warehouse.inventory.v1.InventoryServiceError.transfer_short:type_name -> warehouse.inventory.v1.TransferShortError
+	116, // 110: warehouse.inventory.v1.InventoryServiceError.transfer_wrong_status:type_name -> warehouse.inventory.v1.TransferWrongStatusError
+	117, // 111: warehouse.inventory.v1.InventoryServiceError.transfer_to_itself:type_name -> warehouse.inventory.v1.TransferToItselfError
+	118, // 112: warehouse.inventory.v1.InventoryServiceError.transfer_product_twice:type_name -> warehouse.inventory.v1.TransferProductTwiceError
+	119, // 113: warehouse.inventory.v1.InventoryServiceError.transfer_product_not_owned:type_name -> warehouse.inventory.v1.TransferProductNotOwnedError
+	120, // 114: warehouse.inventory.v1.InventoryServiceError.transfer_account_required:type_name -> warehouse.inventory.v1.TransferAccountRequiredError
+	121, // 115: warehouse.inventory.v1.InventoryServiceError.transfer_count_every_line:type_name -> warehouse.inventory.v1.TransferCountEveryLineError
+	122, // 116: warehouse.inventory.v1.InventoryServiceError.transfer_count_invalid:type_name -> warehouse.inventory.v1.TransferCountInvalidError
+	123, // 117: warehouse.inventory.v1.InventoryServiceError.transfer_no_label_photo:type_name -> warehouse.inventory.v1.TransferNoLabelPhotoError
+	124, // 118: warehouse.inventory.v1.InventoryServiceError.custom_shipment_not_found:type_name -> warehouse.inventory.v1.CustomShipmentNotFoundError
+	125, // 119: warehouse.inventory.v1.InventoryServiceError.custom_shipment_restock_not_found:type_name -> warehouse.inventory.v1.CustomShipmentRestockNotFoundError
+	126, // 120: warehouse.inventory.v1.InventoryServiceError.custom_shipment_key_used:type_name -> warehouse.inventory.v1.CustomShipmentKeyUsedError
+	127, // 121: warehouse.inventory.v1.InventoryServiceError.custom_shipment_short:type_name -> warehouse.inventory.v1.CustomShipmentShortError
+	128, // 122: warehouse.inventory.v1.InventoryServiceError.reship_short:type_name -> warehouse.inventory.v1.ReshipShortError
+	129, // 123: warehouse.inventory.v1.InventoryServiceError.custom_shipment_not_received:type_name -> warehouse.inventory.v1.CustomShipmentNotReceivedError
+	130, // 124: warehouse.inventory.v1.InventoryServiceError.custom_shipment_account_needed:type_name -> warehouse.inventory.v1.CustomShipmentAccountNeededError
+	131, // 125: warehouse.inventory.v1.InventoryServiceError.custom_shipment_warehouse_pays:type_name -> warehouse.inventory.v1.CustomShipmentWarehousePaysError
+	132, // 126: warehouse.inventory.v1.InventoryServiceError.custom_shipment_sample_shape:type_name -> warehouse.inventory.v1.CustomShipmentSampleShapeError
+	133, // 127: warehouse.inventory.v1.InventoryServiceError.custom_shipment_reship_shape:type_name -> warehouse.inventory.v1.CustomShipmentReshipShapeError
+	134, // 128: warehouse.inventory.v1.InventoryServiceError.custom_shipment_line_twice:type_name -> warehouse.inventory.v1.CustomShipmentLineTwiceError
+	135, // 129: warehouse.inventory.v1.InventoryServiceError.custom_shipment_not_owned:type_name -> warehouse.inventory.v1.CustomShipmentNotOwnedError
+	136, // 130: warehouse.inventory.v1.InventoryServiceError.custom_shipment_wrong_warehouse:type_name -> warehouse.inventory.v1.CustomShipmentWrongWarehouseError
+	137, // 131: warehouse.inventory.v1.InventoryServiceError.custom_shipment_line_unknown:type_name -> warehouse.inventory.v1.CustomShipmentLineUnknownError
+	138, // 132: warehouse.inventory.v1.InventoryServiceError.custom_shipment_two_suppliers:type_name -> warehouse.inventory.v1.CustomShipmentTwoSuppliersError
+	139, // 133: warehouse.inventory.v1.InventoryServiceError.custom_shipment_wrong_status:type_name -> warehouse.inventory.v1.CustomShipmentWrongStatusError
+	140, // 134: warehouse.inventory.v1.InventoryServiceError.custom_shipment_team_pays_not:type_name -> warehouse.inventory.v1.CustomShipmentTeamPaysNotError
+	141, // 135: warehouse.inventory.v1.InventoryServiceError.not_a_requested_parcel_sample:type_name -> warehouse.inventory.v1.NotARequestedParcelSampleError
+	142, // 136: warehouse.inventory.v1.InventoryServiceError.custom_shipment_cost_needed:type_name -> warehouse.inventory.v1.CustomShipmentCostNeededError
+	143, // 137: warehouse.inventory.v1.InventoryServiceError.custom_shipment_cost_refused:type_name -> warehouse.inventory.v1.CustomShipmentCostRefusedError
+	144, // 138: warehouse.inventory.v1.InventoryServiceError.missing_line_unknown:type_name -> warehouse.inventory.v1.MissingLineUnknownError
+	145, // 139: warehouse.inventory.v1.InventoryServiceError.missing_line_twice:type_name -> warehouse.inventory.v1.MissingLineTwiceError
+	146, // 140: warehouse.inventory.v1.InventoryServiceError.missing_rack:type_name -> warehouse.inventory.v1.MissingRackError
+	147, // 141: warehouse.inventory.v1.InventoryServiceError.missing_reship_rack:type_name -> warehouse.inventory.v1.MissingReshipRackError
+	148, // 142: warehouse.inventory.v1.InventoryServiceError.missing_too_many:type_name -> warehouse.inventory.v1.MissingTooManyError
+	149, // 143: warehouse.inventory.v1.InventoryServiceError.inbound_only:type_name -> warehouse.inventory.v1.InboundOnlyError
+	150, // 144: warehouse.inventory.v1.InventoryServiceError.inbound_line_unknown:type_name -> warehouse.inventory.v1.InboundLineUnknownError
+	151, // 145: warehouse.inventory.v1.InventoryServiceError.inbound_line_twice:type_name -> warehouse.inventory.v1.InboundLineTwiceError
+	152, // 146: warehouse.inventory.v1.InventoryServiceError.inbound_count_missing:type_name -> warehouse.inventory.v1.InboundCountMissingError
+	153, // 147: warehouse.inventory.v1.InventoryServiceError.inbound_over_count:type_name -> warehouse.inventory.v1.InboundOverCountError
+	154, // 148: warehouse.inventory.v1.InventoryServiceError.inbound_broken_over_received:type_name -> warehouse.inventory.v1.InboundBrokenOverReceivedError
+	155, // 149: warehouse.inventory.v1.InventoryServiceError.inbound_no_rack:type_name -> warehouse.inventory.v1.InboundNoRackError
+	156, // 150: warehouse.inventory.v1.InventoryServiceError.custom_shipment_tag_not_found:type_name -> warehouse.inventory.v1.CustomShipmentTagNotFoundError
+	157, // 151: warehouse.inventory.v1.InventoryServiceError.custom_shipment_tag_name_empty:type_name -> warehouse.inventory.v1.CustomShipmentTagNameEmptyError
+	158, // 152: warehouse.inventory.v1.InventoryServiceError.custom_shipment_tag_not_system:type_name -> warehouse.inventory.v1.CustomShipmentTagNotSystemError
+	159, // 153: warehouse.inventory.v1.InventoryServiceError.custom_shipment_tag_name_taken:type_name -> warehouse.inventory.v1.CustomShipmentTagNameTakenError
+	160, // 154: warehouse.inventory.v1.InventoryServiceError.custom_shipment_tag_app_owned:type_name -> warehouse.inventory.v1.CustomShipmentTagAppOwnedError
+	161, // 155: warehouse.inventory.v1.InventoryServiceError.resolution_key_used:type_name -> warehouse.inventory.v1.ResolutionKeyUsedError
+	162, // 156: warehouse.inventory.v1.InventoryServiceError.resolution_parcel_not_found:type_name -> warehouse.inventory.v1.ResolutionParcelNotFoundError
+	163, // 157: warehouse.inventory.v1.InventoryServiceError.resolution_not_a_problem:type_name -> warehouse.inventory.v1.ResolutionNotAProblemError
+	164, // 158: warehouse.inventory.v1.InventoryServiceError.resolution_return_on_lost:type_name -> warehouse.inventory.v1.ResolutionReturnOnLostError
+	165, // 159: warehouse.inventory.v1.InventoryServiceError.resolution_parcel_taken:type_name -> warehouse.inventory.v1.ResolutionParcelTakenError
+	166, // 160: warehouse.inventory.v1.InventoryServiceError.resolution_parcel_dead:type_name -> warehouse.inventory.v1.ResolutionParcelDeadError
+	167, // 161: warehouse.inventory.v1.InventoryServiceError.restock_already_settled:type_name -> warehouse.inventory.v1.RestockAlreadySettledError
+	168, // 162: warehouse.inventory.v1.InventoryServiceError.resolution_shape_invalid:type_name -> warehouse.inventory.v1.ResolutionShapeInvalidError
+	169, // 163: warehouse.inventory.v1.InventoryServiceError.reshipping_not_owned:type_name -> warehouse.inventory.v1.ReshippingNotOwnedError
+	170, // 164: warehouse.inventory.v1.InventoryServiceError.reshipping_line_twice:type_name -> warehouse.inventory.v1.ReshippingLineTwiceError
+	171, // 165: warehouse.inventory.v1.InventoryServiceError.reshipping_supplier_invalid:type_name -> warehouse.inventory.v1.ReshippingSupplierInvalidError
+	172, // 166: warehouse.inventory.v1.InventoryServiceError.stock_search_too_short:type_name -> warehouse.inventory.v1.StockSearchTooShortError
+	173, // 167: warehouse.inventory.v1.InventoryServiceError.supplier_goods_group_unknown:type_name -> warehouse.inventory.v1.SupplierGoodsGroupUnknownError
+	177, // 168: warehouse.inventory.v1.InventoryServiceError.metric_field_unknown:type_name -> warehouse.inventory.v1.MetricFieldUnknownError
+	178, // 169: warehouse.inventory.v1.InventoryServiceError.metric_value_hidden:type_name -> warehouse.inventory.v1.MetricValueHiddenError
+	184, // 170: warehouse.inventory.v1.InventoryServiceError.metric_refused:type_name -> warehouse.analytic_base.v1.MetricRefusal
+	179, // 171: warehouse.inventory.v1.InventoryServiceError.create_batch_owner_only:type_name -> warehouse.inventory.v1.CreateBatchOwnerOnlyError
+	180, // 172: warehouse.inventory.v1.InventoryServiceError.restock_is_created_batch:type_name -> warehouse.inventory.v1.RestockIsCreatedBatchError
+	181, // 173: warehouse.inventory.v1.InventoryServiceError.created_batch_not_open:type_name -> warehouse.inventory.v1.CreatedBatchNotOpenError
+	182, // 174: warehouse.inventory.v1.InventoryServiceError.created_batch_no_courier:type_name -> warehouse.inventory.v1.CreatedBatchNoCourierError
+	183, // 175: warehouse.inventory.v1.InventoryServiceError.created_batch_correction_claims:type_name -> warehouse.inventory.v1.CreatedBatchCorrectionClaimsError
+	72,  // 176: warehouse.inventory.v1.InventoryServiceError.restock_supplier_archived:type_name -> warehouse.inventory.v1.RestockSupplierArchivedError
+	73,  // 177: warehouse.inventory.v1.InventoryServiceError.restock_store_archived:type_name -> warehouse.inventory.v1.RestockStoreArchivedError
+	185, // 178: warehouse.inventory.v1.StockOnOpnameError.started_at:type_name -> google.protobuf.Timestamp
+	185, // 179: warehouse.inventory.v1.RackOnOpnameError.started_at:type_name -> google.protobuf.Timestamp
+	174, // 180: warehouse.inventory.v1.LinesOnOpnameError.lines:type_name -> warehouse.inventory.v1.LineOnOpname
+	185, // 181: warehouse.inventory.v1.OpnameActiveExistsError.started_at:type_name -> google.protobuf.Timestamp
+	186, // 182: warehouse.inventory.v1.OrderTransactionRefusedError.reason:type_name -> warehouse.inventory.v1.OrderTransactionRefusalReason
+	187, // 183: warehouse.inventory.v1.OrderTransactionRefusedError.lines:type_name -> warehouse.inventory.v1.OrderTransactionRefusedLine
+	0,   // 184: warehouse.inventory.v1.ReturnCountMismatchError.reason:type_name -> warehouse.inventory.v1.ReturnCountMismatchReason
+	188, // 185: warehouse.inventory.v1.OpnameReasonMissingError.draft_type:type_name -> warehouse.inventory.v1.OpnameDraftType
+	189, // 186: warehouse.inventory.v1.RestockReferenceInUseError.held:type_name -> warehouse.inventory.v1.RestockReferenceHeld
+	1,   // 187: warehouse.inventory.v1.AccountNotActiveError.reason:type_name -> warehouse.inventory.v1.AccountNotActiveReason
+	190, // 188: warehouse.inventory.v1.CountNotAcceptedError.restock_status:type_name -> warehouse.inventory.v1.RestockRequestStatus
+	191, // 189: warehouse.inventory.v1.CountNotAcceptedError.transfer_status:type_name -> warehouse.inventory.v1.WarehouseTransferStatus
+	175, // 190: warehouse.inventory.v1.TransferShortError.lines:type_name -> warehouse.inventory.v1.ShortLine
+	191, // 191: warehouse.inventory.v1.TransferWrongStatusError.status:type_name -> warehouse.inventory.v1.WarehouseTransferStatus
+	191, // 192: warehouse.inventory.v1.TransferWrongStatusError.allowed:type_name -> warehouse.inventory.v1.WarehouseTransferStatus
+	2,   // 193: warehouse.inventory.v1.TransferCountInvalidError.reason:type_name -> warehouse.inventory.v1.TransferCountInvalidReason
+	175, // 194: warehouse.inventory.v1.CustomShipmentShortError.lines:type_name -> warehouse.inventory.v1.ShortLine
+	176, // 195: warehouse.inventory.v1.ReshipShortError.lines:type_name -> warehouse.inventory.v1.ReshipShortLine
+	190, // 196: warehouse.inventory.v1.CustomShipmentNotReceivedError.restock_status:type_name -> warehouse.inventory.v1.RestockRequestStatus
+	192, // 197: warehouse.inventory.v1.CustomShipmentWrongStatusError.status:type_name -> warehouse.inventory.v1.CustomShipmentStatus
+	192, // 198: warehouse.inventory.v1.CustomShipmentWrongStatusError.allowed:type_name -> warehouse.inventory.v1.CustomShipmentStatus
+	193, // 199: warehouse.inventory.v1.NotARequestedParcelSampleError.kind:type_name -> warehouse.inventory.v1.CustomShipmentKind
+	192, // 200: warehouse.inventory.v1.NotARequestedParcelSampleError.status:type_name -> warehouse.inventory.v1.CustomShipmentStatus
+	190, // 201: warehouse.inventory.v1.ResolutionNotAProblemError.restock_status:type_name -> warehouse.inventory.v1.RestockRequestStatus
+	194, // 202: warehouse.inventory.v1.SupplierGoodsGroupUnknownError.group:type_name -> warehouse.inventory.v1.SupplierGoodsGroup
+	185, // 203: warehouse.inventory.v1.LineOnOpname.started_at:type_name -> google.protobuf.Timestamp
+	190, // 204: warehouse.inventory.v1.CreatedBatchNotOpenError.restock_status:type_name -> warehouse.inventory.v1.RestockRequestStatus
+	205, // [205:205] is the sub-list for method output_type
+	205, // [205:205] is the sub-list for method input_type
+	205, // [205:205] is the sub-list for extension type_name
+	205, // [205:205] is the sub-list for extension extendee
+	0,   // [0:205] is the sub-list for field type_name
 }
 
 func init() { file_warehouse_inventory_v1_inventory_error_proto_init() }
@@ -12268,6 +12387,8 @@ func file_warehouse_inventory_v1_inventory_error_proto_init() {
 		(*InventoryServiceError_CreatedBatchNotOpen)(nil),
 		(*InventoryServiceError_CreatedBatchNoCourier)(nil),
 		(*InventoryServiceError_CreatedBatchCorrectionClaims)(nil),
+		(*InventoryServiceError_RestockSupplierArchived)(nil),
+		(*InventoryServiceError_RestockStoreArchived)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -12275,7 +12396,7 @@ func file_warehouse_inventory_v1_inventory_error_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_warehouse_inventory_v1_inventory_error_proto_rawDesc), len(file_warehouse_inventory_v1_inventory_error_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   179,
+			NumMessages:   181,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

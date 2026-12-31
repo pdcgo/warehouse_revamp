@@ -875,6 +875,22 @@ func storeNotFound(sentence error) error {
 	})
 }
 
+func restockSupplierArchived(sentence error) error {
+	return refuse(connect.CodeFailedPrecondition, sentence, &inventoryv1.InventoryServiceError{
+		Err: &inventoryv1.InventoryServiceError_RestockSupplierArchived{
+			RestockSupplierArchived: &inventoryv1.RestockSupplierArchivedError{},
+		},
+	})
+}
+
+func restockStoreArchived(sentence error) error {
+	return refuse(connect.CodeFailedPrecondition, sentence, &inventoryv1.InventoryServiceError{
+		Err: &inventoryv1.InventoryServiceError_RestockStoreArchived{
+			RestockStoreArchived: &inventoryv1.RestockStoreArchivedError{},
+		},
+	})
+}
+
 func restockNotOngoing(sentence error) error {
 	return refuse(connect.CodeFailedPrecondition, sentence, &inventoryv1.InventoryServiceError{
 		Err: &inventoryv1.InventoryServiceError_RestockNotOngoing{

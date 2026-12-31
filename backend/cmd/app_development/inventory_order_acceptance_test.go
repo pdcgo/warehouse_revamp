@@ -287,8 +287,12 @@ func ioiSeed(t *testing.T) *ioiWorld {
 // ioiSuppliers is supplier_service for the seed: Supplier 1 is live.
 type ioiSuppliers struct{}
 
-func (ioiSuppliers) SupplierIsLive(_ context.Context, _, supplierID uint64) (bool, error) {
-	return supplierID == ioiSupplier1, nil
+func (ioiSuppliers) SupplierState(_ context.Context, _, supplierID uint64) (inventory_v1.SupplierState, error) {
+	if supplierID == ioiSupplier1 {
+		return inventory_v1.SupplierLive, nil
+	}
+
+	return inventory_v1.SupplierMissing, nil
 }
 
 func (ioiSuppliers) Stores(context.Context, uint64, []uint64) (map[uint64]inventory_v1.SupplierStore, error) {

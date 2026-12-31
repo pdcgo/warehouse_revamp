@@ -8,6 +8,9 @@
 //     the CALLER's scope — so a write adds `team_id = ?` to its WHERE, and a read does not.
 //   - DELETE IS SOFT (a-deleted-supplier-is-kept-for-its-figures, a-store-delete-is-soft-too). Every read
 //     states `deleted_at IS NULL` itself, except SupplierByIds, which returns a deleted supplier marked.
+//   - ARCHIVE IS A FLAG OF EACH ROW (a-supplier-and-its-store-can-be-archived). The live lists and every picker
+//     state `NOT archived` themselves (SupplierList, its store reads, SupplierChannelList) unless asked for the
+//     archive; a page, a by-ids read, a write and the figures read an archived row as any other.
 //
 // The FIGURES (analytic_*.go) are a fold of the restock's *Restock Accepted* event into
 // `supplier_product_daily_reports`, read back like settlement's reports (the-report-is-processed-like-settlement).
@@ -162,6 +165,99 @@ func ownLiveChannel(tx *gorm.DB, teamID, channelID uint64) (*supplier_service_mo
 	}
 
 	return &channel, nil
+}
+
+// setSupplierArchived writes `archived` on a not-deleted supplier OF THIS TEAM — the one UPDATE behind SupplierArchive
+// and SupplierUnarchive (a-supplier-and-its-store-can-be-archived). The scope and the liveness ride in its WHERE, as
+// SupplierUpdate's: another team's, a deleted or an unknown supplier matches nothing and is NotFound. Archiving one
+// already archived matches and stays archived; unarchiving matches only an ARCHIVED one — a live supplier was never
+// away, so it is NotFound too (as ProductUnarchive). No store row is touched: each store keeps its own flag. The answer
+// is the row re-read in the same transaction, under the row lock the UPDATE took.
+func (s *Service) setSupplierArchived(
+	ctx context.Context,
+	teamID, supplierID uint64,
+	archived bool,
+) (*supplier_service_models.Supplier, error) {
+	var supplier *supplier_service_models.Supplier
+
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		query := tx.
+			Model(&supplier_service_models.Supplier{}).
+			Where("id = ? AND team_id = ? AND deleted_at IS NULL", supplierID, teamID)
+
+		if !archived {
+			query = query.Where("archived")
+		}
+
+		res := query.Updates(map[string]any{
+			"archived":   archived,
+			"updated_at": gorm.Expr("NOW()"),
+		})
+		if res.Error != nil {
+			return internal(res.Error)
+		}
+
+		if res.RowsAffected == 0 {
+			return supplierNotFound()
+		}
+
+		var loadErr error
+
+		supplier, loadErr = ownLiveSupplier(tx, teamID, supplierID)
+
+		return loadErr
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return supplier, nil
+}
+
+// setChannelArchived writes `archived` on a not-deleted store of a not-deleted supplier OF THIS TEAM — the one UPDATE
+// behind SupplierChannelArchive and SupplierChannelUnarchive, scoped as SupplierChannelUpdate's. The supplier MAY be
+// archived: an archived supplier's Toko tab is unchanged, its stores still written. Unarchiving matches only an ARCHIVED
+// store. Only the store's own flag moves — never its supplier's.
+func (s *Service) setChannelArchived(
+	ctx context.Context,
+	teamID, channelID uint64,
+	archived bool,
+) (*supplier_service_models.SupplierChannel, error) {
+	var channel *supplier_service_models.SupplierChannel
+
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		query := tx.
+			Model(&supplier_service_models.SupplierChannel{}).
+			Where("id = ? AND deleted_at IS NULL", channelID).
+			Where("supplier_id IN (SELECT id FROM suppliers WHERE team_id = ? AND deleted_at IS NULL)", teamID)
+
+		if !archived {
+			query = query.Where("archived")
+		}
+
+		res := query.Updates(map[string]any{
+			"archived":   archived,
+			"updated_at": gorm.Expr("NOW()"),
+		})
+		if res.Error != nil {
+			return internal(res.Error)
+		}
+
+		if res.RowsAffected == 0 {
+			return channelNotFound()
+		}
+
+		var loadErr error
+
+		channel, loadErr = ownLiveChannel(tx, teamID, channelID)
+
+		return loadErr
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return channel, nil
 }
 
 // forShare locks the rows a SELECT reads FOR SHARE: a concurrent UPDATE of them — a delete — waits for this

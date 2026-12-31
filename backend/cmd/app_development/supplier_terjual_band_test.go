@@ -70,8 +70,8 @@ func ledgerTerjualBand(ctx context.Context, db *gorm.DB, lo, hi int64) ([]uint64
 // everySupplierLive lets a restock line name any supplier — the suppliers are this test's own rows.
 type everySupplierLive struct{}
 
-func (everySupplierLive) SupplierIsLive(context.Context, uint64, uint64) (bool, error) {
-	return true, nil
+func (everySupplierLive) SupplierState(context.Context, uint64, uint64) (inventory_v1.SupplierState, error) {
+	return inventory_v1.SupplierLive, nil
 }
 
 func (everySupplierLive) Stores(context.Context, uint64, []uint64) (map[uint64]inventory_v1.SupplierStore, error) {

@@ -9,7 +9,8 @@
 // every 20th soft-deleted (5 %). `supplier_channels` grows with it — 3 stores a supplier (30 000), every
 // 20th soft-deleted, the channel type skewed the way marketplaces are (shopee/tokopedia heavy, blibli /
 // bukalapak / other rare) — plus ONE supplier of the audited team with 300 stores, the Channels tab's
-// worst case.
+// worst case. THE ARCHIVE (a-supplier-and-its-store-can-be-archived): one supplier in 25 archived (4 %, scattered) and
+// every 20th store (5 %), each on its own flag, never a deleted row.
 package supplier_v1_test
 
 import (
@@ -100,11 +101,13 @@ type perfBook struct {
 	team  uint64 // the audited team
 
 	big        uint64   // the audited team's supplier with 300 stores
-	own        []uint64 // the audited team's live suppliers (not big)
+	own        []uint64 // the audited team's live suppliers (not big, not archived)
 	ownDeleted []uint64 // the audited team's deleted suppliers
-	others     []uint64 // other teams' suppliers, deleted ones included
-	bigStores  []uint64 // big's live stores
-	ownStores  []uint64 // live stores of own[0]
+	// the audited team's archived (not deleted) suppliers — a-supplier-and-its-store-can-be-archived
+	ownArchived []uint64
+	others      []uint64 // other teams' suppliers, deleted ones included
+	bigStores   []uint64 // big's live (not deleted, not archived) stores
+	ownStores   []uint64 // live stores of own[0]
 }
 
 func perfSetup(t *testing.T) perfBook {
@@ -146,6 +149,13 @@ func perfSetup(t *testing.T) perfBook {
 			s.DeletedAt = &deletedAt
 		}
 
+		// THE ARCHIVE (a-supplier-and-its-store-can-be-archived): one supplier in 25 archived (4 %, scattered over every
+		// team — a plain i%25 would land on two teams only), never a deleted one — what the Arsip Pemasok page reads, and
+		// what every live list now steps over.
+		if s.DeletedAt == nil && perfPick(i, 11, 25) == 0 {
+			s.Archived = true
+		}
+
 		suppliers = append(suppliers, s)
 	}
 
@@ -159,6 +169,8 @@ func perfSetup(t *testing.T) perfBook {
 			book.others = append(book.others, s.ID)
 		case s.DeletedAt != nil:
 			book.ownDeleted = append(book.ownDeleted, s.ID)
+		case s.Archived:
+			book.ownArchived = append(book.ownArchived, s.ID)
 		case book.big == 0:
 			book.big = s.ID
 		default:
@@ -190,6 +202,11 @@ func perfSetup(t *testing.T) perfBook {
 			c.DeletedAt = &deletedAt
 		}
 
+		// Every 20th store archived on its own (5 %), never the same as a deleted one.
+		if n%20 == 13 {
+			c.Archived = true
+		}
+
 		stores = append(stores, c)
 		n++
 	}
@@ -211,7 +228,7 @@ func perfSetup(t *testing.T) perfBook {
 	san_perf.SeedRows(t, db, &stores)
 
 	for _, c := range stores {
-		if c.DeletedAt != nil {
+		if c.DeletedAt != nil || c.Archived {
 			continue
 		}
 

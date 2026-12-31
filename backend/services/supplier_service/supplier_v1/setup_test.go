@@ -89,6 +89,17 @@ func softDelete(t *testing.T, db *gorm.DB, model any, id uint64) {
 	}
 }
 
+// markArchived archives a row directly — the state an archive leaves (a-supplier-and-its-store-can-be-archived),
+// without going through the handler.
+func markArchived(t *testing.T, db *gorm.DB, model any, id uint64) {
+	t.Helper()
+
+	err := db.Model(model).Where("id = ?", id).Update("archived", true).Error
+	if err != nil {
+		t.Fatalf("mark archived: %v", err)
+	}
+}
+
 func loadSupplier(t *testing.T, db *gorm.DB, id uint64) supplier_service_models.Supplier {
 	t.Helper()
 

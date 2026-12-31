@@ -45,6 +45,12 @@ const (
 	// SupplierChannelServiceSupplierChannelDeleteProcedure is the fully-qualified name of the
 	// SupplierChannelService's SupplierChannelDelete RPC.
 	SupplierChannelServiceSupplierChannelDeleteProcedure = "/warehouse.supplier.v1.SupplierChannelService/SupplierChannelDelete"
+	// SupplierChannelServiceSupplierChannelArchiveProcedure is the fully-qualified name of the
+	// SupplierChannelService's SupplierChannelArchive RPC.
+	SupplierChannelServiceSupplierChannelArchiveProcedure = "/warehouse.supplier.v1.SupplierChannelService/SupplierChannelArchive"
+	// SupplierChannelServiceSupplierChannelUnarchiveProcedure is the fully-qualified name of the
+	// SupplierChannelService's SupplierChannelUnarchive RPC.
+	SupplierChannelServiceSupplierChannelUnarchiveProcedure = "/warehouse.supplier.v1.SupplierChannelService/SupplierChannelUnarchive"
 	// SupplierChannelServiceSupplierChannelExportProcedure is the fully-qualified name of the
 	// SupplierChannelService's SupplierChannelExport RPC.
 	SupplierChannelServiceSupplierChannelExportProcedure = "/warehouse.supplier.v1.SupplierChannelService/SupplierChannelExport"
@@ -66,6 +72,10 @@ type SupplierChannelServiceClient interface {
 	SupplierChannelCreate(context.Context, *connect.Request[v1.SupplierChannelCreateRequest]) (*connect.Response[v1.SupplierChannelCreateResponse], error)
 	SupplierChannelUpdate(context.Context, *connect.Request[v1.SupplierChannelUpdateRequest]) (*connect.Response[v1.SupplierChannelUpdateResponse], error)
 	SupplierChannelDelete(context.Context, *connect.Request[v1.SupplierChannelDeleteRequest]) (*connect.Response[v1.SupplierChannelDeleteResponse], error)
+	// *Arsipkan* on a store — out of every store picker and the Toko tab's live list (a-supplier-and-its-store-can-be-archived).
+	SupplierChannelArchive(context.Context, *connect.Request[v1.SupplierChannelArchiveRequest]) (*connect.Response[v1.SupplierChannelArchiveResponse], error)
+	// *Keluarkan dari Arsip* on a store — back into the Toko tab's live list and the pickers.
+	SupplierChannelUnarchive(context.Context, *connect.Request[v1.SupplierChannelUnarchiveRequest]) (*connect.Response[v1.SupplierChannelUnarchiveResponse], error)
 	// THE TOKO TAB AS A FILE (each-supplier-tab-exports-its-own-table, on one-export-is-the-list-as-a-file): exactly the
 	// stores SupplierChannelList holds with this filter and order, every page of them, in the tab's columns — Terjual and
 	// Siap with their dates beside each store — as .xlsx. A server stream: progress, then an expiring link. Not a read:
@@ -85,7 +95,8 @@ type SupplierChannelServiceClient interface {
 	// stream: progress, then an expiring link. Not a read: it stores a file, so a monitor and an agent are refused.
 	SupplierProductExport(context.Context, *connect.Request[v1.SupplierProductExportRequest]) (*connect.ServerStreamForClient[v1.SupplierProductExportResponse], error)
 	// Stores by id, DELETED ONES INCLUDED — what a restock line reads to show its store, with a deleted badge when it is
-	// (a-deleted-supplier-still-shows-with-a-badge). The one read that returns a deleted store.
+	// (a-deleted-supplier-still-shows-with-a-badge). The one read that returns a deleted store. Archived ones too, marked:
+	// a past line keeps its store (a-supplier-and-its-store-can-be-archived).
 	SupplierChannelByIds(context.Context, *connect.Request[v1.SupplierChannelByIdsRequest]) (*connect.Response[v1.SupplierChannelByIdsResponse], error)
 }
 
@@ -126,6 +137,18 @@ func NewSupplierChannelServiceClient(httpClient connect.HTTPClient, baseURL stri
 			connect.WithSchema(supplierChannelServiceMethods.ByName("SupplierChannelDelete")),
 			connect.WithClientOptions(opts...),
 		),
+		supplierChannelArchive: connect.NewClient[v1.SupplierChannelArchiveRequest, v1.SupplierChannelArchiveResponse](
+			httpClient,
+			baseURL+SupplierChannelServiceSupplierChannelArchiveProcedure,
+			connect.WithSchema(supplierChannelServiceMethods.ByName("SupplierChannelArchive")),
+			connect.WithClientOptions(opts...),
+		),
+		supplierChannelUnarchive: connect.NewClient[v1.SupplierChannelUnarchiveRequest, v1.SupplierChannelUnarchiveResponse](
+			httpClient,
+			baseURL+SupplierChannelServiceSupplierChannelUnarchiveProcedure,
+			connect.WithSchema(supplierChannelServiceMethods.ByName("SupplierChannelUnarchive")),
+			connect.WithClientOptions(opts...),
+		),
 		supplierChannelExport: connect.NewClient[v1.SupplierChannelExportRequest, v1.SupplierChannelExportResponse](
 			httpClient,
 			baseURL+SupplierChannelServiceSupplierChannelExportProcedure,
@@ -157,14 +180,16 @@ func NewSupplierChannelServiceClient(httpClient connect.HTTPClient, baseURL stri
 
 // supplierChannelServiceClient implements SupplierChannelServiceClient.
 type supplierChannelServiceClient struct {
-	supplierChannelList   *connect.Client[v1.SupplierChannelListRequest, v1.SupplierChannelListResponse]
-	supplierChannelCreate *connect.Client[v1.SupplierChannelCreateRequest, v1.SupplierChannelCreateResponse]
-	supplierChannelUpdate *connect.Client[v1.SupplierChannelUpdateRequest, v1.SupplierChannelUpdateResponse]
-	supplierChannelDelete *connect.Client[v1.SupplierChannelDeleteRequest, v1.SupplierChannelDeleteResponse]
-	supplierChannelExport *connect.Client[v1.SupplierChannelExportRequest, v1.SupplierChannelExportResponse]
-	supplierProductList   *connect.Client[v1.SupplierProductListRequest, v1.SupplierProductListResponse]
-	supplierProductExport *connect.Client[v1.SupplierProductExportRequest, v1.SupplierProductExportResponse]
-	supplierChannelByIds  *connect.Client[v1.SupplierChannelByIdsRequest, v1.SupplierChannelByIdsResponse]
+	supplierChannelList      *connect.Client[v1.SupplierChannelListRequest, v1.SupplierChannelListResponse]
+	supplierChannelCreate    *connect.Client[v1.SupplierChannelCreateRequest, v1.SupplierChannelCreateResponse]
+	supplierChannelUpdate    *connect.Client[v1.SupplierChannelUpdateRequest, v1.SupplierChannelUpdateResponse]
+	supplierChannelDelete    *connect.Client[v1.SupplierChannelDeleteRequest, v1.SupplierChannelDeleteResponse]
+	supplierChannelArchive   *connect.Client[v1.SupplierChannelArchiveRequest, v1.SupplierChannelArchiveResponse]
+	supplierChannelUnarchive *connect.Client[v1.SupplierChannelUnarchiveRequest, v1.SupplierChannelUnarchiveResponse]
+	supplierChannelExport    *connect.Client[v1.SupplierChannelExportRequest, v1.SupplierChannelExportResponse]
+	supplierProductList      *connect.Client[v1.SupplierProductListRequest, v1.SupplierProductListResponse]
+	supplierProductExport    *connect.Client[v1.SupplierProductExportRequest, v1.SupplierProductExportResponse]
+	supplierChannelByIds     *connect.Client[v1.SupplierChannelByIdsRequest, v1.SupplierChannelByIdsResponse]
 }
 
 // SupplierChannelList calls warehouse.supplier.v1.SupplierChannelService.SupplierChannelList.
@@ -185,6 +210,17 @@ func (c *supplierChannelServiceClient) SupplierChannelUpdate(ctx context.Context
 // SupplierChannelDelete calls warehouse.supplier.v1.SupplierChannelService.SupplierChannelDelete.
 func (c *supplierChannelServiceClient) SupplierChannelDelete(ctx context.Context, req *connect.Request[v1.SupplierChannelDeleteRequest]) (*connect.Response[v1.SupplierChannelDeleteResponse], error) {
 	return c.supplierChannelDelete.CallUnary(ctx, req)
+}
+
+// SupplierChannelArchive calls warehouse.supplier.v1.SupplierChannelService.SupplierChannelArchive.
+func (c *supplierChannelServiceClient) SupplierChannelArchive(ctx context.Context, req *connect.Request[v1.SupplierChannelArchiveRequest]) (*connect.Response[v1.SupplierChannelArchiveResponse], error) {
+	return c.supplierChannelArchive.CallUnary(ctx, req)
+}
+
+// SupplierChannelUnarchive calls
+// warehouse.supplier.v1.SupplierChannelService.SupplierChannelUnarchive.
+func (c *supplierChannelServiceClient) SupplierChannelUnarchive(ctx context.Context, req *connect.Request[v1.SupplierChannelUnarchiveRequest]) (*connect.Response[v1.SupplierChannelUnarchiveResponse], error) {
+	return c.supplierChannelUnarchive.CallUnary(ctx, req)
 }
 
 // SupplierChannelExport calls warehouse.supplier.v1.SupplierChannelService.SupplierChannelExport.
@@ -214,6 +250,10 @@ type SupplierChannelServiceHandler interface {
 	SupplierChannelCreate(context.Context, *connect.Request[v1.SupplierChannelCreateRequest]) (*connect.Response[v1.SupplierChannelCreateResponse], error)
 	SupplierChannelUpdate(context.Context, *connect.Request[v1.SupplierChannelUpdateRequest]) (*connect.Response[v1.SupplierChannelUpdateResponse], error)
 	SupplierChannelDelete(context.Context, *connect.Request[v1.SupplierChannelDeleteRequest]) (*connect.Response[v1.SupplierChannelDeleteResponse], error)
+	// *Arsipkan* on a store — out of every store picker and the Toko tab's live list (a-supplier-and-its-store-can-be-archived).
+	SupplierChannelArchive(context.Context, *connect.Request[v1.SupplierChannelArchiveRequest]) (*connect.Response[v1.SupplierChannelArchiveResponse], error)
+	// *Keluarkan dari Arsip* on a store — back into the Toko tab's live list and the pickers.
+	SupplierChannelUnarchive(context.Context, *connect.Request[v1.SupplierChannelUnarchiveRequest]) (*connect.Response[v1.SupplierChannelUnarchiveResponse], error)
 	// THE TOKO TAB AS A FILE (each-supplier-tab-exports-its-own-table, on one-export-is-the-list-as-a-file): exactly the
 	// stores SupplierChannelList holds with this filter and order, every page of them, in the tab's columns — Terjual and
 	// Siap with their dates beside each store — as .xlsx. A server stream: progress, then an expiring link. Not a read:
@@ -233,7 +273,8 @@ type SupplierChannelServiceHandler interface {
 	// stream: progress, then an expiring link. Not a read: it stores a file, so a monitor and an agent are refused.
 	SupplierProductExport(context.Context, *connect.Request[v1.SupplierProductExportRequest], *connect.ServerStream[v1.SupplierProductExportResponse]) error
 	// Stores by id, DELETED ONES INCLUDED — what a restock line reads to show its store, with a deleted badge when it is
-	// (a-deleted-supplier-still-shows-with-a-badge). The one read that returns a deleted store.
+	// (a-deleted-supplier-still-shows-with-a-badge). The one read that returns a deleted store. Archived ones too, marked:
+	// a past line keeps its store (a-supplier-and-its-store-can-be-archived).
 	SupplierChannelByIds(context.Context, *connect.Request[v1.SupplierChannelByIdsRequest]) (*connect.Response[v1.SupplierChannelByIdsResponse], error)
 }
 
@@ -267,6 +308,18 @@ func NewSupplierChannelServiceHandler(svc SupplierChannelServiceHandler, opts ..
 		SupplierChannelServiceSupplierChannelDeleteProcedure,
 		svc.SupplierChannelDelete,
 		connect.WithSchema(supplierChannelServiceMethods.ByName("SupplierChannelDelete")),
+		connect.WithHandlerOptions(opts...),
+	)
+	supplierChannelServiceSupplierChannelArchiveHandler := connect.NewUnaryHandler(
+		SupplierChannelServiceSupplierChannelArchiveProcedure,
+		svc.SupplierChannelArchive,
+		connect.WithSchema(supplierChannelServiceMethods.ByName("SupplierChannelArchive")),
+		connect.WithHandlerOptions(opts...),
+	)
+	supplierChannelServiceSupplierChannelUnarchiveHandler := connect.NewUnaryHandler(
+		SupplierChannelServiceSupplierChannelUnarchiveProcedure,
+		svc.SupplierChannelUnarchive,
+		connect.WithSchema(supplierChannelServiceMethods.ByName("SupplierChannelUnarchive")),
 		connect.WithHandlerOptions(opts...),
 	)
 	supplierChannelServiceSupplierChannelExportHandler := connect.NewServerStreamHandler(
@@ -305,6 +358,10 @@ func NewSupplierChannelServiceHandler(svc SupplierChannelServiceHandler, opts ..
 			supplierChannelServiceSupplierChannelUpdateHandler.ServeHTTP(w, r)
 		case SupplierChannelServiceSupplierChannelDeleteProcedure:
 			supplierChannelServiceSupplierChannelDeleteHandler.ServeHTTP(w, r)
+		case SupplierChannelServiceSupplierChannelArchiveProcedure:
+			supplierChannelServiceSupplierChannelArchiveHandler.ServeHTTP(w, r)
+		case SupplierChannelServiceSupplierChannelUnarchiveProcedure:
+			supplierChannelServiceSupplierChannelUnarchiveHandler.ServeHTTP(w, r)
 		case SupplierChannelServiceSupplierChannelExportProcedure:
 			supplierChannelServiceSupplierChannelExportHandler.ServeHTTP(w, r)
 		case SupplierChannelServiceSupplierProductListProcedure:
@@ -336,6 +393,14 @@ func (UnimplementedSupplierChannelServiceHandler) SupplierChannelUpdate(context.
 
 func (UnimplementedSupplierChannelServiceHandler) SupplierChannelDelete(context.Context, *connect.Request[v1.SupplierChannelDeleteRequest]) (*connect.Response[v1.SupplierChannelDeleteResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.supplier.v1.SupplierChannelService.SupplierChannelDelete is not implemented"))
+}
+
+func (UnimplementedSupplierChannelServiceHandler) SupplierChannelArchive(context.Context, *connect.Request[v1.SupplierChannelArchiveRequest]) (*connect.Response[v1.SupplierChannelArchiveResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.supplier.v1.SupplierChannelService.SupplierChannelArchive is not implemented"))
+}
+
+func (UnimplementedSupplierChannelServiceHandler) SupplierChannelUnarchive(context.Context, *connect.Request[v1.SupplierChannelUnarchiveRequest]) (*connect.Response[v1.SupplierChannelUnarchiveResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.supplier.v1.SupplierChannelService.SupplierChannelUnarchive is not implemented"))
 }
 
 func (UnimplementedSupplierChannelServiceHandler) SupplierChannelExport(context.Context, *connect.Request[v1.SupplierChannelExportRequest], *connect.ServerStream[v1.SupplierChannelExportResponse]) error {

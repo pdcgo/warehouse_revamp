@@ -10,7 +10,8 @@ import (
 
 // SupplierDetail reads ANY team's live supplier (another-team-sees-everything-of-a-supplier). The My Supplier
 // detail and the Discover Supplier detail read the same record; the screen offers Edit only when the
-// supplier's team_id is the caller's. A deleted supplier is NotFound here — only SupplierByIds returns one.
+// supplier's team_id is the caller's. A deleted supplier is NotFound here — only SupplierByIds returns one. An ARCHIVED
+// one reads, `archived` set: its page still opens from the archive (a-supplier-and-its-store-can-be-archived).
 func (s *Service) SupplierDetail(
 	ctx context.Context,
 	req *connect.Request[supplierv1.SupplierDetailRequest],

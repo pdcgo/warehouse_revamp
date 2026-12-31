@@ -15,9 +15,12 @@ type Supplier struct {
 	Contact     string
 	Address     string
 	Description string
-	DeletedAt   *time.Time
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	// Archived is the supplier's OWN archive flag (a-supplier-and-its-store-can-be-archived): out of every live list and
+	// picker, still read by id. Its stores keep their own flags — archiving never touches a store row.
+	Archived  bool
+	DeletedAt *time.Time
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 func (Supplier) TableName() string {

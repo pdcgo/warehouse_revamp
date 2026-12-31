@@ -164,6 +164,54 @@ set grows with every team. That would make the 3× case slower than it is today.
 
 **→ Recommend:** nothing now. Re-audit when Discover holds ~100 000 suppliers.
 
+### 6. THE ARCHIVE — the status filter and the live-store test ✅
+
+2026-12-31, backlog #571 ([a-supplier-and-its-store-can-be-archived](../../../../docs/business/supplier/context_decision.md#a-supplier-and-its-store-can-be-archived)).
+Every list now states `NOT suppliers.archived` (or `suppliers.archived` for `SUPPLIER_STATUS_ARCHIVED`), and every read
+of a supplier's live stores — the `q` EXISTS, the `channel_type` EXISTS, the CHANNELS slice — adds `NOT c.archived`. All
+literals, never bound. Seed: the same 10 000 / 30 300, plus 1 supplier in 25 archived (scattered over the teams, 192
+live + 7 archived in the audited team) and every 20th store archived. 1×, warm, median of 5, limit 20 unless said:
+
+| Case | before (old code, 2026-12-31) | after | queries | plan after |
+| --- | --- | --- | --- | --- |
+| OWN | 4.0 ms | 2.7 ms | 3 → 3 | the page now reads `suppliers_team_live_idx`, Filter `NOT archived` (0.07 ms; was a Backward pkey scan, 980 rows removed, 0.38 ms) |
+| OWN, limit 200 | 12.7 ms | 5.3 ms | 3 → 3 | same |
+| EVERY_TEAM | 4.3 ms | 3.2 ms | 3 → 3 | count: Seq Scan, Filter `deleted_at IS NULL AND NOT archived` (1.9 ms) |
+| EVERY_TEAM, limit 200 | 7.6 ms | 5.8 ms | 3 → 3 | |
+| OTHER_TEAMS | 4.5 ms | 5.6 ms | 3 → 3 | |
+| EVERY_TEAM + q | 98.8 ms | 59.5 ms | 3 → 3 | finding 1 unchanged: the store SubPlan gains a Filter, no new scan |
+| EVERY_TEAM + shopee | 12.6 ms | 14.8 ms | 3 → 3 | finding 3 unchanged |
+| **ARCHIVED** under OWN · limit 200 | — | 2.3 ms · 1.8 ms | 3 | Bitmap Scan `suppliers_team_live_idx`, 7 rows kept |
+| **ARCHIVED** under EVERY_TEAM · limit 200 | — | 3.6 ms · 5.8 ms | 3 | count: Seq Scan (1.6 ms); page: Backward pkey scan, stops at 20 |
+| **ARCHIVED**, EVERY_TEAM + one team (the admin team's filter) | — | 1.7 ms | 3 | |
+| **ARCHIVED**, EVERY_TEAM + q | — | 51.9 ms | 3 | finding 1's cost, on the archived side |
+| **ARCHIVED** under OTHER_TEAMS | — | 3.7 ms | 3 | |
+
+The before/after wall times move with the machine (see the ⚠ above); the plans and the query counts are the
+comparison. Nothing got a new scan.
+
+**A partial index for the archive — probed, NOT added.** `suppliers (team_id, id DESC) WHERE deleted_at IS NULL AND
+archived`, created inside the test's transaction on the same seed (`TestPerf_SupplierList_ArchiveIndexProbe`), every
+case and every writer of `suppliers` timed without it, then with it, in one process:
+
+| | without | with |
+| --- | --- | --- |
+| ARCHIVED, OWN · limit 200 | 2.3 · 1.8 ms | 1.6 · 1.6 ms |
+| ARCHIVED, EVERY_TEAM · limit 200 | 3.6 · 5.8 ms | 4.0 · 7.9 ms |
+| ARCHIVED, one team · OTHER_TEAMS | 1.7 · 3.7 ms | 1.5 · 4.2 ms |
+| SupplierCreate · Update · Delete | 0.5 · 1.6 · 0.5 ms | ~0.5 · 1.1 · 0.5 ms |
+| SupplierArchive · Unarchive | 1.3 · 1.5 ms (3 statements) | 1.1 · 1.0 ms |
+
+The planner **never chose it**: OWN stays on `suppliers_team_live_idx` (one team's ~200 rows), the EVERY_TEAM count stays
+a Seq Scan. The differences are the Windows timer's ~0.5 ms step. **→ No index.** The archive is ~4 % of a table that a
+team keeps a few hundred of; re-probe if the admin team's archive (EVERY_TEAM) passes ~50 000 suppliers. The four
+archive writes are one guarded `UPDATE` and a re-read each, ~1 ms — fast, so no file of their own (CLAUDE.md: only a
+heavy result is written up).
+
+**SupplierChannelList** (the Toko tab and its fold, the supplier with 300 stores): live 1.6 → 1.4 ms, the fold
+(`SUPPLIER_CHANNEL_STATUS_ARCHIVED`) 1.6 ms, 3 queries — `supplier_channels_supplier_live_idx` with a Filter on
+`archived`.
+
 ---
 
 ## Proposed migration
@@ -226,3 +274,4 @@ the shared database.
 | 2026-10-07 | 56.5 ms · 156 ms | 3 | first audit |
 | 2026-11-14 | unchanged without a warehouse · with one: Discover 35 ms, own 22–43 ms (2 000 suppliers, 100 000 batches) | 3 + 1 | the Gudang filter (`warehouse_id`): one inventory id read before the count and the page, bound as one `= ANY` — `cmd/app_development/supplier_list_warehouse_perf_test.go`, [rpc.md § The Gudang filter](../../../../docs/services/supplier_service/rpc.md#the-gudang-filter--supplierlists-warehouse_id) |
 | 2026-11-15 | unchanged without a band · Discover, big warehouse + Terjual 500–1.000: 137 → 80 ms (the band 51 ms, 300 000 order rows) | 3 + 2 | inventory's Terjual band reads the daily sold fold instead of the order rows ([the-terjual-band-reads-the-daily-sold-fold](../../../../docs/business/supplier/context_decision.md#the-terjual-band-reads-the-daily-sold-fold), [SupplierIDsByFigure.md](../../inventory_service/performances/SupplierIDsByFigure.md): 481–500 → 272–296 ms at 1 M); SupplierList's code unchanged, same ids — `cmd/app_development/supplier_terjual_band_test.go` |
+| 2026-12-31 | 98.8 → 59.5 ms (machine noise — the plan is finding 1's, the store SubPlan gains a Filter) | 3 | THE ARCHIVE (#571): `status` on the filter, `NOT archived` in every list and every live-store read; the archive page 1.7–5.8 ms; a partial index probed and not added — [finding 6](#6-the-archive--the-status-filter-and-the-live-store-test-) |

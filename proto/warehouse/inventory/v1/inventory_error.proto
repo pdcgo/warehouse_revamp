@@ -237,6 +237,10 @@ message InventoryServiceError {
     CreatedBatchNotOpenError created_batch_not_open = 174;
     CreatedBatchNoCourierError created_batch_no_courier = 175;
     CreatedBatchCorrectionClaimsError created_batch_correction_claims = 176;
+
+    // ── an archived supplier or store named anew (a-supplier-and-its-store-can-be-archived) ──
+    RestockSupplierArchivedError restock_supplier_archived = 177;
+    RestockStoreArchivedError restock_store_archived = 178;
   }
 }
 
@@ -577,6 +581,16 @@ message SupplierNotFoundError {}
 
 // NotFound — the store is not the team's, or not there.
 message StoreNotFoundError {}
+
+// FailedPrecondition — a restock line names, ANEW, a supplier that is archived: a new restock's line, an edit's changed
+// supplier, or a store newly named on a line whose supplier is archived (archiving a supplier hides its stores with it).
+// A line already naming it goes on (a-supplier-and-its-store-can-be-archived, *work in flight*). Nothing is written.
+message RestockSupplierArchivedError {}
+
+// FailedPrecondition — a restock line names, ANEW, a store that is archived: a new restock's line or an edit's newly
+// named store. A line already naming it goes on (a-supplier-and-its-store-can-be-archived, *work in flight*). Nothing is
+// written.
+message RestockStoreArchivedError {}
 
 // FailedPrecondition — the restock is not ongoing.
 message RestockNotOngoingError {}

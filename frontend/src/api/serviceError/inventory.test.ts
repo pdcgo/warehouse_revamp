@@ -52,3 +52,37 @@ describe("inventoryRefusal — revaluePriceMoved", () => {
     expect(inventoryRefusal(refused(7n, 45700.5))).toContain("changed to Rp 45.700,5 since");
   });
 });
+
+// AN ARCHIVED SUPPLIER OR STORE NAMED ON A NEW RESTOCK (a-supplier-and-its-store-can-be-archived, *work in flight*) —
+// restock_supplier_archived / restock_store_archived, said with the way back: unarchive it.
+
+const archived = (kind: "restockSupplierArchived" | "restockStoreArchived") =>
+  new ConnectError("the server's English sentence", Code.FailedPrecondition, undefined, [
+    { desc: InventoryServiceErrorSchema, value: { err: { case: kind, value: {} } } },
+  ]);
+
+describe("inventoryRefusal — an archived supplier or store", () => {
+  it("says the supplier is archived, and how to bring it back, in English and in Indonesian", async () => {
+    await i18next.changeLanguage("en");
+    expect(inventoryRefusal(archived("restockSupplierArchived"))).toBe(
+      "This supplier is archived — unarchive it to restock from it again.",
+    );
+
+    await i18next.changeLanguage("id");
+    expect(inventoryRefusal(archived("restockSupplierArchived"))).toBe(
+      "Pemasok ini diarsipkan — keluarkan dari arsip untuk restok darinya lagi.",
+    );
+  });
+
+  it("says the store is archived, and how to bring it back, in English and in Indonesian", async () => {
+    await i18next.changeLanguage("en");
+    expect(inventoryRefusal(archived("restockStoreArchived"))).toBe(
+      "This supplier's store is archived — unarchive it to pick it again.",
+    );
+
+    await i18next.changeLanguage("id");
+    expect(inventoryRefusal(archived("restockStoreArchived"))).toBe(
+      "Toko pemasok ini diarsipkan — keluarkan dari arsip untuk memilihnya lagi.",
+    );
+  });
+});

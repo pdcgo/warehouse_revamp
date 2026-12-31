@@ -16,6 +16,7 @@ func supplierToProto(s *supplier_service_models.Supplier) *supplierv1.Supplier {
 		Address:     s.Address,
 		Description: s.Description,
 		Deleted:     s.DeletedAt != nil,
+		Archived:    s.Archived,
 	}
 }
 
@@ -29,6 +30,8 @@ func channelToProto(c *supplier_service_models.SupplierChannel) *supplierv1.Supp
 		Description: c.Description,
 		// Only SupplierChannelByIds ever returns a deleted store; every list filters them out.
 		Deleted: c.DeletedAt != nil,
+		// The store's own flag — never its supplier's (a-supplier-and-its-store-can-be-archived).
+		Archived: c.Archived,
 	}
 }
 

@@ -104,8 +104,12 @@ func (raiRoles) Invalidate(context.Context, uint64) error { return nil }
 // raiSuppliers is supplier_service as inventory asks it: Supplier 1 and Supplier 2 are live; no store is named.
 type raiSuppliers struct{}
 
-func (raiSuppliers) SupplierIsLive(_ context.Context, _, supplierID uint64) (bool, error) {
-	return supplierID == raiSupplier1 || supplierID == raiSupplier2, nil
+func (raiSuppliers) SupplierState(_ context.Context, _, supplierID uint64) (inventory_v1.SupplierState, error) {
+	if supplierID == raiSupplier1 || supplierID == raiSupplier2 {
+		return inventory_v1.SupplierLive, nil
+	}
+
+	return inventory_v1.SupplierMissing, nil
 }
 
 func (raiSuppliers) Stores(context.Context, uint64, []uint64) (map[uint64]inventory_v1.SupplierStore, error) {

@@ -15,7 +15,14 @@ option go_package = "github.com/pdcgo/warehouse_revamp/backend/gen/warehouse/sup
 // being the owner's `custom` (channel-type-is-the-marketplace-list, custom-is-labelled-other).
 //
 // As SupplierService: READS CROSS TEAMS, WRITES DO NOT, and DELETE IS SOFT (a-store-delete-is-soft-too) — a
-// restock line names its store, so a deleted store still finds its supplier.
+// restock line names its store, so a deleted store still finds its supplier. The admin team writes any selling team's
+// stores too, scoped to the team that keeps the supplier (the-admin-team-manages-every-teams-suppliers).
+//
+// A STORE IS ARCHIVED ON ITS OWN (a-supplier-and-its-store-can-be-archived): an archived store leaves the store pickers,
+// SupplierList's store reads and the Toko tab's live list — SupplierChannelList reads it only when asked for
+// SUPPLIER_CHANNEL_STATUS_ARCHIVED (the tab's fold *Toko pemasok di arsip (n)*) — while a past line keeps it
+// (SupplierChannelByIds, the Produk tab, the figures). A store of an ARCHIVED supplier is still listed and written: the
+// archived supplier's Toko tab is unchanged.
 service SupplierChannelService {
   rpc SupplierChannelList(SupplierChannelListRequest) returns (SupplierChannelListResponse) {
     // A READ — an agent's credential and the admin team's monitor may call it (an-agent-only-reads-for-now,
@@ -25,6 +32,10 @@ service SupplierChannelService {
   rpc SupplierChannelCreate(SupplierChannelCreateRequest) returns (SupplierChannelCreateResponse);
   rpc SupplierChannelUpdate(SupplierChannelUpdateRequest) returns (SupplierChannelUpdateResponse);
   rpc SupplierChannelDelete(SupplierChannelDeleteRequest) returns (SupplierChannelDeleteResponse);
+  // *Arsipkan* on a store — out of every store picker and the Toko tab's live list (a-supplier-and-its-store-can-be-archived).
+  rpc SupplierChannelArchive(SupplierChannelArchiveRequest) returns (SupplierChannelArchiveResponse);
+  // *Keluarkan dari Arsip* on a store — back into the Toko tab's live list and the pickers.
+  rpc SupplierChannelUnarchive(SupplierChannelUnarchiveRequest) returns (SupplierChannelUnarchiveResponse);
   // THE TOKO TAB AS A FILE (each-supplier-tab-exports-its-own-table, on one-export-is-the-list-as-a-file): exactly the
   // stores SupplierChannelList holds with this filter and order, every page of them, in the tab's columns — Terjual and
   // Siap with their dates beside each store — as .xlsx. A server stream: progress, then an expiring link. Not a read:
@@ -48,7 +59,8 @@ service SupplierChannelService {
   // stream: progress, then an expiring link. Not a read: it stores a file, so a monitor and an agent are refused.
   rpc SupplierProductExport(SupplierProductExportRequest) returns (stream SupplierProductExportResponse);
   // Stores by id, DELETED ONES INCLUDED — what a restock line reads to show its store, with a deleted badge when it is
-  // (a-deleted-supplier-still-shows-with-a-badge). The one read that returns a deleted store.
+  // (a-deleted-supplier-still-shows-with-a-badge). The one read that returns a deleted store. Archived ones too, marked:
+  // a past line keeps its store (a-supplier-and-its-store-can-be-archived).
   rpc SupplierChannelByIds(SupplierChannelByIdsRequest) returns (SupplierChannelByIdsResponse) {
     // A READ — an agent's credential and the admin team's monitor may call it (an-agent-only-reads-for-now,
     // the-admin-team-monitors-read-only).
@@ -67,6 +79,9 @@ message SupplierChannel {
   string description = 6;
   // Soft-deleted. Only SupplierChannelByIds ever returns a deleted store.
   bool deleted = 7;
+  // Archived — the store's OWN flag (a-supplier-and-its-store-can-be-archived), never its supplier's: out of the store
+  // pickers and the Toko tab's live list; SupplierChannelByIds and the archive fold still return it.
+  bool archived = 8;
 }
 
 // A supplier's stores, as one value — SupplierList's CHANNELS slice.
@@ -99,7 +114,8 @@ message SupplierChannelListRequest {
 }
 
 message SupplierChannelListFilter {
-  // Any team's live supplier; a deleted or unknown one answers NotFound.
+  // Any team's not-deleted supplier — an ARCHIVED one too (its page's Toko tab still reads); a deleted or unknown one
+  // answers NotFound.
   uint64 supplier_id = 1 [(buf.validate.field).uint64.gt = 0];
   // Matched against the store's name, link and description.
   string q = 2 [(buf.validate.field).string.max_len = 100];
@@ -110,6 +126,19 @@ message SupplierChannelListFilter {
   // restock there, or ever sold from there), so a chip and its tab never disagree. 0 = every warehouse. A warehouse role
   // may name only its own building.
   uint64 warehouse_id = 4;
+  // THE ARCHIVE (a-supplier-and-its-store-can-be-archived): unset reads ACTIVE — the live stores, as every store picker
+  // sends nothing; ARCHIVED is the Toko tab's and Kelola Toko's fold *Toko pemasok di arsip (n)*, n = page_info's total.
+  // SupplierChannelExport shares this filter, so its file follows it.
+  SupplierChannelStatus status = 5 [(buf.validate.field).enum.defined_only = true];
+}
+
+// Live or archived store (a-supplier-and-its-store-can-be-archived) — as SupplierStatus.
+enum SupplierChannelStatus {
+  // UNSPECIFIED means ACTIVE, and must keep meaning that: a store picker sends no status, and an archived store must
+  // never be picked.
+  SUPPLIER_CHANNEL_STATUS_UNSPECIFIED = 0;
+  SUPPLIER_CHANNEL_STATUS_ACTIVE = 1;
+  SUPPLIER_CHANNEL_STATUS_ARCHIVED = 2;
 }
 
 // THE TOKO TAB AS A FILE — the tab's own filter and order (each-supplier-tab-exports-its-own-table).
@@ -130,7 +159,7 @@ message SupplierChannelExportRequest {
     (buf.validate.field).uint64.gt = 0,
     (warehouse.role_base.v1.use_scope) = true
   ];
-  // The list's own filter — the search and the type.
+  // The list's own filter — the search, the type and the status (the archive fold's file holds its archived stores).
   SupplierChannelListFilter filter = 2 [(buf.validate.field).required = true];
   // The list's own order; none = the newest store first, as the list.
   SupplierChannelListFilterSort sort = 3;
@@ -328,6 +357,7 @@ message SupplierChannelCreateRequest {
       ROLE_SELLING_OWNER,
       ROLE_SELLING_ADMIN
     ]
+    admin_team_manages_selling: true
   };
 
   uint64 team_id = 1 [
@@ -360,6 +390,7 @@ message SupplierChannelUpdateRequest {
       ROLE_SELLING_OWNER,
       ROLE_SELLING_ADMIN
     ]
+    admin_team_manages_selling: true
   };
 
   uint64 team_id = 1 [
@@ -394,6 +425,7 @@ message SupplierChannelDeleteRequest {
       ROLE_SELLING_OWNER,
       ROLE_SELLING_ADMIN
     ]
+    admin_team_manages_selling: true
   };
 
   uint64 team_id = 1 [
@@ -404,6 +436,59 @@ message SupplierChannelDeleteRequest {
 }
 
 message SupplierChannelDeleteResponse {}
+
+// *Arsipkan* on a store (a-supplier-and-its-store-can-be-archived) — `archived = true` on a live (not deleted) store of a
+// not-deleted supplier of the caller's team. That supplier MAY be archived: its Toko tab is unchanged, its stores still
+// written. One already archived answers as archived again; another team's, a deleted or an unknown store answers
+// NotFound. Only the store's own flag moves — never its supplier's.
+message SupplierChannelArchiveRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN
+    ]
+    admin_team_manages_selling: true
+  };
+
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+  uint64 channel_id = 2 [(buf.validate.field).uint64.gt = 0];
+}
+
+// The store after the write.
+message SupplierChannelArchiveResponse {
+  SupplierChannel channel = 1;
+}
+
+// *Keluarkan dari Arsip* on a store — `archived = false` on an ARCHIVED, not deleted store of a not-deleted supplier of
+// the caller's team (an archived supplier's too). A live store, another team's, a deleted or an unknown one answers
+// NotFound.
+message SupplierChannelUnarchiveRequest {
+  option (warehouse.role_base.v1.request_policy) = {
+    roles: [
+      ROLE_ROOT,
+      ROLE_ADMINISTRATOR,
+      ROLE_SELLING_OWNER,
+      ROLE_SELLING_ADMIN
+    ]
+    admin_team_manages_selling: true
+  };
+
+  uint64 team_id = 1 [
+    (buf.validate.field).uint64.gt = 0,
+    (warehouse.role_base.v1.use_scope) = true
+  ];
+  uint64 channel_id = 2 [(buf.validate.field).uint64.gt = 0];
+}
+
+// The store after the write.
+message SupplierChannelUnarchiveResponse {
+  SupplierChannel channel = 1;
+}
 
 message SupplierChannelByIdsRequest {
   // Whoever can see a restock line can read its store's name — the same roles as SupplierChannelList.

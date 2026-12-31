@@ -1047,10 +1047,11 @@ func TestPerf_OrderTimelineStatusIndex_ShopFixDayRead(t *testing.T) {
 // day read 0.43–0.81 s with, 0.44–0.45 s without; every dry run 14.5–16.2 s either way.
 //
 // ⚠ Run AFTER TestPerf_OrderMovesResolve_DayRefold and TestPerf_OrderGoodsCostTotal in ONE process, the shop-fix probe's
-// day read takes 10–76 s a call — with the index AND without it (the base tree, same trio): the connection's prepared
-// day read has turned generic, and its plan was built while order_event_logs was empty, so `claimed` is a Seq Scan of
-// that table per move, which every dry run's rolled-back claims make longer (auto_explain, 2026-12-31). The trio's
-// artifact, not the index's: run each probe alone.
+// day read took 10–76 s a call — with the index AND without it (the base tree, same trio): the connection's prepared
+// day read had turned generic, and its plan was built while order_event_logs was empty, so `claimed` was a Seq Scan of
+// that table per move, which every dry run's rolled-back claims made longer (auto_explain, 2026-12-31). The trio's
+// artifact, not the index's. ✅ Fixed by #580: the re-fold plans its two day reads fresh on every call (freshPlan), so
+// the trio runs in one process with no stall.
 func TestPerf_OrderTimelineStatusIndex_ShopFixDayRefold(t *testing.T) {
 	db, probe := san_perf.Wrap(san_testdb.DB(t))
 	svc := newService(t, db)

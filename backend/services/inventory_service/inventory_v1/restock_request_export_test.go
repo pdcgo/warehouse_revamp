@@ -825,6 +825,9 @@ type everyTeamMonitorable struct{}
 
 func (everyTeamMonitorable) Monitorable(context.Context, uint64) (bool, error) { return true, nil }
 
+// Selling: the admin team's supplier writes are not under test here — no team lets them in.
+func (everyTeamMonitorable) Selling(context.Context, uint64) (bool, error) { return false, nil }
+
 // MOUNTED AS THE APP MOUNTS IT — inventory's register behind the validator and the access interceptor, the admin team's
 // monitoring switched on: the selling team's Owner and CS export their own list; the warehouse's Owner is refused on
 // its own team (no warehouse role) and a selling Owner on another team (the scope); and the admin team's monitor —

@@ -17,8 +17,9 @@ import (
 //
 // Each line may name a supplier, which must be a LIVE one — any selling team's, since team B restocks from team A's
 // supplier on its own restock (a-team-restocks-from-another-teams-supplier). It is asked of supplier_service, which
-// owns suppliers (the-supplier-gets-its-own-service); a deleted or unknown one is NotFound. A product appears once
-// (a-product-appears-once-per-restock).
+// owns suppliers (the-supplier-gets-its-own-service); a deleted or unknown one is NotFound, an archived one — or an
+// archived store — FailedPrecondition (a-supplier-and-its-store-can-be-archived: a NEW restock naming it is refused). A
+// product appears once (a-product-appears-once-per-restock).
 //
 // kind CREATE_BATCH raises a CREATED BATCH instead (the-selling-owner-creates-a-batch, restock_create_batch.go): the
 // selling Owner and up only, no account asked, each line's typed unit price, at ARRIVED by its creator — and no money
@@ -209,7 +210,7 @@ func productsOnce(items []*inventoryv1.RestockRequestItem) error {
 }
 
 // liveLineSuppliers asks supplier_service once per distinct supplier the lines name, and refuses the first that is
-// not live.
+// not live — archived or missing (supplierRefusal).
 func (s *Service) liveLineSuppliers(ctx context.Context, teamID uint64, items []*inventoryv1.RestockRequestItem) error {
 	asked := make(map[uint64]struct{}, len(items))
 
@@ -225,15 +226,30 @@ func (s *Service) liveLineSuppliers(ctx context.Context, teamID uint64, items []
 
 		asked[id] = struct{}{}
 
-		live, err := s.suppliers.SupplierIsLive(ctx, teamID, id)
+		state, err := s.suppliers.SupplierState(ctx, teamID, id)
 		if err != nil {
 			return err
 		}
 
-		if !live {
-			return errRestockSupplierMissing
+		err = supplierRefusal(state)
+		if err != nil {
+			return err
 		}
 	}
 
 	return nil
+}
+
+// supplierRefusal judges a supplier a line names ANEW — every line of a new restock, an edit's changed supplier: a live
+// one passes; an archived one is refused as archived (a-supplier-and-its-store-can-be-archived, *work in flight*); a
+// deleted or unknown one as missing.
+func supplierRefusal(state SupplierState) error {
+	switch state {
+	case SupplierLive:
+		return nil
+	case SupplierArchived:
+		return errRestockSupplierArchived
+	default:
+		return errRestockSupplierMissing
+	}
 }

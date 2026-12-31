@@ -25,6 +25,58 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Live or archived store (a-supplier-and-its-store-can-be-archived) — as SupplierStatus.
+type SupplierChannelStatus int32
+
+const (
+	// UNSPECIFIED means ACTIVE, and must keep meaning that: a store picker sends no status, and an archived store must
+	// never be picked.
+	SupplierChannelStatus_SUPPLIER_CHANNEL_STATUS_UNSPECIFIED SupplierChannelStatus = 0
+	SupplierChannelStatus_SUPPLIER_CHANNEL_STATUS_ACTIVE      SupplierChannelStatus = 1
+	SupplierChannelStatus_SUPPLIER_CHANNEL_STATUS_ARCHIVED    SupplierChannelStatus = 2
+)
+
+// Enum value maps for SupplierChannelStatus.
+var (
+	SupplierChannelStatus_name = map[int32]string{
+		0: "SUPPLIER_CHANNEL_STATUS_UNSPECIFIED",
+		1: "SUPPLIER_CHANNEL_STATUS_ACTIVE",
+		2: "SUPPLIER_CHANNEL_STATUS_ARCHIVED",
+	}
+	SupplierChannelStatus_value = map[string]int32{
+		"SUPPLIER_CHANNEL_STATUS_UNSPECIFIED": 0,
+		"SUPPLIER_CHANNEL_STATUS_ACTIVE":      1,
+		"SUPPLIER_CHANNEL_STATUS_ARCHIVED":    2,
+	}
+)
+
+func (x SupplierChannelStatus) Enum() *SupplierChannelStatus {
+	p := new(SupplierChannelStatus)
+	*p = x
+	return p
+}
+
+func (x SupplierChannelStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (SupplierChannelStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_warehouse_supplier_v1_supplier_channel_proto_enumTypes[0].Descriptor()
+}
+
+func (SupplierChannelStatus) Type() protoreflect.EnumType {
+	return &file_warehouse_supplier_v1_supplier_channel_proto_enumTypes[0]
+}
+
+func (x SupplierChannelStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use SupplierChannelStatus.Descriptor instead.
+func (SupplierChannelStatus) EnumDescriptor() ([]byte, []int) {
+	return file_warehouse_supplier_v1_supplier_channel_proto_rawDescGZIP(), []int{0}
+}
+
 type SupplierChannelListDataType int32
 
 const (
@@ -58,11 +110,11 @@ func (x SupplierChannelListDataType) String() string {
 }
 
 func (SupplierChannelListDataType) Descriptor() protoreflect.EnumDescriptor {
-	return file_warehouse_supplier_v1_supplier_channel_proto_enumTypes[0].Descriptor()
+	return file_warehouse_supplier_v1_supplier_channel_proto_enumTypes[1].Descriptor()
 }
 
 func (SupplierChannelListDataType) Type() protoreflect.EnumType {
-	return &file_warehouse_supplier_v1_supplier_channel_proto_enumTypes[0]
+	return &file_warehouse_supplier_v1_supplier_channel_proto_enumTypes[1]
 }
 
 func (x SupplierChannelListDataType) Number() protoreflect.EnumNumber {
@@ -71,7 +123,7 @@ func (x SupplierChannelListDataType) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SupplierChannelListDataType.Descriptor instead.
 func (SupplierChannelListDataType) EnumDescriptor() ([]byte, []int) {
-	return file_warehouse_supplier_v1_supplier_channel_proto_rawDescGZIP(), []int{0}
+	return file_warehouse_supplier_v1_supplier_channel_proto_rawDescGZIP(), []int{1}
 }
 
 type SupplierChannelRowSort int32
@@ -110,11 +162,11 @@ func (x SupplierChannelRowSort) String() string {
 }
 
 func (SupplierChannelRowSort) Descriptor() protoreflect.EnumDescriptor {
-	return file_warehouse_supplier_v1_supplier_channel_proto_enumTypes[1].Descriptor()
+	return file_warehouse_supplier_v1_supplier_channel_proto_enumTypes[2].Descriptor()
 }
 
 func (SupplierChannelRowSort) Type() protoreflect.EnumType {
-	return &file_warehouse_supplier_v1_supplier_channel_proto_enumTypes[1]
+	return &file_warehouse_supplier_v1_supplier_channel_proto_enumTypes[2]
 }
 
 func (x SupplierChannelRowSort) Number() protoreflect.EnumNumber {
@@ -123,7 +175,7 @@ func (x SupplierChannelRowSort) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SupplierChannelRowSort.Descriptor instead.
 func (SupplierChannelRowSort) EnumDescriptor() ([]byte, []int) {
-	return file_warehouse_supplier_v1_supplier_channel_proto_rawDescGZIP(), []int{1}
+	return file_warehouse_supplier_v1_supplier_channel_proto_rawDescGZIP(), []int{2}
 }
 
 type SupplierChannel struct {
@@ -137,7 +189,10 @@ type SupplierChannel struct {
 	Uri         string `protobuf:"bytes,5,opt,name=uri,proto3" json:"uri,omitempty"`
 	Description string `protobuf:"bytes,6,opt,name=description,proto3" json:"description,omitempty"`
 	// Soft-deleted. Only SupplierChannelByIds ever returns a deleted store.
-	Deleted       bool `protobuf:"varint,7,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	Deleted bool `protobuf:"varint,7,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	// Archived — the store's OWN flag (a-supplier-and-its-store-can-be-archived), never its supplier's: out of the store
+	// pickers and the Toko tab's live list; SupplierChannelByIds and the archive fold still return it.
+	Archived      bool `protobuf:"varint,8,opt,name=archived,proto3" json:"archived,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -217,6 +272,13 @@ func (x *SupplierChannel) GetDescription() string {
 func (x *SupplierChannel) GetDeleted() bool {
 	if x != nil {
 		return x.Deleted
+	}
+	return false
+}
+
+func (x *SupplierChannel) GetArchived() bool {
+	if x != nil {
+		return x.Archived
 	}
 	return false
 }
@@ -344,7 +406,8 @@ func (x *SupplierChannelListRequest) GetPage() *v11.CommonPagination {
 
 type SupplierChannelListFilter struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Any team's live supplier; a deleted or unknown one answers NotFound.
+	// Any team's not-deleted supplier — an ARCHIVED one too (its page's Toko tab still reads); a deleted or unknown one
+	// answers NotFound.
 	SupplierId uint64 `protobuf:"varint,1,opt,name=supplier_id,json=supplierId,proto3" json:"supplier_id,omitempty"`
 	// Matched against the store's name, link and description.
 	Q string `protobuf:"bytes,2,opt,name=q,proto3" json:"q,omitempty"`
@@ -354,7 +417,11 @@ type SupplierChannelListFilter struct {
 	// received at that warehouse — the batches inventory counts for the chip itself (on a shelf there now, minted by a
 	// restock there, or ever sold from there), so a chip and its tab never disagree. 0 = every warehouse. A warehouse role
 	// may name only its own building.
-	WarehouseId   uint64 `protobuf:"varint,4,opt,name=warehouse_id,json=warehouseId,proto3" json:"warehouse_id,omitempty"`
+	WarehouseId uint64 `protobuf:"varint,4,opt,name=warehouse_id,json=warehouseId,proto3" json:"warehouse_id,omitempty"`
+	// THE ARCHIVE (a-supplier-and-its-store-can-be-archived): unset reads ACTIVE — the live stores, as every store picker
+	// sends nothing; ARCHIVED is the Toko tab's and Kelola Toko's fold *Toko pemasok di arsip (n)*, n = page_info's total.
+	// SupplierChannelExport shares this filter, so its file follows it.
+	Status        SupplierChannelStatus `protobuf:"varint,5,opt,name=status,proto3,enum=warehouse.supplier.v1.SupplierChannelStatus" json:"status,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -417,11 +484,18 @@ func (x *SupplierChannelListFilter) GetWarehouseId() uint64 {
 	return 0
 }
 
+func (x *SupplierChannelListFilter) GetStatus() SupplierChannelStatus {
+	if x != nil {
+		return x.Status
+	}
+	return SupplierChannelStatus_SUPPLIER_CHANNEL_STATUS_UNSPECIFIED
+}
+
 // THE TOKO TAB AS A FILE — the tab's own filter and order (each-supplier-tab-exports-its-own-table).
 type SupplierChannelExportRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	TeamId uint64                 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
-	// The list's own filter — the search and the type.
+	// The list's own filter — the search, the type and the status (the archive fold's file holds its archived stores).
 	Filter *SupplierChannelListFilter `protobuf:"bytes,2,opt,name=filter,proto3" json:"filter,omitempty"`
 	// The list's own order; none = the newest store first, as the list.
 	Sort          *SupplierChannelListFilterSort `protobuf:"bytes,3,opt,name=sort,proto3" json:"sort,omitempty"`
@@ -1854,6 +1928,207 @@ func (*SupplierChannelDeleteResponse) Descriptor() ([]byte, []int) {
 	return file_warehouse_supplier_v1_supplier_channel_proto_rawDescGZIP(), []int{24}
 }
 
+// *Arsipkan* on a store (a-supplier-and-its-store-can-be-archived) — `archived = true` on a live (not deleted) store of a
+// not-deleted supplier of the caller's team. That supplier MAY be archived: its Toko tab is unchanged, its stores still
+// written. One already archived answers as archived again; another team's, a deleted or an unknown store answers
+// NotFound. Only the store's own flag moves — never its supplier's.
+type SupplierChannelArchiveRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TeamId        uint64                 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	ChannelId     uint64                 `protobuf:"varint,2,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SupplierChannelArchiveRequest) Reset() {
+	*x = SupplierChannelArchiveRequest{}
+	mi := &file_warehouse_supplier_v1_supplier_channel_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SupplierChannelArchiveRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SupplierChannelArchiveRequest) ProtoMessage() {}
+
+func (x *SupplierChannelArchiveRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_supplier_v1_supplier_channel_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SupplierChannelArchiveRequest.ProtoReflect.Descriptor instead.
+func (*SupplierChannelArchiveRequest) Descriptor() ([]byte, []int) {
+	return file_warehouse_supplier_v1_supplier_channel_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *SupplierChannelArchiveRequest) GetTeamId() uint64 {
+	if x != nil {
+		return x.TeamId
+	}
+	return 0
+}
+
+func (x *SupplierChannelArchiveRequest) GetChannelId() uint64 {
+	if x != nil {
+		return x.ChannelId
+	}
+	return 0
+}
+
+// The store after the write.
+type SupplierChannelArchiveResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Channel       *SupplierChannel       `protobuf:"bytes,1,opt,name=channel,proto3" json:"channel,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SupplierChannelArchiveResponse) Reset() {
+	*x = SupplierChannelArchiveResponse{}
+	mi := &file_warehouse_supplier_v1_supplier_channel_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SupplierChannelArchiveResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SupplierChannelArchiveResponse) ProtoMessage() {}
+
+func (x *SupplierChannelArchiveResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_supplier_v1_supplier_channel_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SupplierChannelArchiveResponse.ProtoReflect.Descriptor instead.
+func (*SupplierChannelArchiveResponse) Descriptor() ([]byte, []int) {
+	return file_warehouse_supplier_v1_supplier_channel_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *SupplierChannelArchiveResponse) GetChannel() *SupplierChannel {
+	if x != nil {
+		return x.Channel
+	}
+	return nil
+}
+
+// *Keluarkan dari Arsip* on a store — `archived = false` on an ARCHIVED, not deleted store of a not-deleted supplier of
+// the caller's team (an archived supplier's too). A live store, another team's, a deleted or an unknown one answers
+// NotFound.
+type SupplierChannelUnarchiveRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TeamId        uint64                 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	ChannelId     uint64                 `protobuf:"varint,2,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SupplierChannelUnarchiveRequest) Reset() {
+	*x = SupplierChannelUnarchiveRequest{}
+	mi := &file_warehouse_supplier_v1_supplier_channel_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SupplierChannelUnarchiveRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SupplierChannelUnarchiveRequest) ProtoMessage() {}
+
+func (x *SupplierChannelUnarchiveRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_supplier_v1_supplier_channel_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SupplierChannelUnarchiveRequest.ProtoReflect.Descriptor instead.
+func (*SupplierChannelUnarchiveRequest) Descriptor() ([]byte, []int) {
+	return file_warehouse_supplier_v1_supplier_channel_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *SupplierChannelUnarchiveRequest) GetTeamId() uint64 {
+	if x != nil {
+		return x.TeamId
+	}
+	return 0
+}
+
+func (x *SupplierChannelUnarchiveRequest) GetChannelId() uint64 {
+	if x != nil {
+		return x.ChannelId
+	}
+	return 0
+}
+
+// The store after the write.
+type SupplierChannelUnarchiveResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Channel       *SupplierChannel       `protobuf:"bytes,1,opt,name=channel,proto3" json:"channel,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SupplierChannelUnarchiveResponse) Reset() {
+	*x = SupplierChannelUnarchiveResponse{}
+	mi := &file_warehouse_supplier_v1_supplier_channel_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SupplierChannelUnarchiveResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SupplierChannelUnarchiveResponse) ProtoMessage() {}
+
+func (x *SupplierChannelUnarchiveResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_warehouse_supplier_v1_supplier_channel_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SupplierChannelUnarchiveResponse.ProtoReflect.Descriptor instead.
+func (*SupplierChannelUnarchiveResponse) Descriptor() ([]byte, []int) {
+	return file_warehouse_supplier_v1_supplier_channel_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *SupplierChannelUnarchiveResponse) GetChannel() *SupplierChannel {
+	if x != nil {
+		return x.Channel
+	}
+	return nil
+}
+
 type SupplierChannelByIdsRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	TeamId uint64                 `protobuf:"varint,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
@@ -1865,7 +2140,7 @@ type SupplierChannelByIdsRequest struct {
 
 func (x *SupplierChannelByIdsRequest) Reset() {
 	*x = SupplierChannelByIdsRequest{}
-	mi := &file_warehouse_supplier_v1_supplier_channel_proto_msgTypes[25]
+	mi := &file_warehouse_supplier_v1_supplier_channel_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1877,7 +2152,7 @@ func (x *SupplierChannelByIdsRequest) String() string {
 func (*SupplierChannelByIdsRequest) ProtoMessage() {}
 
 func (x *SupplierChannelByIdsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_supplier_v1_supplier_channel_proto_msgTypes[25]
+	mi := &file_warehouse_supplier_v1_supplier_channel_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1890,7 +2165,7 @@ func (x *SupplierChannelByIdsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SupplierChannelByIdsRequest.ProtoReflect.Descriptor instead.
 func (*SupplierChannelByIdsRequest) Descriptor() ([]byte, []int) {
-	return file_warehouse_supplier_v1_supplier_channel_proto_rawDescGZIP(), []int{25}
+	return file_warehouse_supplier_v1_supplier_channel_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *SupplierChannelByIdsRequest) GetTeamId() uint64 {
@@ -1917,7 +2192,7 @@ type SupplierChannelByIdsResponse struct {
 
 func (x *SupplierChannelByIdsResponse) Reset() {
 	*x = SupplierChannelByIdsResponse{}
-	mi := &file_warehouse_supplier_v1_supplier_channel_proto_msgTypes[26]
+	mi := &file_warehouse_supplier_v1_supplier_channel_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1929,7 +2204,7 @@ func (x *SupplierChannelByIdsResponse) String() string {
 func (*SupplierChannelByIdsResponse) ProtoMessage() {}
 
 func (x *SupplierChannelByIdsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_warehouse_supplier_v1_supplier_channel_proto_msgTypes[26]
+	mi := &file_warehouse_supplier_v1_supplier_channel_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1942,7 +2217,7 @@ func (x *SupplierChannelByIdsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SupplierChannelByIdsResponse.ProtoReflect.Descriptor instead.
 func (*SupplierChannelByIdsResponse) Descriptor() ([]byte, []int) {
-	return file_warehouse_supplier_v1_supplier_channel_proto_rawDescGZIP(), []int{26}
+	return file_warehouse_supplier_v1_supplier_channel_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *SupplierChannelByIdsResponse) GetChannels() map[uint64]*SupplierChannel {
@@ -1956,7 +2231,7 @@ var File_warehouse_supplier_v1_supplier_channel_proto protoreflect.FileDescripto
 
 const file_warehouse_supplier_v1_supplier_channel_proto_rawDesc = "" +
 	"\n" +
-	",warehouse/supplier/v1/supplier_channel.proto\x12\x15warehouse.supplier.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1ewarehouse/common/v1/list.proto\x1a\x1ewarehouse/common/v1/page.proto\x1a*warehouse/marketplace/v1/marketplace.proto\x1a!warehouse/role_base/v1/role.proto\"\xee\x01\n" +
+	",warehouse/supplier/v1/supplier_channel.proto\x12\x15warehouse.supplier.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1ewarehouse/common/v1/list.proto\x1a\x1ewarehouse/common/v1/page.proto\x1a*warehouse/marketplace/v1/marketplace.proto\x1a!warehouse/role_base/v1/role.proto\"\x8a\x02\n" +
 	"\x0fSupplierChannel\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1f\n" +
 	"\vsupplier_id\x18\x02 \x01(\x04R\n" +
@@ -1965,7 +2240,8 @@ const file_warehouse_supplier_v1_supplier_channel_proto_rawDesc = "" +
 	"\x04name\x18\x04 \x01(\tR\x04name\x12\x10\n" +
 	"\x03uri\x18\x05 \x01(\tR\x03uri\x12 \n" +
 	"\vdescription\x18\x06 \x01(\tR\vdescription\x12\x18\n" +
-	"\adeleted\x18\a \x01(\bR\adeleted\"X\n" +
+	"\adeleted\x18\a \x01(\bR\adeleted\x12\x1a\n" +
+	"\barchived\x18\b \x01(\bR\barchived\"X\n" +
 	"\x12SupplierChannelSet\x12B\n" +
 	"\bchannels\x18\x01 \x03(\v2&.warehouse.supplier.v1.SupplierChannelR\bchannels\"\x88\x03\n" +
 	"\x1aSupplierChannelListRequest\x12$\n" +
@@ -1975,13 +2251,14 @@ const file_warehouse_supplier_v1_supplier_channel_proto_rawDesc = "" +
 	"\fdata_request\x18\x04 \x03(\x0e22.warehouse.supplier.v1.SupplierChannelListDataTypeR\vdataRequest\x12A\n" +
 	"\x04page\x18\x05 \x01(\v2%.warehouse.common.v1.CommonPaginationB\x06\xbaH\x03\xc8\x01\x01R\x04page:\x0e\x92\xb5\x18\n" +
 	"\n" +
-	"\b\x01\x02\x03\x04\x05\x06\t\b\"\xd3\x01\n" +
+	"\b\x01\x02\x03\x04\x05\x06\t\b\"\xa3\x02\n" +
 	"\x19SupplierChannelListFilter\x12(\n" +
 	"\vsupplier_id\x18\x01 \x01(\x04B\a\xbaH\x042\x02 \x00R\n" +
 	"supplierId\x12\x15\n" +
 	"\x01q\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x18dR\x01q\x12R\n" +
 	"\fchannel_type\x18\x03 \x01(\x0e2%.warehouse.marketplace.v1.MarketplaceB\b\xbaH\x05\x82\x01\x02\x10\x01R\vchannelType\x12!\n" +
-	"\fwarehouse_id\x18\x04 \x01(\x04R\vwarehouseId\"\xed\x01\n" +
+	"\fwarehouse_id\x18\x04 \x01(\x04R\vwarehouseId\x12N\n" +
+	"\x06status\x18\x05 \x01(\x0e2,.warehouse.supplier.v1.SupplierChannelStatusB\b\xbaH\x05\x82\x01\x02\x10\x01R\x06status\"\xed\x01\n" +
 	"\x1cSupplierChannelExportRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12P\n" +
 	"\x06filter\x18\x02 \x01(\v20.warehouse.supplier.v1.SupplierChannelListFilterB\x06\xbaH\x03\xc8\x01\x01R\x06filter\x12H\n" +
@@ -2069,7 +2346,7 @@ const file_warehouse_supplier_v1_supplier_channel_proto_rawDesc = "" +
 	"\x1bSupplierChannelListResponse\x12L\n" +
 	"\x05items\x18\x01 \x03(\v26.warehouse.supplier.v1.SupplierChannelListResponseItemR\x05items\x12\x10\n" +
 	"\x03ids\x18\x02 \x03(\x04R\x03ids\x12:\n" +
-	"\tpage_info\x18\x03 \x01(\v2\x1d.warehouse.common.v1.PageInfoR\bpageInfo\"\xb8\x02\n" +
+	"\tpage_info\x18\x03 \x01(\v2\x1d.warehouse.common.v1.PageInfoR\bpageInfo\"\xba\x02\n" +
 	"\x1cSupplierChannelCreateRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12(\n" +
 	"\vsupplier_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\n" +
@@ -2079,11 +2356,10 @@ const file_warehouse_supplier_v1_supplier_channel_proto_rawDesc = "" +
 	"\x04name\x18\x04 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\xc8\x01R\x04name\x12\x1a\n" +
 	"\x03uri\x18\x05 \x01(\tB\b\xbaH\x05r\x03\x18\xf4\x03R\x03uri\x12*\n" +
-	"\vdescription\x18\x06 \x01(\tB\b\xbaH\x05r\x03\x18\xf4\x03R\vdescription:\n" +
-	"\x92\xb5\x18\x06\n" +
-	"\x04\x01\x02\x03\x04\"a\n" +
+	"\vdescription\x18\x06 \x01(\tB\b\xbaH\x05r\x03\x18\xf4\x03R\vdescription:\f\x92\xb5\x18\b\n" +
+	"\x04\x01\x02\x03\x04(\x01\"a\n" +
 	"\x1dSupplierChannelCreateResponse\x12@\n" +
-	"\achannel\x18\x01 \x01(\v2&.warehouse.supplier.v1.SupplierChannelR\achannel\"\xfc\x02\n" +
+	"\achannel\x18\x01 \x01(\v2&.warehouse.supplier.v1.SupplierChannelR\achannel\"\xfe\x02\n" +
 	"\x1cSupplierChannelUpdateRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12&\n" +
 	"\n" +
@@ -2093,22 +2369,34 @@ const file_warehouse_supplier_v1_supplier_channel_proto_rawDesc = "" +
 	"\x04name\x18\x04 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\xc8\x01H\x01R\x04name\x88\x01\x01\x12\x1f\n" +
 	"\x03uri\x18\x05 \x01(\tB\b\xbaH\x05r\x03\x18\xf4\x03H\x02R\x03uri\x88\x01\x01\x12/\n" +
-	"\vdescription\x18\x06 \x01(\tB\b\xbaH\x05r\x03\x18\xf4\x03H\x03R\vdescription\x88\x01\x01:\n" +
-	"\x92\xb5\x18\x06\n" +
-	"\x04\x01\x02\x03\x04B\x0f\n" +
+	"\vdescription\x18\x06 \x01(\tB\b\xbaH\x05r\x03\x18\xf4\x03H\x03R\vdescription\x88\x01\x01:\f\x92\xb5\x18\b\n" +
+	"\x04\x01\x02\x03\x04(\x01B\x0f\n" +
 	"\r_channel_typeB\a\n" +
 	"\x05_nameB\x06\n" +
 	"\x04_uriB\x0e\n" +
 	"\f_description\"a\n" +
 	"\x1dSupplierChannelUpdateResponse\x12@\n" +
-	"\achannel\x18\x01 \x01(\v2&.warehouse.supplier.v1.SupplierChannelR\achannel\"x\n" +
+	"\achannel\x18\x01 \x01(\v2&.warehouse.supplier.v1.SupplierChannelR\achannel\"z\n" +
 	"\x1cSupplierChannelDeleteRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12&\n" +
 	"\n" +
-	"channel_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\tchannelId:\n" +
-	"\x92\xb5\x18\x06\n" +
-	"\x04\x01\x02\x03\x04\"\x1f\n" +
-	"\x1dSupplierChannelDeleteResponse\"r\n" +
+	"channel_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\tchannelId:\f\x92\xb5\x18\b\n" +
+	"\x04\x01\x02\x03\x04(\x01\"\x1f\n" +
+	"\x1dSupplierChannelDeleteResponse\"{\n" +
+	"\x1dSupplierChannelArchiveRequest\x12$\n" +
+	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12&\n" +
+	"\n" +
+	"channel_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\tchannelId:\f\x92\xb5\x18\b\n" +
+	"\x04\x01\x02\x03\x04(\x01\"b\n" +
+	"\x1eSupplierChannelArchiveResponse\x12@\n" +
+	"\achannel\x18\x01 \x01(\v2&.warehouse.supplier.v1.SupplierChannelR\achannel\"}\n" +
+	"\x1fSupplierChannelUnarchiveRequest\x12$\n" +
+	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12&\n" +
+	"\n" +
+	"channel_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\tchannelId:\f\x92\xb5\x18\b\n" +
+	"\x04\x01\x02\x03\x04(\x01\"d\n" +
+	" SupplierChannelUnarchiveResponse\x12@\n" +
+	"\achannel\x18\x01 \x01(\v2&.warehouse.supplier.v1.SupplierChannelR\achannel\"r\n" +
 	"\x1bSupplierChannelByIdsRequest\x12$\n" +
 	"\ateam_id\x18\x01 \x01(\x04B\v\xbaH\x042\x02 \x00\x90\xb5\x18\x01R\x06teamId\x12\x1d\n" +
 	"\x03ids\x18\x02 \x03(\x04B\v\xbaH\b\x92\x01\x05\b\x01\x10\xc8\x01R\x03ids:\x0e\x92\xb5\x18\n" +
@@ -2118,7 +2406,11 @@ const file_warehouse_supplier_v1_supplier_channel_proto_rawDesc = "" +
 	"\bchannels\x18\x01 \x03(\v2A.warehouse.supplier.v1.SupplierChannelByIdsResponse.ChannelsEntryR\bchannels\x1ac\n" +
 	"\rChannelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\x04R\x03key\x12<\n" +
-	"\x05value\x18\x02 \x01(\v2&.warehouse.supplier.v1.SupplierChannelR\x05value:\x028\x01*\xb1\x01\n" +
+	"\x05value\x18\x02 \x01(\v2&.warehouse.supplier.v1.SupplierChannelR\x05value:\x028\x01*\x8a\x01\n" +
+	"\x15SupplierChannelStatus\x12'\n" +
+	"#SUPPLIER_CHANNEL_STATUS_UNSPECIFIED\x10\x00\x12\"\n" +
+	"\x1eSUPPLIER_CHANNEL_STATUS_ACTIVE\x10\x01\x12$\n" +
+	" SUPPLIER_CHANNEL_STATUS_ARCHIVED\x10\x02*\xb1\x01\n" +
 	"\x1bSupplierChannelListDataType\x12/\n" +
 	"+SUPPLIER_CHANNEL_LIST_DATA_TYPE_UNSPECIFIED\x10\x00\x12+\n" +
 	"'SUPPLIER_CHANNEL_LIST_DATA_TYPE_GENERAL\x10\x01\x124\n" +
@@ -2127,12 +2419,15 @@ const file_warehouse_supplier_v1_supplier_channel_proto_rawDesc = "" +
 	"%SUPPLIER_CHANNEL_ROW_SORT_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cSUPPLIER_CHANNEL_ROW_SORT_ID\x10\x01\x12\"\n" +
 	"\x1eSUPPLIER_CHANNEL_ROW_SORT_NAME\x10\x02\x12*\n" +
-	"&SUPPLIER_CHANNEL_ROW_SORT_CHANNEL_TYPE\x10\x032\xc4\b\n" +
+	"&SUPPLIER_CHANNEL_ROW_SORT_CHANNEL_TYPE\x10\x032\xda\n" +
+	"\n" +
 	"\x16SupplierChannelService\x12\x81\x01\n" +
 	"\x13SupplierChannelList\x121.warehouse.supplier.v1.SupplierChannelListRequest\x1a2.warehouse.supplier.v1.SupplierChannelListResponse\"\x03\x90\x02\x01\x12\x82\x01\n" +
 	"\x15SupplierChannelCreate\x123.warehouse.supplier.v1.SupplierChannelCreateRequest\x1a4.warehouse.supplier.v1.SupplierChannelCreateResponse\x12\x82\x01\n" +
 	"\x15SupplierChannelUpdate\x123.warehouse.supplier.v1.SupplierChannelUpdateRequest\x1a4.warehouse.supplier.v1.SupplierChannelUpdateResponse\x12\x82\x01\n" +
-	"\x15SupplierChannelDelete\x123.warehouse.supplier.v1.SupplierChannelDeleteRequest\x1a4.warehouse.supplier.v1.SupplierChannelDeleteResponse\x12\x84\x01\n" +
+	"\x15SupplierChannelDelete\x123.warehouse.supplier.v1.SupplierChannelDeleteRequest\x1a4.warehouse.supplier.v1.SupplierChannelDeleteResponse\x12\x85\x01\n" +
+	"\x16SupplierChannelArchive\x124.warehouse.supplier.v1.SupplierChannelArchiveRequest\x1a5.warehouse.supplier.v1.SupplierChannelArchiveResponse\x12\x8b\x01\n" +
+	"\x18SupplierChannelUnarchive\x126.warehouse.supplier.v1.SupplierChannelUnarchiveRequest\x1a7.warehouse.supplier.v1.SupplierChannelUnarchiveResponse\x12\x84\x01\n" +
 	"\x15SupplierChannelExport\x123.warehouse.supplier.v1.SupplierChannelExportRequest\x1a4.warehouse.supplier.v1.SupplierChannelExportResponse0\x01\x12\x81\x01\n" +
 	"\x13SupplierProductList\x121.warehouse.supplier.v1.SupplierProductListRequest\x1a2.warehouse.supplier.v1.SupplierProductListResponse\"\x03\x90\x02\x01\x12\x84\x01\n" +
 	"\x15SupplierProductExport\x123.warehouse.supplier.v1.SupplierProductExportRequest\x1a4.warehouse.supplier.v1.SupplierProductExportResponse0\x01\x12\x84\x01\n" +
@@ -2150,104 +2445,116 @@ func file_warehouse_supplier_v1_supplier_channel_proto_rawDescGZIP() []byte {
 	return file_warehouse_supplier_v1_supplier_channel_proto_rawDescData
 }
 
-var file_warehouse_supplier_v1_supplier_channel_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_warehouse_supplier_v1_supplier_channel_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
+var file_warehouse_supplier_v1_supplier_channel_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_warehouse_supplier_v1_supplier_channel_proto_msgTypes = make([]protoimpl.MessageInfo, 34)
 var file_warehouse_supplier_v1_supplier_channel_proto_goTypes = []any{
-	(SupplierChannelListDataType)(0),        // 0: warehouse.supplier.v1.SupplierChannelListDataType
-	(SupplierChannelRowSort)(0),             // 1: warehouse.supplier.v1.SupplierChannelRowSort
-	(*SupplierChannel)(nil),                 // 2: warehouse.supplier.v1.SupplierChannel
-	(*SupplierChannelSet)(nil),              // 3: warehouse.supplier.v1.SupplierChannelSet
-	(*SupplierChannelListRequest)(nil),      // 4: warehouse.supplier.v1.SupplierChannelListRequest
-	(*SupplierChannelListFilter)(nil),       // 5: warehouse.supplier.v1.SupplierChannelListFilter
-	(*SupplierChannelExportRequest)(nil),    // 6: warehouse.supplier.v1.SupplierChannelExportRequest
-	(*SupplierChannelExportResponse)(nil),   // 7: warehouse.supplier.v1.SupplierChannelExportResponse
-	(*SupplierProductListRequest)(nil),      // 8: warehouse.supplier.v1.SupplierProductListRequest
-	(*SupplierProductListFilter)(nil),       // 9: warehouse.supplier.v1.SupplierProductListFilter
-	(*SupplierProduct)(nil),                 // 10: warehouse.supplier.v1.SupplierProduct
-	(*SupplierProductFigures)(nil),          // 11: warehouse.supplier.v1.SupplierProductFigures
-	(*SupplierProductMapItem)(nil),          // 12: warehouse.supplier.v1.SupplierProductMapItem
-	(*SupplierProductListResponseItem)(nil), // 13: warehouse.supplier.v1.SupplierProductListResponseItem
-	(*SupplierProductListResponse)(nil),     // 14: warehouse.supplier.v1.SupplierProductListResponse
-	(*SupplierProductExportRequest)(nil),    // 15: warehouse.supplier.v1.SupplierProductExportRequest
-	(*SupplierProductExportResponse)(nil),   // 16: warehouse.supplier.v1.SupplierProductExportResponse
-	(*SupplierChannelListFilterSort)(nil),   // 17: warehouse.supplier.v1.SupplierChannelListFilterSort
-	(*SupplierChannelMapItem)(nil),          // 18: warehouse.supplier.v1.SupplierChannelMapItem
-	(*SupplierChannelListResponseItem)(nil), // 19: warehouse.supplier.v1.SupplierChannelListResponseItem
-	(*SupplierChannelListResponse)(nil),     // 20: warehouse.supplier.v1.SupplierChannelListResponse
-	(*SupplierChannelCreateRequest)(nil),    // 21: warehouse.supplier.v1.SupplierChannelCreateRequest
-	(*SupplierChannelCreateResponse)(nil),   // 22: warehouse.supplier.v1.SupplierChannelCreateResponse
-	(*SupplierChannelUpdateRequest)(nil),    // 23: warehouse.supplier.v1.SupplierChannelUpdateRequest
-	(*SupplierChannelUpdateResponse)(nil),   // 24: warehouse.supplier.v1.SupplierChannelUpdateResponse
-	(*SupplierChannelDeleteRequest)(nil),    // 25: warehouse.supplier.v1.SupplierChannelDeleteRequest
-	(*SupplierChannelDeleteResponse)(nil),   // 26: warehouse.supplier.v1.SupplierChannelDeleteResponse
-	(*SupplierChannelByIdsRequest)(nil),     // 27: warehouse.supplier.v1.SupplierChannelByIdsRequest
-	(*SupplierChannelByIdsResponse)(nil),    // 28: warehouse.supplier.v1.SupplierChannelByIdsResponse
-	nil,                                     // 29: warehouse.supplier.v1.SupplierProductMapItem.MapDataEntry
-	nil,                                     // 30: warehouse.supplier.v1.SupplierChannelMapItem.MapDataEntry
-	nil,                                     // 31: warehouse.supplier.v1.SupplierChannelByIdsResponse.ChannelsEntry
-	(v1.Marketplace)(0),                     // 32: warehouse.marketplace.v1.Marketplace
-	(*v11.CommonPagination)(nil),            // 33: warehouse.common.v1.CommonPagination
-	(*v11.PageInfo)(nil),                    // 34: warehouse.common.v1.PageInfo
-	(v11.CommonSortType)(0),                 // 35: warehouse.common.v1.CommonSortType
-	(v11.GeneralSort)(0),                    // 36: warehouse.common.v1.GeneralSort
-	(*v11.GeneralMapItem)(nil),              // 37: warehouse.common.v1.GeneralMapItem
+	(SupplierChannelStatus)(0),               // 0: warehouse.supplier.v1.SupplierChannelStatus
+	(SupplierChannelListDataType)(0),         // 1: warehouse.supplier.v1.SupplierChannelListDataType
+	(SupplierChannelRowSort)(0),              // 2: warehouse.supplier.v1.SupplierChannelRowSort
+	(*SupplierChannel)(nil),                  // 3: warehouse.supplier.v1.SupplierChannel
+	(*SupplierChannelSet)(nil),               // 4: warehouse.supplier.v1.SupplierChannelSet
+	(*SupplierChannelListRequest)(nil),       // 5: warehouse.supplier.v1.SupplierChannelListRequest
+	(*SupplierChannelListFilter)(nil),        // 6: warehouse.supplier.v1.SupplierChannelListFilter
+	(*SupplierChannelExportRequest)(nil),     // 7: warehouse.supplier.v1.SupplierChannelExportRequest
+	(*SupplierChannelExportResponse)(nil),    // 8: warehouse.supplier.v1.SupplierChannelExportResponse
+	(*SupplierProductListRequest)(nil),       // 9: warehouse.supplier.v1.SupplierProductListRequest
+	(*SupplierProductListFilter)(nil),        // 10: warehouse.supplier.v1.SupplierProductListFilter
+	(*SupplierProduct)(nil),                  // 11: warehouse.supplier.v1.SupplierProduct
+	(*SupplierProductFigures)(nil),           // 12: warehouse.supplier.v1.SupplierProductFigures
+	(*SupplierProductMapItem)(nil),           // 13: warehouse.supplier.v1.SupplierProductMapItem
+	(*SupplierProductListResponseItem)(nil),  // 14: warehouse.supplier.v1.SupplierProductListResponseItem
+	(*SupplierProductListResponse)(nil),      // 15: warehouse.supplier.v1.SupplierProductListResponse
+	(*SupplierProductExportRequest)(nil),     // 16: warehouse.supplier.v1.SupplierProductExportRequest
+	(*SupplierProductExportResponse)(nil),    // 17: warehouse.supplier.v1.SupplierProductExportResponse
+	(*SupplierChannelListFilterSort)(nil),    // 18: warehouse.supplier.v1.SupplierChannelListFilterSort
+	(*SupplierChannelMapItem)(nil),           // 19: warehouse.supplier.v1.SupplierChannelMapItem
+	(*SupplierChannelListResponseItem)(nil),  // 20: warehouse.supplier.v1.SupplierChannelListResponseItem
+	(*SupplierChannelListResponse)(nil),      // 21: warehouse.supplier.v1.SupplierChannelListResponse
+	(*SupplierChannelCreateRequest)(nil),     // 22: warehouse.supplier.v1.SupplierChannelCreateRequest
+	(*SupplierChannelCreateResponse)(nil),    // 23: warehouse.supplier.v1.SupplierChannelCreateResponse
+	(*SupplierChannelUpdateRequest)(nil),     // 24: warehouse.supplier.v1.SupplierChannelUpdateRequest
+	(*SupplierChannelUpdateResponse)(nil),    // 25: warehouse.supplier.v1.SupplierChannelUpdateResponse
+	(*SupplierChannelDeleteRequest)(nil),     // 26: warehouse.supplier.v1.SupplierChannelDeleteRequest
+	(*SupplierChannelDeleteResponse)(nil),    // 27: warehouse.supplier.v1.SupplierChannelDeleteResponse
+	(*SupplierChannelArchiveRequest)(nil),    // 28: warehouse.supplier.v1.SupplierChannelArchiveRequest
+	(*SupplierChannelArchiveResponse)(nil),   // 29: warehouse.supplier.v1.SupplierChannelArchiveResponse
+	(*SupplierChannelUnarchiveRequest)(nil),  // 30: warehouse.supplier.v1.SupplierChannelUnarchiveRequest
+	(*SupplierChannelUnarchiveResponse)(nil), // 31: warehouse.supplier.v1.SupplierChannelUnarchiveResponse
+	(*SupplierChannelByIdsRequest)(nil),      // 32: warehouse.supplier.v1.SupplierChannelByIdsRequest
+	(*SupplierChannelByIdsResponse)(nil),     // 33: warehouse.supplier.v1.SupplierChannelByIdsResponse
+	nil,                                      // 34: warehouse.supplier.v1.SupplierProductMapItem.MapDataEntry
+	nil,                                      // 35: warehouse.supplier.v1.SupplierChannelMapItem.MapDataEntry
+	nil,                                      // 36: warehouse.supplier.v1.SupplierChannelByIdsResponse.ChannelsEntry
+	(v1.Marketplace)(0),                      // 37: warehouse.marketplace.v1.Marketplace
+	(*v11.CommonPagination)(nil),             // 38: warehouse.common.v1.CommonPagination
+	(*v11.PageInfo)(nil),                     // 39: warehouse.common.v1.PageInfo
+	(v11.CommonSortType)(0),                  // 40: warehouse.common.v1.CommonSortType
+	(v11.GeneralSort)(0),                     // 41: warehouse.common.v1.GeneralSort
+	(*v11.GeneralMapItem)(nil),               // 42: warehouse.common.v1.GeneralMapItem
 }
 var file_warehouse_supplier_v1_supplier_channel_proto_depIdxs = []int32{
-	32, // 0: warehouse.supplier.v1.SupplierChannel.channel_type:type_name -> warehouse.marketplace.v1.Marketplace
-	2,  // 1: warehouse.supplier.v1.SupplierChannelSet.channels:type_name -> warehouse.supplier.v1.SupplierChannel
-	5,  // 2: warehouse.supplier.v1.SupplierChannelListRequest.filter:type_name -> warehouse.supplier.v1.SupplierChannelListFilter
-	17, // 3: warehouse.supplier.v1.SupplierChannelListRequest.sort:type_name -> warehouse.supplier.v1.SupplierChannelListFilterSort
-	0,  // 4: warehouse.supplier.v1.SupplierChannelListRequest.data_request:type_name -> warehouse.supplier.v1.SupplierChannelListDataType
-	33, // 5: warehouse.supplier.v1.SupplierChannelListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	32, // 6: warehouse.supplier.v1.SupplierChannelListFilter.channel_type:type_name -> warehouse.marketplace.v1.Marketplace
-	5,  // 7: warehouse.supplier.v1.SupplierChannelExportRequest.filter:type_name -> warehouse.supplier.v1.SupplierChannelListFilter
-	17, // 8: warehouse.supplier.v1.SupplierChannelExportRequest.sort:type_name -> warehouse.supplier.v1.SupplierChannelListFilterSort
-	9,  // 9: warehouse.supplier.v1.SupplierProductListRequest.filter:type_name -> warehouse.supplier.v1.SupplierProductListFilter
-	33, // 10: warehouse.supplier.v1.SupplierProductListRequest.page:type_name -> warehouse.common.v1.CommonPagination
-	32, // 11: warehouse.supplier.v1.SupplierProduct.channel_type:type_name -> warehouse.marketplace.v1.Marketplace
-	11, // 12: warehouse.supplier.v1.SupplierProduct.figures:type_name -> warehouse.supplier.v1.SupplierProductFigures
-	29, // 13: warehouse.supplier.v1.SupplierProductMapItem.map_data:type_name -> warehouse.supplier.v1.SupplierProductMapItem.MapDataEntry
-	12, // 14: warehouse.supplier.v1.SupplierProductListResponseItem.product:type_name -> warehouse.supplier.v1.SupplierProductMapItem
-	13, // 15: warehouse.supplier.v1.SupplierProductListResponse.items:type_name -> warehouse.supplier.v1.SupplierProductListResponseItem
-	34, // 16: warehouse.supplier.v1.SupplierProductListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	9,  // 17: warehouse.supplier.v1.SupplierProductExportRequest.filter:type_name -> warehouse.supplier.v1.SupplierProductListFilter
-	35, // 18: warehouse.supplier.v1.SupplierChannelListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
-	36, // 19: warehouse.supplier.v1.SupplierChannelListFilterSort.general:type_name -> warehouse.common.v1.GeneralSort
-	1,  // 20: warehouse.supplier.v1.SupplierChannelListFilterSort.channel:type_name -> warehouse.supplier.v1.SupplierChannelRowSort
-	30, // 21: warehouse.supplier.v1.SupplierChannelMapItem.map_data:type_name -> warehouse.supplier.v1.SupplierChannelMapItem.MapDataEntry
-	37, // 22: warehouse.supplier.v1.SupplierChannelListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
-	18, // 23: warehouse.supplier.v1.SupplierChannelListResponseItem.supplier_channel:type_name -> warehouse.supplier.v1.SupplierChannelMapItem
-	19, // 24: warehouse.supplier.v1.SupplierChannelListResponse.items:type_name -> warehouse.supplier.v1.SupplierChannelListResponseItem
-	34, // 25: warehouse.supplier.v1.SupplierChannelListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
-	32, // 26: warehouse.supplier.v1.SupplierChannelCreateRequest.channel_type:type_name -> warehouse.marketplace.v1.Marketplace
-	2,  // 27: warehouse.supplier.v1.SupplierChannelCreateResponse.channel:type_name -> warehouse.supplier.v1.SupplierChannel
-	32, // 28: warehouse.supplier.v1.SupplierChannelUpdateRequest.channel_type:type_name -> warehouse.marketplace.v1.Marketplace
-	2,  // 29: warehouse.supplier.v1.SupplierChannelUpdateResponse.channel:type_name -> warehouse.supplier.v1.SupplierChannel
-	31, // 30: warehouse.supplier.v1.SupplierChannelByIdsResponse.channels:type_name -> warehouse.supplier.v1.SupplierChannelByIdsResponse.ChannelsEntry
-	10, // 31: warehouse.supplier.v1.SupplierProductMapItem.MapDataEntry.value:type_name -> warehouse.supplier.v1.SupplierProduct
-	2,  // 32: warehouse.supplier.v1.SupplierChannelMapItem.MapDataEntry.value:type_name -> warehouse.supplier.v1.SupplierChannel
-	2,  // 33: warehouse.supplier.v1.SupplierChannelByIdsResponse.ChannelsEntry.value:type_name -> warehouse.supplier.v1.SupplierChannel
-	4,  // 34: warehouse.supplier.v1.SupplierChannelService.SupplierChannelList:input_type -> warehouse.supplier.v1.SupplierChannelListRequest
-	21, // 35: warehouse.supplier.v1.SupplierChannelService.SupplierChannelCreate:input_type -> warehouse.supplier.v1.SupplierChannelCreateRequest
-	23, // 36: warehouse.supplier.v1.SupplierChannelService.SupplierChannelUpdate:input_type -> warehouse.supplier.v1.SupplierChannelUpdateRequest
-	25, // 37: warehouse.supplier.v1.SupplierChannelService.SupplierChannelDelete:input_type -> warehouse.supplier.v1.SupplierChannelDeleteRequest
-	6,  // 38: warehouse.supplier.v1.SupplierChannelService.SupplierChannelExport:input_type -> warehouse.supplier.v1.SupplierChannelExportRequest
-	8,  // 39: warehouse.supplier.v1.SupplierChannelService.SupplierProductList:input_type -> warehouse.supplier.v1.SupplierProductListRequest
-	15, // 40: warehouse.supplier.v1.SupplierChannelService.SupplierProductExport:input_type -> warehouse.supplier.v1.SupplierProductExportRequest
-	27, // 41: warehouse.supplier.v1.SupplierChannelService.SupplierChannelByIds:input_type -> warehouse.supplier.v1.SupplierChannelByIdsRequest
-	20, // 42: warehouse.supplier.v1.SupplierChannelService.SupplierChannelList:output_type -> warehouse.supplier.v1.SupplierChannelListResponse
-	22, // 43: warehouse.supplier.v1.SupplierChannelService.SupplierChannelCreate:output_type -> warehouse.supplier.v1.SupplierChannelCreateResponse
-	24, // 44: warehouse.supplier.v1.SupplierChannelService.SupplierChannelUpdate:output_type -> warehouse.supplier.v1.SupplierChannelUpdateResponse
-	26, // 45: warehouse.supplier.v1.SupplierChannelService.SupplierChannelDelete:output_type -> warehouse.supplier.v1.SupplierChannelDeleteResponse
-	7,  // 46: warehouse.supplier.v1.SupplierChannelService.SupplierChannelExport:output_type -> warehouse.supplier.v1.SupplierChannelExportResponse
-	14, // 47: warehouse.supplier.v1.SupplierChannelService.SupplierProductList:output_type -> warehouse.supplier.v1.SupplierProductListResponse
-	16, // 48: warehouse.supplier.v1.SupplierChannelService.SupplierProductExport:output_type -> warehouse.supplier.v1.SupplierProductExportResponse
-	28, // 49: warehouse.supplier.v1.SupplierChannelService.SupplierChannelByIds:output_type -> warehouse.supplier.v1.SupplierChannelByIdsResponse
-	42, // [42:50] is the sub-list for method output_type
-	34, // [34:42] is the sub-list for method input_type
-	34, // [34:34] is the sub-list for extension type_name
-	34, // [34:34] is the sub-list for extension extendee
-	0,  // [0:34] is the sub-list for field type_name
+	37, // 0: warehouse.supplier.v1.SupplierChannel.channel_type:type_name -> warehouse.marketplace.v1.Marketplace
+	3,  // 1: warehouse.supplier.v1.SupplierChannelSet.channels:type_name -> warehouse.supplier.v1.SupplierChannel
+	6,  // 2: warehouse.supplier.v1.SupplierChannelListRequest.filter:type_name -> warehouse.supplier.v1.SupplierChannelListFilter
+	18, // 3: warehouse.supplier.v1.SupplierChannelListRequest.sort:type_name -> warehouse.supplier.v1.SupplierChannelListFilterSort
+	1,  // 4: warehouse.supplier.v1.SupplierChannelListRequest.data_request:type_name -> warehouse.supplier.v1.SupplierChannelListDataType
+	38, // 5: warehouse.supplier.v1.SupplierChannelListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	37, // 6: warehouse.supplier.v1.SupplierChannelListFilter.channel_type:type_name -> warehouse.marketplace.v1.Marketplace
+	0,  // 7: warehouse.supplier.v1.SupplierChannelListFilter.status:type_name -> warehouse.supplier.v1.SupplierChannelStatus
+	6,  // 8: warehouse.supplier.v1.SupplierChannelExportRequest.filter:type_name -> warehouse.supplier.v1.SupplierChannelListFilter
+	18, // 9: warehouse.supplier.v1.SupplierChannelExportRequest.sort:type_name -> warehouse.supplier.v1.SupplierChannelListFilterSort
+	10, // 10: warehouse.supplier.v1.SupplierProductListRequest.filter:type_name -> warehouse.supplier.v1.SupplierProductListFilter
+	38, // 11: warehouse.supplier.v1.SupplierProductListRequest.page:type_name -> warehouse.common.v1.CommonPagination
+	37, // 12: warehouse.supplier.v1.SupplierProduct.channel_type:type_name -> warehouse.marketplace.v1.Marketplace
+	12, // 13: warehouse.supplier.v1.SupplierProduct.figures:type_name -> warehouse.supplier.v1.SupplierProductFigures
+	34, // 14: warehouse.supplier.v1.SupplierProductMapItem.map_data:type_name -> warehouse.supplier.v1.SupplierProductMapItem.MapDataEntry
+	13, // 15: warehouse.supplier.v1.SupplierProductListResponseItem.product:type_name -> warehouse.supplier.v1.SupplierProductMapItem
+	14, // 16: warehouse.supplier.v1.SupplierProductListResponse.items:type_name -> warehouse.supplier.v1.SupplierProductListResponseItem
+	39, // 17: warehouse.supplier.v1.SupplierProductListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	10, // 18: warehouse.supplier.v1.SupplierProductExportRequest.filter:type_name -> warehouse.supplier.v1.SupplierProductListFilter
+	40, // 19: warehouse.supplier.v1.SupplierChannelListFilterSort.sort_type:type_name -> warehouse.common.v1.CommonSortType
+	41, // 20: warehouse.supplier.v1.SupplierChannelListFilterSort.general:type_name -> warehouse.common.v1.GeneralSort
+	2,  // 21: warehouse.supplier.v1.SupplierChannelListFilterSort.channel:type_name -> warehouse.supplier.v1.SupplierChannelRowSort
+	35, // 22: warehouse.supplier.v1.SupplierChannelMapItem.map_data:type_name -> warehouse.supplier.v1.SupplierChannelMapItem.MapDataEntry
+	42, // 23: warehouse.supplier.v1.SupplierChannelListResponseItem.general:type_name -> warehouse.common.v1.GeneralMapItem
+	19, // 24: warehouse.supplier.v1.SupplierChannelListResponseItem.supplier_channel:type_name -> warehouse.supplier.v1.SupplierChannelMapItem
+	20, // 25: warehouse.supplier.v1.SupplierChannelListResponse.items:type_name -> warehouse.supplier.v1.SupplierChannelListResponseItem
+	39, // 26: warehouse.supplier.v1.SupplierChannelListResponse.page_info:type_name -> warehouse.common.v1.PageInfo
+	37, // 27: warehouse.supplier.v1.SupplierChannelCreateRequest.channel_type:type_name -> warehouse.marketplace.v1.Marketplace
+	3,  // 28: warehouse.supplier.v1.SupplierChannelCreateResponse.channel:type_name -> warehouse.supplier.v1.SupplierChannel
+	37, // 29: warehouse.supplier.v1.SupplierChannelUpdateRequest.channel_type:type_name -> warehouse.marketplace.v1.Marketplace
+	3,  // 30: warehouse.supplier.v1.SupplierChannelUpdateResponse.channel:type_name -> warehouse.supplier.v1.SupplierChannel
+	3,  // 31: warehouse.supplier.v1.SupplierChannelArchiveResponse.channel:type_name -> warehouse.supplier.v1.SupplierChannel
+	3,  // 32: warehouse.supplier.v1.SupplierChannelUnarchiveResponse.channel:type_name -> warehouse.supplier.v1.SupplierChannel
+	36, // 33: warehouse.supplier.v1.SupplierChannelByIdsResponse.channels:type_name -> warehouse.supplier.v1.SupplierChannelByIdsResponse.ChannelsEntry
+	11, // 34: warehouse.supplier.v1.SupplierProductMapItem.MapDataEntry.value:type_name -> warehouse.supplier.v1.SupplierProduct
+	3,  // 35: warehouse.supplier.v1.SupplierChannelMapItem.MapDataEntry.value:type_name -> warehouse.supplier.v1.SupplierChannel
+	3,  // 36: warehouse.supplier.v1.SupplierChannelByIdsResponse.ChannelsEntry.value:type_name -> warehouse.supplier.v1.SupplierChannel
+	5,  // 37: warehouse.supplier.v1.SupplierChannelService.SupplierChannelList:input_type -> warehouse.supplier.v1.SupplierChannelListRequest
+	22, // 38: warehouse.supplier.v1.SupplierChannelService.SupplierChannelCreate:input_type -> warehouse.supplier.v1.SupplierChannelCreateRequest
+	24, // 39: warehouse.supplier.v1.SupplierChannelService.SupplierChannelUpdate:input_type -> warehouse.supplier.v1.SupplierChannelUpdateRequest
+	26, // 40: warehouse.supplier.v1.SupplierChannelService.SupplierChannelDelete:input_type -> warehouse.supplier.v1.SupplierChannelDeleteRequest
+	28, // 41: warehouse.supplier.v1.SupplierChannelService.SupplierChannelArchive:input_type -> warehouse.supplier.v1.SupplierChannelArchiveRequest
+	30, // 42: warehouse.supplier.v1.SupplierChannelService.SupplierChannelUnarchive:input_type -> warehouse.supplier.v1.SupplierChannelUnarchiveRequest
+	7,  // 43: warehouse.supplier.v1.SupplierChannelService.SupplierChannelExport:input_type -> warehouse.supplier.v1.SupplierChannelExportRequest
+	9,  // 44: warehouse.supplier.v1.SupplierChannelService.SupplierProductList:input_type -> warehouse.supplier.v1.SupplierProductListRequest
+	16, // 45: warehouse.supplier.v1.SupplierChannelService.SupplierProductExport:input_type -> warehouse.supplier.v1.SupplierProductExportRequest
+	32, // 46: warehouse.supplier.v1.SupplierChannelService.SupplierChannelByIds:input_type -> warehouse.supplier.v1.SupplierChannelByIdsRequest
+	21, // 47: warehouse.supplier.v1.SupplierChannelService.SupplierChannelList:output_type -> warehouse.supplier.v1.SupplierChannelListResponse
+	23, // 48: warehouse.supplier.v1.SupplierChannelService.SupplierChannelCreate:output_type -> warehouse.supplier.v1.SupplierChannelCreateResponse
+	25, // 49: warehouse.supplier.v1.SupplierChannelService.SupplierChannelUpdate:output_type -> warehouse.supplier.v1.SupplierChannelUpdateResponse
+	27, // 50: warehouse.supplier.v1.SupplierChannelService.SupplierChannelDelete:output_type -> warehouse.supplier.v1.SupplierChannelDeleteResponse
+	29, // 51: warehouse.supplier.v1.SupplierChannelService.SupplierChannelArchive:output_type -> warehouse.supplier.v1.SupplierChannelArchiveResponse
+	31, // 52: warehouse.supplier.v1.SupplierChannelService.SupplierChannelUnarchive:output_type -> warehouse.supplier.v1.SupplierChannelUnarchiveResponse
+	8,  // 53: warehouse.supplier.v1.SupplierChannelService.SupplierChannelExport:output_type -> warehouse.supplier.v1.SupplierChannelExportResponse
+	15, // 54: warehouse.supplier.v1.SupplierChannelService.SupplierProductList:output_type -> warehouse.supplier.v1.SupplierProductListResponse
+	17, // 55: warehouse.supplier.v1.SupplierChannelService.SupplierProductExport:output_type -> warehouse.supplier.v1.SupplierProductExportResponse
+	33, // 56: warehouse.supplier.v1.SupplierChannelService.SupplierChannelByIds:output_type -> warehouse.supplier.v1.SupplierChannelByIdsResponse
+	47, // [47:57] is the sub-list for method output_type
+	37, // [37:47] is the sub-list for method input_type
+	37, // [37:37] is the sub-list for extension type_name
+	37, // [37:37] is the sub-list for extension extendee
+	0,  // [0:37] is the sub-list for field type_name
 }
 
 func init() { file_warehouse_supplier_v1_supplier_channel_proto_init() }
@@ -2272,8 +2579,8 @@ func file_warehouse_supplier_v1_supplier_channel_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_warehouse_supplier_v1_supplier_channel_proto_rawDesc), len(file_warehouse_supplier_v1_supplier_channel_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   30,
+			NumEnums:      3,
+			NumMessages:   34,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -14,9 +14,12 @@ type SupplierChannel struct {
 	Name        string
 	URI         string `gorm:"column:uri"`
 	Description string
-	DeletedAt   *time.Time
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	// Archived is the store's OWN archive flag (a-supplier-and-its-store-can-be-archived): out of the store pickers and
+	// the Toko tab's live list, still found by a past restock line.
+	Archived  bool
+	DeletedAt *time.Time
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 func (SupplierChannel) TableName() string {

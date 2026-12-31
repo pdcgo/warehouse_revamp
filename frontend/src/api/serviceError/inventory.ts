@@ -279,6 +279,10 @@ export function inventoryRefusal(err: ConnectError): string | undefined {
       return i18next.t("serviceError.inventory.supplierNotFound");
     case "storeNotFound":
       return i18next.t("serviceError.inventory.storeNotFound");
+    case "restockSupplierArchived":
+      return i18next.t("serviceError.inventory.restockSupplierArchived");
+    case "restockStoreArchived":
+      return i18next.t("serviceError.inventory.restockStoreArchived");
     case "restockNotOngoing":
       return i18next.t("serviceError.inventory.restockNotOngoing");
     case "restockNotAcceptable":

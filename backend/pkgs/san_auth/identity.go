@@ -266,7 +266,8 @@ func WithCallerRole(ctx context.Context, role role_basev1.Role) context.Context 
 }
 
 // IsOverride answers whether this request is Root or the Administrator writing inside a team they hold no role in —
-// in through the root-team bypass, not a membership (docs/business/user/context_decision.md
+// in through the root-team bypass, not a membership, nor a monitor, nor the admin team's supplier write
+// (docs/business/user/context_decision.md
 // #an-override-is-stamped-in-every-service). A service stamps its answer on the row that records who acted.
 //
 // It is TRUE only when all three hold:
@@ -292,6 +293,8 @@ func IsOverride(ctx context.Context) bool {
 	}
 
 	// A MONITOR (the admin team reading a team it is not in) holds no role there either — but it reaches reads only, and
-	// reading is not acting.
-	return GetCallerRole(ctx) == role_basev1.Role_ROLE_UNSPECIFIED && !IsMonitor(ctx)
+	// reading is not acting. The ADMIN TEAM WRITING a selling team's supplier holds none either, and is no Root: it got in
+	// by its own rung (IsAdminTeamWrite), not the root-team bypass, so it is no override — the owner picked no mark for
+	// its changes (the-admin-team-manages-every-teams-suppliers, Q2 B).
+	return GetCallerRole(ctx) == role_basev1.Role_ROLE_UNSPECIFIED && !IsMonitor(ctx) && !IsAdminTeamWrite(ctx)
 }

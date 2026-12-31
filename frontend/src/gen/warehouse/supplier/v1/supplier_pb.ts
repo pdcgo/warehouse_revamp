@@ -20,7 +20,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file warehouse/supplier/v1/supplier.proto.
  */
 export const file_warehouse_supplier_v1_supplier: GenFile = /*@__PURE__*/
-  fileDesc("CiR3YXJlaG91c2Uvc3VwcGxpZXIvdjEvc3VwcGxpZXIucHJvdG8SFXdhcmVob3VzZS5zdXBwbGllci52MSJ9CghTdXBwbGllchIKCgJpZBgBIAEoBBIPCgd0ZWFtX2lkGAIgASgEEgwKBG5hbWUYAyABKAkSDwoHY29udGFjdBgEIAEoCRIPCgdhZGRyZXNzGAUgASgJEhMKC2Rlc2NyaXB0aW9uGAYgASgJEg8KB2RlbGV0ZWQYByABKAgirwEKFVN1cHBsaWVyQ3JlYXRlUmVxdWVzdBIcCgd0ZWFtX2lkGAEgASgEQgu6SAQyAiAAkLUYARIYCgRuYW1lGAIgASgJQgq6SAdyBRABGMgBEhgKB2NvbnRhY3QYAyABKAlCB7pIBHICGDISGQoHYWRkcmVzcxgEIAEoCUIIukgFcgMY9AMSHQoLZGVzY3JpcHRpb24YBSABKAlCCLpIBXIDGPQDOgqStRgGCgQBAgMEIksKFlN1cHBsaWVyQ3JlYXRlUmVzcG9uc2USMQoIc3VwcGxpZXIYASABKAsyHy53YXJlaG91c2Uuc3VwcGxpZXIudjEuU3VwcGxpZXIikgIKFVN1cHBsaWVyVXBkYXRlUmVxdWVzdBIcCgd0ZWFtX2lkGAEgASgEQgu6SAQyAiAAkLUYARIcCgtzdXBwbGllcl9pZBgCIAEoBEIHukgEMgIgABIdCgRuYW1lGAMgASgJQgq6SAdyBRABGMgBSACIAQESHQoHY29udGFjdBgEIAEoCUIHukgEcgIYMkgBiAEBEh4KB2FkZHJlc3MYBSABKAlCCLpIBXIDGPQDSAKIAQESIgoLZGVzY3JpcHRpb24YBiABKAlCCLpIBXIDGPQDSAOIAQE6CpK1GAYKBAECAwRCBwoFX25hbWVCCgoIX2NvbnRhY3RCCgoIX2FkZHJlc3NCDgoMX2Rlc2NyaXB0aW9uIksKFlN1cHBsaWVyVXBkYXRlUmVzcG9uc2USMQoIc3VwcGxpZXIYASABKAsyHy53YXJlaG91c2Uuc3VwcGxpZXIudjEuU3VwcGxpZXIiXwoVU3VwcGxpZXJEZWxldGVSZXF1ZXN0EhwKB3RlYW1faWQYASABKARCC7pIBDICIACQtRgBEhwKC3N1cHBsaWVyX2lkGAIgASgEQge6SAQyAiAAOgqStRgGCgQBAgMEIhgKFlN1cHBsaWVyRGVsZXRlUmVzcG9uc2UiuwIKE1N1cHBsaWVyTGlzdFJlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESOQoGZmlsdGVyGAIgASgLMikud2FyZWhvdXNlLnN1cHBsaWVyLnYxLlN1cHBsaWVyTGlzdEZpbHRlchI7CgRzb3J0GAMgASgLMi0ud2FyZWhvdXNlLnN1cHBsaWVyLnYxLlN1cHBsaWVyTGlzdEZpbHRlclNvcnQSQQoMZGF0YV9yZXF1ZXN0GAQgAygOMisud2FyZWhvdXNlLnN1cHBsaWVyLnYxLlN1cHBsaWVyTGlzdERhdGFUeXBlEjsKBHBhZ2UYBSABKAsyJS53YXJlaG91c2UuY29tbW9uLnYxLkNvbW1vblBhZ2luYXRpb25CBrpIA8gBAToOkrUYCgoIAQIDBAUGCQgi0gIKElN1cHBsaWVyTGlzdEZpbHRlchISCgFxGAEgASgJQge6SARyAhhkEkEKBXNjb3BlGAIgASgOMigud2FyZWhvdXNlLnN1cHBsaWVyLnYxLlN1cHBsaWVyTGlzdFNjb3BlQgi6SAWCAQIQARJFCgxjaGFubmVsX3R5cGUYAyABKA4yJS53YXJlaG91c2UubWFya2V0cGxhY2UudjEuTWFya2V0cGxhY2VCCLpIBYIBAhABEhUKDW93bmVyX3RlYW1faWQYBCABKAQSNwoEc29sZBgFIAEoCzIpLndhcmVob3VzZS5zdXBwbGllci52MS5TdXBwbGllckZpZ3VyZUJhbmQSOAoFcmVhZHkYBiABKAsyKS53YXJlaG91c2Uuc3VwcGxpZXIudjEuU3VwcGxpZXJGaWd1cmVCYW5kEhQKDHdhcmVob3VzZV9pZBgHIAEoBCK6AQoSU3VwcGxpZXJGaWd1cmVCYW5kEhQKA21pbhgBIAEoA0IHukgEIgIoABIUCgNtYXgYAiABKANCB7pIBCICKAA6eLpIdRpzCiJzdXBwbGllcl9maWd1cmVfYmFuZC5tYXhfYWJvdmVfbWluEidtYXggbXVzdCBiZSAwIChvcGVuLWVuZGVkKSBvciBhYm92ZSBtaW4aJHRoaXMubWF4ID09IDAgfHwgdGhpcy5tYXggPiB0aGlzLm1pbiLGAQoWU3VwcGxpZXJMaXN0RmlsdGVyU29ydBI2Cglzb3J0X3R5cGUYASABKA4yIy53YXJlaG91c2UuY29tbW9uLnYxLkNvbW1vblNvcnRUeXBlEjMKB2dlbmVyYWwYAiABKA4yIC53YXJlaG91c2UuY29tbW9uLnYxLkdlbmVyYWxTb3J0SAASOgoIc3VwcGxpZXIYAyABKA4yJi53YXJlaG91c2Uuc3VwcGxpZXIudjEuU3VwcGxpZXJSb3dTb3J0SABCAwoBcyKvAQoSU3VwcGxpZXJSb3dNYXBJdGVtEkgKCG1hcF9kYXRhGAEgAygLMjYud2FyZWhvdXNlLnN1cHBsaWVyLnYxLlN1cHBsaWVyUm93TWFwSXRlbS5NYXBEYXRhRW50cnkaTwoMTWFwRGF0YUVudHJ5EgsKA2tleRgBIAEoBBIuCgV2YWx1ZRgCIAEoCzIfLndhcmVob3VzZS5zdXBwbGllci52MS5TdXBwbGllcjoCOAEiwwEKF1N1cHBsaWVyQ2hhbm5lbHNNYXBJdGVtEk0KCG1hcF9kYXRhGAEgAygLMjsud2FyZWhvdXNlLnN1cHBsaWVyLnYxLlN1cHBsaWVyQ2hhbm5lbHNNYXBJdGVtLk1hcERhdGFFbnRyeRpZCgxNYXBEYXRhRW50cnkSCwoDa2V5GAEgASgEEjgKBXZhbHVlGAIgASgLMikud2FyZWhvdXNlLnN1cHBsaWVyLnYxLlN1cHBsaWVyQ2hhbm5lbFNldDoCOAEi2gEKGFN1cHBsaWVyTGlzdFJlc3BvbnNlSXRlbRI2CgdnZW5lcmFsGAEgASgLMiMud2FyZWhvdXNlLmNvbW1vbi52MS5HZW5lcmFsTWFwSXRlbUgAEj0KCHN1cHBsaWVyGAIgASgLMikud2FyZWhvdXNlLnN1cHBsaWVyLnYxLlN1cHBsaWVyUm93TWFwSXRlbUgAEkIKCGNoYW5uZWxzGAMgASgLMi4ud2FyZWhvdXNlLnN1cHBsaWVyLnYxLlN1cHBsaWVyQ2hhbm5lbHNNYXBJdGVtSABCAwoBZCKVAQoUU3VwcGxpZXJMaXN0UmVzcG9uc2USPgoFaXRlbXMYASADKAsyLy53YXJlaG91c2Uuc3VwcGxpZXIudjEuU3VwcGxpZXJMaXN0UmVzcG9uc2VJdGVtEgsKA2lkcxgCIAMoBBIwCglwYWdlX2luZm8YAyABKAsyHS53YXJlaG91c2UuY29tbW9uLnYxLlBhZ2VJbmZvImMKFVN1cHBsaWVyRGV0YWlsUmVxdWVzdBIcCgd0ZWFtX2lkGAEgASgEQgu6SAQyAiAAkLUYARIcCgtzdXBwbGllcl9pZBgCIAEoBEIHukgEMgIgADoOkrUYCgoIAQIDBAUGCQgiSwoWU3VwcGxpZXJEZXRhaWxSZXNwb25zZRIxCghzdXBwbGllchgBIAEoCzIfLndhcmVob3VzZS5zdXBwbGllci52MS5TdXBwbGllciLMAQoUU3VwcGxpZXJCeUlkc1JlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESQgoGZmlsdGVyGAIgASgLMioud2FyZWhvdXNlLnN1cHBsaWVyLnYxLlN1cHBsaWVyQnlJZHNGaWx0ZXJCBrpIA8gBARJCCgxkYXRhX3JlcXVlc3QYAyADKA4yLC53YXJlaG91c2Uuc3VwcGxpZXIudjEuU3VwcGxpZXJCeUlkc0RhdGFUeXBlOg6StRgKCggBAgMEBQYJCCI3ChNTdXBwbGllckJ5SWRzRmlsdGVyEiAKA2lkcxgBIAMoBEITukgQkgENCAEQyAEYASIEMgIgACKXAQoZU3VwcGxpZXJCeUlkc1Jlc3BvbnNlSXRlbRI2CgdnZW5lcmFsGAEgASgLMiMud2FyZWhvdXNlLmNvbW1vbi52MS5HZW5lcmFsTWFwSXRlbUgAEj0KCHN1cHBsaWVyGAIgASgLMikud2FyZWhvdXNlLnN1cHBsaWVyLnYxLlN1cHBsaWVyUm93TWFwSXRlbUgAQgMKAWQiXAoZU3VwcGxpZXJCeUlkc1Jlc3BvbnNlTGlzdBI/CgVpdGVtcxgBIAMoCzIwLndhcmVob3VzZS5zdXBwbGllci52MS5TdXBwbGllckJ5SWRzUmVzcG9uc2VJdGVtIr8BChVTdXBwbGllckJ5SWRzUmVzcG9uc2USRgoFaXRlbXMYASADKAsyNy53YXJlaG91c2Uuc3VwcGxpZXIudjEuU3VwcGxpZXJCeUlkc1Jlc3BvbnNlLkl0ZW1zRW50cnkaXgoKSXRlbXNFbnRyeRILCgNrZXkYASABKAQSPwoFdmFsdWUYAiABKAsyMC53YXJlaG91c2Uuc3VwcGxpZXIudjEuU3VwcGxpZXJCeUlkc1Jlc3BvbnNlTGlzdDoCOAEqngEKEVN1cHBsaWVyTGlzdFNjb3BlEiMKH1NVUFBMSUVSX0xJU1RfU0NPUEVfVU5TUEVDSUZJRUQQABIbChdTVVBQTElFUl9MSVNUX1NDT1BFX09XThABEiIKHlNVUFBMSUVSX0xJU1RfU0NPUEVfRVZFUllfVEVBTRACEiMKH1NVUFBMSUVSX0xJU1RfU0NPUEVfT1RIRVJfVEVBTVMQAyqwAQoUU3VwcGxpZXJMaXN0RGF0YVR5cGUSJwojU1VQUExJRVJfTElTVF9EQVRBX1RZUEVfVU5TUEVDSUZJRUQQABIjCh9TVVBQTElFUl9MSVNUX0RBVEFfVFlQRV9HRU5FUkFMEAESJAogU1VQUExJRVJfTElTVF9EQVRBX1RZUEVfU1VQUExJRVIQAhIkCiBTVVBQTElFUl9MSVNUX0RBVEFfVFlQRV9DSEFOTkVMUxADKmoKD1N1cHBsaWVyUm93U29ydBIhCh1TVVBQTElFUl9ST1dfU09SVF9VTlNQRUNJRklFRBAAEhgKFFNVUFBMSUVSX1JPV19TT1JUX0lEEAESGgoWU1VQUExJRVJfUk9XX1NPUlRfTkFNRRACKpEBChVTdXBwbGllckJ5SWRzRGF0YVR5cGUSKQolU1VQUExJRVJfQllfSURTX0RBVEFfVFlQRV9VTlNQRUNJRklFRBAAEiUKIVNVUFBMSUVSX0JZX0lEU19EQVRBX1RZUEVfR0VORVJBTBABEiYKIlNVUFBMSUVSX0JZX0lEU19EQVRBX1RZUEVfU1VQUExJRVIQAjKxBQoPU3VwcGxpZXJTZXJ2aWNlEm0KDlN1cHBsaWVyQ3JlYXRlEiwud2FyZWhvdXNlLnN1cHBsaWVyLnYxLlN1cHBsaWVyQ3JlYXRlUmVxdWVzdBotLndhcmVob3VzZS5zdXBwbGllci52MS5TdXBwbGllckNyZWF0ZVJlc3BvbnNlEm0KDlN1cHBsaWVyVXBkYXRlEiwud2FyZWhvdXNlLnN1cHBsaWVyLnYxLlN1cHBsaWVyVXBkYXRlUmVxdWVzdBotLndhcmVob3VzZS5zdXBwbGllci52MS5TdXBwbGllclVwZGF0ZVJlc3BvbnNlEm0KDlN1cHBsaWVyRGVsZXRlEiwud2FyZWhvdXNlLnN1cHBsaWVyLnYxLlN1cHBsaWVyRGVsZXRlUmVxdWVzdBotLndhcmVob3VzZS5zdXBwbGllci52MS5TdXBwbGllckRlbGV0ZVJlc3BvbnNlEmwKDFN1cHBsaWVyTGlzdBIqLndhcmVob3VzZS5zdXBwbGllci52MS5TdXBwbGllckxpc3RSZXF1ZXN0Gisud2FyZWhvdXNlLnN1cHBsaWVyLnYxLlN1cHBsaWVyTGlzdFJlc3BvbnNlIgOQAgEScgoOU3VwcGxpZXJEZXRhaWwSLC53YXJlaG91c2Uuc3VwcGxpZXIudjEuU3VwcGxpZXJEZXRhaWxSZXF1ZXN0Gi0ud2FyZWhvdXNlLnN1cHBsaWVyLnYxLlN1cHBsaWVyRGV0YWlsUmVzcG9uc2UiA5ACARJvCg1TdXBwbGllckJ5SWRzEisud2FyZWhvdXNlLnN1cHBsaWVyLnYxLlN1cHBsaWVyQnlJZHNSZXF1ZXN0Giwud2FyZWhvdXNlLnN1cHBsaWVyLnYxLlN1cHBsaWVyQnlJZHNSZXNwb25zZSIDkAIBQlBaTmdpdGh1Yi5jb20vcGRjZ28vd2FyZWhvdXNlX3JldmFtcC9iYWNrZW5kL2dlbi93YXJlaG91c2Uvc3VwcGxpZXIvdjE7c3VwcGxpZXJ2MWIGcHJvdG8z", [file_buf_validate_validate, file_warehouse_common_v1_list, file_warehouse_common_v1_page, file_warehouse_marketplace_v1_marketplace, file_warehouse_role_base_v1_role, file_warehouse_supplier_v1_supplier_channel]);
+  fileDesc("CiR3YXJlaG91c2Uvc3VwcGxpZXIvdjEvc3VwcGxpZXIucHJvdG8SFXdhcmVob3VzZS5zdXBwbGllci52MSKPAQoIU3VwcGxpZXISCgoCaWQYASABKAQSDwoHdGVhbV9pZBgCIAEoBBIMCgRuYW1lGAMgASgJEg8KB2NvbnRhY3QYBCABKAkSDwoHYWRkcmVzcxgFIAEoCRITCgtkZXNjcmlwdGlvbhgGIAEoCRIPCgdkZWxldGVkGAcgASgIEhAKCGFyY2hpdmVkGAggASgIIrEBChVTdXBwbGllckNyZWF0ZVJlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESGAoEbmFtZRgCIAEoCUIKukgHcgUQARjIARIYCgdjb250YWN0GAMgASgJQge6SARyAhgyEhkKB2FkZHJlc3MYBCABKAlCCLpIBXIDGPQDEh0KC2Rlc2NyaXB0aW9uGAUgASgJQgi6SAVyAxj0AzoMkrUYCAoEAQIDBCgBIksKFlN1cHBsaWVyQ3JlYXRlUmVzcG9uc2USMQoIc3VwcGxpZXIYASABKAsyHy53YXJlaG91c2Uuc3VwcGxpZXIudjEuU3VwcGxpZXIilAIKFVN1cHBsaWVyVXBkYXRlUmVxdWVzdBIcCgd0ZWFtX2lkGAEgASgEQgu6SAQyAiAAkLUYARIcCgtzdXBwbGllcl9pZBgCIAEoBEIHukgEMgIgABIdCgRuYW1lGAMgASgJQgq6SAdyBRABGMgBSACIAQESHQoHY29udGFjdBgEIAEoCUIHukgEcgIYMkgBiAEBEh4KB2FkZHJlc3MYBSABKAlCCLpIBXIDGPQDSAKIAQESIgoLZGVzY3JpcHRpb24YBiABKAlCCLpIBXIDGPQDSAOIAQE6DJK1GAgKBAECAwQoAUIHCgVfbmFtZUIKCghfY29udGFjdEIKCghfYWRkcmVzc0IOCgxfZGVzY3JpcHRpb24iSwoWU3VwcGxpZXJVcGRhdGVSZXNwb25zZRIxCghzdXBwbGllchgBIAEoCzIfLndhcmVob3VzZS5zdXBwbGllci52MS5TdXBwbGllciJhChVTdXBwbGllckRlbGV0ZVJlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESHAoLc3VwcGxpZXJfaWQYAiABKARCB7pIBDICIAA6DJK1GAgKBAECAwQoASIYChZTdXBwbGllckRlbGV0ZVJlc3BvbnNlImIKFlN1cHBsaWVyQXJjaGl2ZVJlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESHAoLc3VwcGxpZXJfaWQYAiABKARCB7pIBDICIAA6DJK1GAgKBAECAwQoASJMChdTdXBwbGllckFyY2hpdmVSZXNwb25zZRIxCghzdXBwbGllchgBIAEoCzIfLndhcmVob3VzZS5zdXBwbGllci52MS5TdXBwbGllciJkChhTdXBwbGllclVuYXJjaGl2ZVJlcXVlc3QSHAoHdGVhbV9pZBgBIAEoBEILukgEMgIgAJC1GAESHAoLc3VwcGxpZXJfaWQYAiABKARCB7pIBDICIAA6DJK1GAgKBAECAwQoASJOChlTdXBwbGllclVuYXJjaGl2ZVJlc3BvbnNlEjEKCHN1cHBsaWVyGAEgASgLMh8ud2FyZWhvdXNlLnN1cHBsaWVyLnYxLlN1cHBsaWVyIr0CChNTdXBwbGllckxpc3RSZXF1ZXN0EhwKB3RlYW1faWQYASABKARCC7pIBDICIACQtRgBEjkKBmZpbHRlchgCIAEoCzIpLndhcmVob3VzZS5zdXBwbGllci52MS5TdXBwbGllckxpc3RGaWx0ZXISOwoEc29ydBgDIAEoCzItLndhcmVob3VzZS5zdXBwbGllci52MS5TdXBwbGllckxpc3RGaWx0ZXJTb3J0EkEKDGRhdGFfcmVxdWVzdBgEIAMoDjIrLndhcmVob3VzZS5zdXBwbGllci52MS5TdXBwbGllckxpc3REYXRhVHlwZRI7CgRwYWdlGAUgASgLMiUud2FyZWhvdXNlLmNvbW1vbi52MS5Db21tb25QYWdpbmF0aW9uQga6SAPIAQE6EJK1GAwKCgECAwQFBgkICwwikwMKElN1cHBsaWVyTGlzdEZpbHRlchISCgFxGAEgASgJQge6SARyAhhkEkEKBXNjb3BlGAIgASgOMigud2FyZWhvdXNlLnN1cHBsaWVyLnYxLlN1cHBsaWVyTGlzdFNjb3BlQgi6SAWCAQIQARJFCgxjaGFubmVsX3R5cGUYAyABKA4yJS53YXJlaG91c2UubWFya2V0cGxhY2UudjEuTWFya2V0cGxhY2VCCLpIBYIBAhABEhUKDW93bmVyX3RlYW1faWQYBCABKAQSNwoEc29sZBgFIAEoCzIpLndhcmVob3VzZS5zdXBwbGllci52MS5TdXBwbGllckZpZ3VyZUJhbmQSOAoFcmVhZHkYBiABKAsyKS53YXJlaG91c2Uuc3VwcGxpZXIudjEuU3VwcGxpZXJGaWd1cmVCYW5kEhQKDHdhcmVob3VzZV9pZBgHIAEoBBI/CgZzdGF0dXMYCCABKA4yJS53YXJlaG91c2Uuc3VwcGxpZXIudjEuU3VwcGxpZXJTdGF0dXNCCLpIBYIBAhABIroBChJTdXBwbGllckZpZ3VyZUJhbmQSFAoDbWluGAEgASgDQge6SAQiAigAEhQKA21heBgCIAEoA0IHukgEIgIoADp4ukh1GnMKInN1cHBsaWVyX2ZpZ3VyZV9iYW5kLm1heF9hYm92ZV9taW4SJ21heCBtdXN0IGJlIDAgKG9wZW4tZW5kZWQpIG9yIGFib3ZlIG1pbhokdGhpcy5tYXggPT0gMCB8fCB0aGlzLm1heCA+IHRoaXMubWluIsYBChZTdXBwbGllckxpc3RGaWx0ZXJTb3J0EjYKCXNvcnRfdHlwZRgBIAEoDjIjLndhcmVob3VzZS5jb21tb24udjEuQ29tbW9uU29ydFR5cGUSMwoHZ2VuZXJhbBgCIAEoDjIgLndhcmVob3VzZS5jb21tb24udjEuR2VuZXJhbFNvcnRIABI6CghzdXBwbGllchgDIAEoDjImLndhcmVob3VzZS5zdXBwbGllci52MS5TdXBwbGllclJvd1NvcnRIAEIDCgFzIq8BChJTdXBwbGllclJvd01hcEl0ZW0SSAoIbWFwX2RhdGEYASADKAsyNi53YXJlaG91c2Uuc3VwcGxpZXIudjEuU3VwcGxpZXJSb3dNYXBJdGVtLk1hcERhdGFFbnRyeRpPCgxNYXBEYXRhRW50cnkSCwoDa2V5GAEgASgEEi4KBXZhbHVlGAIgASgLMh8ud2FyZWhvdXNlLnN1cHBsaWVyLnYxLlN1cHBsaWVyOgI4ASLDAQoXU3VwcGxpZXJDaGFubmVsc01hcEl0ZW0STQoIbWFwX2RhdGEYASADKAsyOy53YXJlaG91c2Uuc3VwcGxpZXIudjEuU3VwcGxpZXJDaGFubmVsc01hcEl0ZW0uTWFwRGF0YUVudHJ5GlkKDE1hcERhdGFFbnRyeRILCgNrZXkYASABKAQSOAoFdmFsdWUYAiABKAsyKS53YXJlaG91c2Uuc3VwcGxpZXIudjEuU3VwcGxpZXJDaGFubmVsU2V0OgI4ASLaAQoYU3VwcGxpZXJMaXN0UmVzcG9uc2VJdGVtEjYKB2dlbmVyYWwYASABKAsyIy53YXJlaG91c2UuY29tbW9uLnYxLkdlbmVyYWxNYXBJdGVtSAASPQoIc3VwcGxpZXIYAiABKAsyKS53YXJlaG91c2Uuc3VwcGxpZXIudjEuU3VwcGxpZXJSb3dNYXBJdGVtSAASQgoIY2hhbm5lbHMYAyABKAsyLi53YXJlaG91c2Uuc3VwcGxpZXIudjEuU3VwcGxpZXJDaGFubmVsc01hcEl0ZW1IAEIDCgFkIpUBChRTdXBwbGllckxpc3RSZXNwb25zZRI+CgVpdGVtcxgBIAMoCzIvLndhcmVob3VzZS5zdXBwbGllci52MS5TdXBwbGllckxpc3RSZXNwb25zZUl0ZW0SCwoDaWRzGAIgAygEEjAKCXBhZ2VfaW5mbxgDIAEoCzIdLndhcmVob3VzZS5jb21tb24udjEuUGFnZUluZm8iYwoVU3VwcGxpZXJEZXRhaWxSZXF1ZXN0EhwKB3RlYW1faWQYASABKARCC7pIBDICIACQtRgBEhwKC3N1cHBsaWVyX2lkGAIgASgEQge6SAQyAiAAOg6StRgKCggBAgMEBQYJCCJLChZTdXBwbGllckRldGFpbFJlc3BvbnNlEjEKCHN1cHBsaWVyGAEgASgLMh8ud2FyZWhvdXNlLnN1cHBsaWVyLnYxLlN1cHBsaWVyIswBChRTdXBwbGllckJ5SWRzUmVxdWVzdBIcCgd0ZWFtX2lkGAEgASgEQgu6SAQyAiAAkLUYARJCCgZmaWx0ZXIYAiABKAsyKi53YXJlaG91c2Uuc3VwcGxpZXIudjEuU3VwcGxpZXJCeUlkc0ZpbHRlckIGukgDyAEBEkIKDGRhdGFfcmVxdWVzdBgDIAMoDjIsLndhcmVob3VzZS5zdXBwbGllci52MS5TdXBwbGllckJ5SWRzRGF0YVR5cGU6DpK1GAoKCAECAwQFBgkIIjcKE1N1cHBsaWVyQnlJZHNGaWx0ZXISIAoDaWRzGAEgAygEQhO6SBCSAQ0IARDIARgBIgQyAiAAIpcBChlTdXBwbGllckJ5SWRzUmVzcG9uc2VJdGVtEjYKB2dlbmVyYWwYASABKAsyIy53YXJlaG91c2UuY29tbW9uLnYxLkdlbmVyYWxNYXBJdGVtSAASPQoIc3VwcGxpZXIYAiABKAsyKS53YXJlaG91c2Uuc3VwcGxpZXIudjEuU3VwcGxpZXJSb3dNYXBJdGVtSABCAwoBZCJcChlTdXBwbGllckJ5SWRzUmVzcG9uc2VMaXN0Ej8KBWl0ZW1zGAEgAygLMjAud2FyZWhvdXNlLnN1cHBsaWVyLnYxLlN1cHBsaWVyQnlJZHNSZXNwb25zZUl0ZW0ivwEKFVN1cHBsaWVyQnlJZHNSZXNwb25zZRJGCgVpdGVtcxgBIAMoCzI3LndhcmVob3VzZS5zdXBwbGllci52MS5TdXBwbGllckJ5SWRzUmVzcG9uc2UuSXRlbXNFbnRyeRpeCgpJdGVtc0VudHJ5EgsKA2tleRgBIAEoBBI/CgV2YWx1ZRgCIAEoCzIwLndhcmVob3VzZS5zdXBwbGllci52MS5TdXBwbGllckJ5SWRzUmVzcG9uc2VMaXN0OgI4ASqeAQoRU3VwcGxpZXJMaXN0U2NvcGUSIwofU1VQUExJRVJfTElTVF9TQ09QRV9VTlNQRUNJRklFRBAAEhsKF1NVUFBMSUVSX0xJU1RfU0NPUEVfT1dOEAESIgoeU1VQUExJRVJfTElTVF9TQ09QRV9FVkVSWV9URUFNEAISIwofU1VQUExJRVJfTElTVF9TQ09QRV9PVEhFUl9URUFNUxADKmsKDlN1cHBsaWVyU3RhdHVzEh8KG1NVUFBMSUVSX1NUQVRVU19VTlNQRUNJRklFRBAAEhoKFlNVUFBMSUVSX1NUQVRVU19BQ1RJVkUQARIcChhTVVBQTElFUl9TVEFUVVNfQVJDSElWRUQQAiqwAQoUU3VwcGxpZXJMaXN0RGF0YVR5cGUSJwojU1VQUExJRVJfTElTVF9EQVRBX1RZUEVfVU5TUEVDSUZJRUQQABIjCh9TVVBQTElFUl9MSVNUX0RBVEFfVFlQRV9HRU5FUkFMEAESJAogU1VQUExJRVJfTElTVF9EQVRBX1RZUEVfU1VQUExJRVIQAhIkCiBTVVBQTElFUl9MSVNUX0RBVEFfVFlQRV9DSEFOTkVMUxADKmoKD1N1cHBsaWVyUm93U29ydBIhCh1TVVBQTElFUl9ST1dfU09SVF9VTlNQRUNJRklFRBAAEhgKFFNVUFBMSUVSX1JPV19TT1JUX0lEEAESGgoWU1VQUExJRVJfUk9XX1NPUlRfTkFNRRACKpEBChVTdXBwbGllckJ5SWRzRGF0YVR5cGUSKQolU1VQUExJRVJfQllfSURTX0RBVEFfVFlQRV9VTlNQRUNJRklFRBAAEiUKIVNVUFBMSUVSX0JZX0lEU19EQVRBX1RZUEVfR0VORVJBTBABEiYKIlNVUFBMSUVSX0JZX0lEU19EQVRBX1RZUEVfU1VQUExJRVIQAjKbBwoPU3VwcGxpZXJTZXJ2aWNlEm0KDlN1cHBsaWVyQ3JlYXRlEiwud2FyZWhvdXNlLnN1cHBsaWVyLnYxLlN1cHBsaWVyQ3JlYXRlUmVxdWVzdBotLndhcmVob3VzZS5zdXBwbGllci52MS5TdXBwbGllckNyZWF0ZVJlc3BvbnNlEm0KDlN1cHBsaWVyVXBkYXRlEiwud2FyZWhvdXNlLnN1cHBsaWVyLnYxLlN1cHBsaWVyVXBkYXRlUmVxdWVzdBotLndhcmVob3VzZS5zdXBwbGllci52MS5TdXBwbGllclVwZGF0ZVJlc3BvbnNlEm0KDlN1cHBsaWVyRGVsZXRlEiwud2FyZWhvdXNlLnN1cHBsaWVyLnYxLlN1cHBsaWVyRGVsZXRlUmVxdWVzdBotLndhcmVob3VzZS5zdXBwbGllci52MS5TdXBwbGllckRlbGV0ZVJlc3BvbnNlEnAKD1N1cHBsaWVyQXJjaGl2ZRItLndhcmVob3VzZS5zdXBwbGllci52MS5TdXBwbGllckFyY2hpdmVSZXF1ZXN0Gi4ud2FyZWhvdXNlLnN1cHBsaWVyLnYxLlN1cHBsaWVyQXJjaGl2ZVJlc3BvbnNlEnYKEVN1cHBsaWVyVW5hcmNoaXZlEi8ud2FyZWhvdXNlLnN1cHBsaWVyLnYxLlN1cHBsaWVyVW5hcmNoaXZlUmVxdWVzdBowLndhcmVob3VzZS5zdXBwbGllci52MS5TdXBwbGllclVuYXJjaGl2ZVJlc3BvbnNlEmwKDFN1cHBsaWVyTGlzdBIqLndhcmVob3VzZS5zdXBwbGllci52MS5TdXBwbGllckxpc3RSZXF1ZXN0Gisud2FyZWhvdXNlLnN1cHBsaWVyLnYxLlN1cHBsaWVyTGlzdFJlc3BvbnNlIgOQAgEScgoOU3VwcGxpZXJEZXRhaWwSLC53YXJlaG91c2Uuc3VwcGxpZXIudjEuU3VwcGxpZXJEZXRhaWxSZXF1ZXN0Gi0ud2FyZWhvdXNlLnN1cHBsaWVyLnYxLlN1cHBsaWVyRGV0YWlsUmVzcG9uc2UiA5ACARJvCg1TdXBwbGllckJ5SWRzEisud2FyZWhvdXNlLnN1cHBsaWVyLnYxLlN1cHBsaWVyQnlJZHNSZXF1ZXN0Giwud2FyZWhvdXNlLnN1cHBsaWVyLnYxLlN1cHBsaWVyQnlJZHNSZXNwb25zZSIDkAIBQlBaTmdpdGh1Yi5jb20vcGRjZ28vd2FyZWhvdXNlX3JldmFtcC9iYWNrZW5kL2dlbi93YXJlaG91c2Uvc3VwcGxpZXIvdjE7c3VwcGxpZXJ2MWIGcHJvdG8z", [file_buf_validate_validate, file_warehouse_common_v1_list, file_warehouse_common_v1_page, file_warehouse_marketplace_v1_marketplace, file_warehouse_role_base_v1_role, file_warehouse_supplier_v1_supplier_channel]);
 
 /**
  * @generated from message warehouse.supplier.v1.Supplier
@@ -64,6 +64,14 @@ export type Supplier = Message<"warehouse.supplier.v1.Supplier"> & {
    * @generated from field: bool deleted = 7;
    */
   deleted: boolean;
+
+  /**
+   * Archived — the row's OWN flag (a-supplier-and-its-store-can-be-archived): out of the live lists, Discover and every
+   * picker, still read by its page, SupplierByIds and the figures. Its stores keep their own flags.
+   *
+   * @generated from field: bool archived = 8;
+   */
+  archived: boolean;
 };
 
 /**
@@ -203,7 +211,8 @@ export type SupplierDeleteRequest = Message<"warehouse.supplier.v1.SupplierDelet
   teamId: bigint;
 
   /**
-   * A live supplier of this team. Its stores are left as they are — they hide with it.
+   * A live supplier of this team. Its stores are left as they are — they hide with it. An archived one too: delete
+   * stays soft and works on an archived supplier (a-supplier-and-its-store-can-be-archived, its *delete* row).
    *
    * @generated from field: uint64 supplier_id = 2;
    */
@@ -229,6 +238,96 @@ export type SupplierDeleteResponse = Message<"warehouse.supplier.v1.SupplierDele
  */
 export const SupplierDeleteResponseSchema: GenMessage<SupplierDeleteResponse> = /*@__PURE__*/
   messageDesc(file_warehouse_supplier_v1_supplier, 6);
+
+/**
+ * *Arsipkan* (a-supplier-and-its-store-can-be-archived) — `archived = true` on a live (not deleted) supplier of the
+ * caller's team; one already archived answers as archived again. Another team's, a deleted or an unknown one answers
+ * NotFound. It touches NO store row: each store keeps its own flag, so unarchiving brings back exactly the stores that
+ * were live. A restock or request already naming it goes on; only a NEW one is refused (inventory's, part B).
+ *
+ * @generated from message warehouse.supplier.v1.SupplierArchiveRequest
+ */
+export type SupplierArchiveRequest = Message<"warehouse.supplier.v1.SupplierArchiveRequest"> & {
+  /**
+   * @generated from field: uint64 team_id = 1;
+   */
+  teamId: bigint;
+
+  /**
+   * @generated from field: uint64 supplier_id = 2;
+   */
+  supplierId: bigint;
+};
+
+/**
+ * Describes the message warehouse.supplier.v1.SupplierArchiveRequest.
+ * Use `create(SupplierArchiveRequestSchema)` to create a new message.
+ */
+export const SupplierArchiveRequestSchema: GenMessage<SupplierArchiveRequest> = /*@__PURE__*/
+  messageDesc(file_warehouse_supplier_v1_supplier, 7);
+
+/**
+ * The supplier after the write.
+ *
+ * @generated from message warehouse.supplier.v1.SupplierArchiveResponse
+ */
+export type SupplierArchiveResponse = Message<"warehouse.supplier.v1.SupplierArchiveResponse"> & {
+  /**
+   * @generated from field: warehouse.supplier.v1.Supplier supplier = 1;
+   */
+  supplier?: Supplier | undefined;
+};
+
+/**
+ * Describes the message warehouse.supplier.v1.SupplierArchiveResponse.
+ * Use `create(SupplierArchiveResponseSchema)` to create a new message.
+ */
+export const SupplierArchiveResponseSchema: GenMessage<SupplierArchiveResponse> = /*@__PURE__*/
+  messageDesc(file_warehouse_supplier_v1_supplier, 8);
+
+/**
+ * *Keluarkan dari Arsip* — `archived = false` on an ARCHIVED, not deleted supplier of the caller's team. A live one,
+ * another team's, a deleted or an unknown one answers NotFound: there is nothing to bring back.
+ *
+ * @generated from message warehouse.supplier.v1.SupplierUnarchiveRequest
+ */
+export type SupplierUnarchiveRequest = Message<"warehouse.supplier.v1.SupplierUnarchiveRequest"> & {
+  /**
+   * @generated from field: uint64 team_id = 1;
+   */
+  teamId: bigint;
+
+  /**
+   * @generated from field: uint64 supplier_id = 2;
+   */
+  supplierId: bigint;
+};
+
+/**
+ * Describes the message warehouse.supplier.v1.SupplierUnarchiveRequest.
+ * Use `create(SupplierUnarchiveRequestSchema)` to create a new message.
+ */
+export const SupplierUnarchiveRequestSchema: GenMessage<SupplierUnarchiveRequest> = /*@__PURE__*/
+  messageDesc(file_warehouse_supplier_v1_supplier, 9);
+
+/**
+ * The supplier after the write.
+ *
+ * @generated from message warehouse.supplier.v1.SupplierUnarchiveResponse
+ */
+export type SupplierUnarchiveResponse = Message<"warehouse.supplier.v1.SupplierUnarchiveResponse"> & {
+  /**
+   * @generated from field: warehouse.supplier.v1.Supplier supplier = 1;
+   */
+  supplier?: Supplier | undefined;
+};
+
+/**
+ * Describes the message warehouse.supplier.v1.SupplierUnarchiveResponse.
+ * Use `create(SupplierUnarchiveResponseSchema)` to create a new message.
+ */
+export const SupplierUnarchiveResponseSchema: GenMessage<SupplierUnarchiveResponse> = /*@__PURE__*/
+  messageDesc(file_warehouse_supplier_v1_supplier, 10);
 
 /**
  * @generated from message warehouse.supplier.v1.SupplierListRequest
@@ -265,14 +364,14 @@ export type SupplierListRequest = Message<"warehouse.supplier.v1.SupplierListReq
  * Use `create(SupplierListRequestSchema)` to create a new message.
  */
 export const SupplierListRequestSchema: GenMessage<SupplierListRequest> = /*@__PURE__*/
-  messageDesc(file_warehouse_supplier_v1_supplier, 7);
+  messageDesc(file_warehouse_supplier_v1_supplier, 11);
 
 /**
  * @generated from message warehouse.supplier.v1.SupplierListFilter
  */
 export type SupplierListFilter = Message<"warehouse.supplier.v1.SupplierListFilter"> & {
   /**
-   * Matched against the supplier's name, address and contact, and its live stores' names.
+   * Matched against the supplier's name, address and contact, and its live (not deleted, not archived) stores' names.
    *
    * @generated from field: string q = 1;
    */
@@ -284,7 +383,7 @@ export type SupplierListFilter = Message<"warehouse.supplier.v1.SupplierListFilt
   scope: SupplierListScope;
 
   /**
-   * Suppliers with at least one live store of this type. UNSPECIFIED = any.
+   * Suppliers with at least one live (not deleted, not archived) store of this type. UNSPECIFIED = any.
    *
    * @generated from field: warehouse.marketplace.v1.Marketplace channel_type = 3;
    */
@@ -323,6 +422,15 @@ export type SupplierListFilter = Message<"warehouse.supplier.v1.SupplierListFilt
    * @generated from field: uint64 warehouse_id = 7;
    */
   warehouseId: bigint;
+
+  /**
+   * THE ARCHIVE (a-supplier-and-its-store-can-be-archived): unset reads ACTIVE — live suppliers only, as every picker,
+   * Discover and the restock popup send nothing; ARCHIVED is the *Arsip Pemasok* page (a selling team's under OWN, the
+   * admin team's under EVERY_TEAM with owner_team_id as its team filter). Honoured under every scope.
+   *
+   * @generated from field: warehouse.supplier.v1.SupplierStatus status = 8;
+   */
+  status: SupplierStatus;
 };
 
 /**
@@ -330,7 +438,7 @@ export type SupplierListFilter = Message<"warehouse.supplier.v1.SupplierListFilt
  * Use `create(SupplierListFilterSchema)` to create a new message.
  */
 export const SupplierListFilterSchema: GenMessage<SupplierListFilter> = /*@__PURE__*/
-  messageDesc(file_warehouse_supplier_v1_supplier, 8);
+  messageDesc(file_warehouse_supplier_v1_supplier, 12);
 
 /**
  * One band: `min` inclusive, `max` exclusive, `max` 0 = no upper edge. A supplier with no goods reads 0, so it is in
@@ -355,7 +463,7 @@ export type SupplierFigureBand = Message<"warehouse.supplier.v1.SupplierFigureBa
  * Use `create(SupplierFigureBandSchema)` to create a new message.
  */
 export const SupplierFigureBandSchema: GenMessage<SupplierFigureBand> = /*@__PURE__*/
-  messageDesc(file_warehouse_supplier_v1_supplier, 9);
+  messageDesc(file_warehouse_supplier_v1_supplier, 13);
 
 /**
  * @generated from message warehouse.supplier.v1.SupplierListFilterSort
@@ -389,7 +497,7 @@ export type SupplierListFilterSort = Message<"warehouse.supplier.v1.SupplierList
  * Use `create(SupplierListFilterSortSchema)` to create a new message.
  */
 export const SupplierListFilterSortSchema: GenMessage<SupplierListFilterSort> = /*@__PURE__*/
-  messageDesc(file_warehouse_supplier_v1_supplier, 10);
+  messageDesc(file_warehouse_supplier_v1_supplier, 14);
 
 /**
  * @generated from message warehouse.supplier.v1.SupplierRowMapItem
@@ -406,10 +514,10 @@ export type SupplierRowMapItem = Message<"warehouse.supplier.v1.SupplierRowMapIt
  * Use `create(SupplierRowMapItemSchema)` to create a new message.
  */
 export const SupplierRowMapItemSchema: GenMessage<SupplierRowMapItem> = /*@__PURE__*/
-  messageDesc(file_warehouse_supplier_v1_supplier, 11);
+  messageDesc(file_warehouse_supplier_v1_supplier, 15);
 
 /**
- * Keyed by supplier id: that supplier's live stores. A supplier with none has an empty set.
+ * Keyed by supplier id: that supplier's live (not deleted, not archived) stores. A supplier with none has an empty set.
  *
  * @generated from message warehouse.supplier.v1.SupplierChannelsMapItem
  */
@@ -425,7 +533,7 @@ export type SupplierChannelsMapItem = Message<"warehouse.supplier.v1.SupplierCha
  * Use `create(SupplierChannelsMapItemSchema)` to create a new message.
  */
 export const SupplierChannelsMapItemSchema: GenMessage<SupplierChannelsMapItem> = /*@__PURE__*/
-  messageDesc(file_warehouse_supplier_v1_supplier, 12);
+  messageDesc(file_warehouse_supplier_v1_supplier, 16);
 
 /**
  * @generated from message warehouse.supplier.v1.SupplierListResponseItem
@@ -460,7 +568,7 @@ export type SupplierListResponseItem = Message<"warehouse.supplier.v1.SupplierLi
  * Use `create(SupplierListResponseItemSchema)` to create a new message.
  */
 export const SupplierListResponseItemSchema: GenMessage<SupplierListResponseItem> = /*@__PURE__*/
-  messageDesc(file_warehouse_supplier_v1_supplier, 13);
+  messageDesc(file_warehouse_supplier_v1_supplier, 17);
 
 /**
  * @generated from message warehouse.supplier.v1.SupplierListResponse
@@ -487,11 +595,13 @@ export type SupplierListResponse = Message<"warehouse.supplier.v1.SupplierListRe
  * Use `create(SupplierListResponseSchema)` to create a new message.
  */
 export const SupplierListResponseSchema: GenMessage<SupplierListResponse> = /*@__PURE__*/
-  messageDesc(file_warehouse_supplier_v1_supplier, 14);
+  messageDesc(file_warehouse_supplier_v1_supplier, 18);
 
 /**
  * Any team's LIVE supplier (another-team-sees-everything-of-a-supplier) — the My Supplier detail and the
- * Discover Supplier detail read the same record; the screen decides what may be edited by its team_id.
+ * Discover Supplier detail read the same record; the screen decides what may be edited by its team_id. An ARCHIVED one
+ * reads too, `archived` set — its page still opens from the archive (a-supplier-and-its-store-can-be-archived); a
+ * deleted one is NotFound.
  *
  * @generated from message warehouse.supplier.v1.SupplierDetailRequest
  */
@@ -512,7 +622,7 @@ export type SupplierDetailRequest = Message<"warehouse.supplier.v1.SupplierDetai
  * Use `create(SupplierDetailRequestSchema)` to create a new message.
  */
 export const SupplierDetailRequestSchema: GenMessage<SupplierDetailRequest> = /*@__PURE__*/
-  messageDesc(file_warehouse_supplier_v1_supplier, 15);
+  messageDesc(file_warehouse_supplier_v1_supplier, 19);
 
 /**
  * @generated from message warehouse.supplier.v1.SupplierDetailResponse
@@ -529,12 +639,13 @@ export type SupplierDetailResponse = Message<"warehouse.supplier.v1.SupplierDeta
  * Use `create(SupplierDetailResponseSchema)` to create a new message.
  */
 export const SupplierDetailResponseSchema: GenMessage<SupplierDetailResponse> = /*@__PURE__*/
-  messageDesc(file_warehouse_supplier_v1_supplier, 16);
+  messageDesc(file_warehouse_supplier_v1_supplier, 20);
 
 /**
  * Resolves ids the caller ALREADY HOLDS — a restock naming its vendor — into suppliers, whoever keeps them
  * and DELETED ONES INCLUDED, marked: a purchase outlives its vendor record, and blanking a delivery over a
- * deleted supplier would cost the crew the name printed on the carton in their hands.
+ * deleted supplier would cost the crew the name printed on the carton in their hands. Archived ones too, `archived` set —
+ * a past restock keeps its supplier (a-supplier-and-its-store-can-be-archived).
  *
  * @generated from message warehouse.supplier.v1.SupplierByIdsRequest
  */
@@ -562,7 +673,7 @@ export type SupplierByIdsRequest = Message<"warehouse.supplier.v1.SupplierByIdsR
  * Use `create(SupplierByIdsRequestSchema)` to create a new message.
  */
 export const SupplierByIdsRequestSchema: GenMessage<SupplierByIdsRequest> = /*@__PURE__*/
-  messageDesc(file_warehouse_supplier_v1_supplier, 17);
+  messageDesc(file_warehouse_supplier_v1_supplier, 21);
 
 /**
  * It does not page: the caller supplies the set, so max_items is what stops it becoming an export.
@@ -581,7 +692,7 @@ export type SupplierByIdsFilter = Message<"warehouse.supplier.v1.SupplierByIdsFi
  * Use `create(SupplierByIdsFilterSchema)` to create a new message.
  */
 export const SupplierByIdsFilterSchema: GenMessage<SupplierByIdsFilter> = /*@__PURE__*/
-  messageDesc(file_warehouse_supplier_v1_supplier, 18);
+  messageDesc(file_warehouse_supplier_v1_supplier, 22);
 
 /**
  * @generated from message warehouse.supplier.v1.SupplierByIdsResponseItem
@@ -610,7 +721,7 @@ export type SupplierByIdsResponseItem = Message<"warehouse.supplier.v1.SupplierB
  * Use `create(SupplierByIdsResponseItemSchema)` to create a new message.
  */
 export const SupplierByIdsResponseItemSchema: GenMessage<SupplierByIdsResponseItem> = /*@__PURE__*/
-  messageDesc(file_warehouse_supplier_v1_supplier, 19);
+  messageDesc(file_warehouse_supplier_v1_supplier, 23);
 
 /**
  * @generated from message warehouse.supplier.v1.SupplierByIdsResponseList
@@ -627,7 +738,7 @@ export type SupplierByIdsResponseList = Message<"warehouse.supplier.v1.SupplierB
  * Use `create(SupplierByIdsResponseListSchema)` to create a new message.
  */
 export const SupplierByIdsResponseListSchema: GenMessage<SupplierByIdsResponseList> = /*@__PURE__*/
-  messageDesc(file_warehouse_supplier_v1_supplier, 20);
+  messageDesc(file_warehouse_supplier_v1_supplier, 24);
 
 /**
  * @generated from message warehouse.supplier.v1.SupplierByIdsResponse
@@ -646,7 +757,7 @@ export type SupplierByIdsResponse = Message<"warehouse.supplier.v1.SupplierByIds
  * Use `create(SupplierByIdsResponseSchema)` to create a new message.
  */
 export const SupplierByIdsResponseSchema: GenMessage<SupplierByIdsResponse> = /*@__PURE__*/
-  messageDesc(file_warehouse_supplier_v1_supplier, 21);
+  messageDesc(file_warehouse_supplier_v1_supplier, 25);
 
 /**
  * Whose suppliers a list reads.
@@ -691,6 +802,38 @@ export const SupplierListScopeSchema: GenEnum<SupplierListScope> = /*@__PURE__*/
   enumDesc(file_warehouse_supplier_v1_supplier, 0);
 
 /**
+ * Live or archived (a-supplier-and-its-store-can-be-archived) — as ProductList's ProductStatus.
+ *
+ * @generated from enum warehouse.supplier.v1.SupplierStatus
+ */
+export enum SupplierStatus {
+  /**
+   * UNSPECIFIED means ACTIVE, and must keep meaning that: every caller that already exists sends no status (the
+   * pickers, Discover, the restock popup), and an archived supplier must never appear in a list something is picked
+   * FROM — so the safe reading of "unset" is the live half.
+   *
+   * @generated from enum value: SUPPLIER_STATUS_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: SUPPLIER_STATUS_ACTIVE = 1;
+   */
+  ACTIVE = 1,
+
+  /**
+   * @generated from enum value: SUPPLIER_STATUS_ARCHIVED = 2;
+   */
+  ARCHIVED = 2,
+}
+
+/**
+ * Describes the enum warehouse.supplier.v1.SupplierStatus.
+ */
+export const SupplierStatusSchema: GenEnum<SupplierStatus> = /*@__PURE__*/
+  enumDesc(file_warehouse_supplier_v1_supplier, 1);
+
+/**
  * @generated from enum warehouse.supplier.v1.SupplierListDataType
  */
 export enum SupplierListDataType {
@@ -710,7 +853,8 @@ export enum SupplierListDataType {
   SUPPLIER = 2,
 
   /**
-   * Each supplier's live stores — Discover's badge per channel type.
+   * Each supplier's live stores — Discover's badge per channel type. Not deleted and not archived: an archived store
+   * leaves the badges (a-supplier-and-its-store-can-be-archived), also on an archived supplier's row of the archive.
    *
    * @generated from enum value: SUPPLIER_LIST_DATA_TYPE_CHANNELS = 3;
    */
@@ -721,7 +865,7 @@ export enum SupplierListDataType {
  * Describes the enum warehouse.supplier.v1.SupplierListDataType.
  */
 export const SupplierListDataTypeSchema: GenEnum<SupplierListDataType> = /*@__PURE__*/
-  enumDesc(file_warehouse_supplier_v1_supplier, 1);
+  enumDesc(file_warehouse_supplier_v1_supplier, 2);
 
 /**
  * @generated from enum warehouse.supplier.v1.SupplierRowSort
@@ -747,7 +891,7 @@ export enum SupplierRowSort {
  * Describes the enum warehouse.supplier.v1.SupplierRowSort.
  */
 export const SupplierRowSortSchema: GenEnum<SupplierRowSort> = /*@__PURE__*/
-  enumDesc(file_warehouse_supplier_v1_supplier, 2);
+  enumDesc(file_warehouse_supplier_v1_supplier, 3);
 
 /**
  * @generated from enum warehouse.supplier.v1.SupplierByIdsDataType
@@ -773,7 +917,7 @@ export enum SupplierByIdsDataType {
  * Describes the enum warehouse.supplier.v1.SupplierByIdsDataType.
  */
 export const SupplierByIdsDataTypeSchema: GenEnum<SupplierByIdsDataType> = /*@__PURE__*/
-  enumDesc(file_warehouse_supplier_v1_supplier, 3);
+  enumDesc(file_warehouse_supplier_v1_supplier, 4);
 
 /**
  * SupplierService owns `suppliers` — the vendors a selling team buys stock from
@@ -784,8 +928,18 @@ export const SupplierByIdsDataTypeSchema: GenEnum<SupplierByIdsDataType> = /*@__
  * team that keeps a supplier edits or deletes it. `team_id` on every request is the CALLER's scope
  * (use_scope) — the team the caller holds a role in — never "whose supplier this is".
  *
+ * THE ADMIN TEAM IS THE ONE EXCEPTION (the-admin-team-manages-every-teams-suppliers): its two roles write ANY selling
+ * team's supplier and stores (`admin_team_manages_selling` on each write), sending `team_id` = the team that KEEPS it —
+ * they hold no role there, as Root acting inside a team holds none. Its list reads every team's from its own team
+ * (SupplierList EVERY_TEAM); one supplier's reads are sent scoped to the team that keeps it, as a monitor's.
+ *
  * DELETE IS SOFT (a-deleted-supplier-is-kept-for-its-figures): a deleted supplier leaves every list and
  * detail, and SupplierByIds alone still returns it, marked — a past restock and the figures need its name.
+ *
+ * ARCHIVE IS UNDONE (a-supplier-and-its-store-can-be-archived): an archived supplier is out of the live lists, Discover
+ * and every picker — SupplierList reads it only when asked for SUPPLIER_STATUS_ARCHIVED (the *Arsip Pemasok* page) — while
+ * its page, its Toko and Produk tabs, its past restocks and its figures still read it. Delete stays soft and still works
+ * on an archived one.
  *
  * @generated from service warehouse.supplier.v1.SupplierService
  */
@@ -813,6 +967,27 @@ export const SupplierService: GenService<{
     methodKind: "unary";
     input: typeof SupplierDeleteRequestSchema;
     output: typeof SupplierDeleteResponseSchema;
+  },
+  /**
+   * *Arsipkan* — a live supplier of the caller's team out of every picker, its stores hidden with it
+   * (a-supplier-and-its-store-can-be-archived).
+   *
+   * @generated from rpc warehouse.supplier.v1.SupplierService.SupplierArchive
+   */
+  supplierArchive: {
+    methodKind: "unary";
+    input: typeof SupplierArchiveRequestSchema;
+    output: typeof SupplierArchiveResponseSchema;
+  },
+  /**
+   * *Keluarkan dari Arsip* — an archived supplier back into the lists, with exactly the stores that were live.
+   *
+   * @generated from rpc warehouse.supplier.v1.SupplierService.SupplierUnarchive
+   */
+  supplierUnarchive: {
+    methodKind: "unary";
+    input: typeof SupplierUnarchiveRequestSchema;
+    output: typeof SupplierUnarchiveResponseSchema;
   },
   /**
    * @generated from rpc warehouse.supplier.v1.SupplierService.SupplierList

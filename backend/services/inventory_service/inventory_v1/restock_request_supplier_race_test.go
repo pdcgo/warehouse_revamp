@@ -1,7 +1,7 @@
 //go:build raceaudit
 
 // Concurrency audit for the restock path's question to supplier_service (the audit-sql skill):
-// RestockRequestCreate and RestockRequestUpdate ask SupplierChecker.SupplierIsLive — a network RPC in
+// RestockRequestCreate and RestockRequestUpdate ask SupplierChecker.SupplierState — a network RPC in
 // production — from INSIDE their database transaction. Does that matter?
 //
 // Helpers here carry a `raceRestock` prefix so they cannot collide with the other build-tagged files.
@@ -106,7 +106,7 @@ func raceRestockNewParked(live map[uint64]bool) *raceRestockParkedSuppliers {
 	return &raceRestockParkedSuppliers{live: live, called: make(chan struct{}), release: make(chan struct{})}
 }
 
-func (f *raceRestockParkedSuppliers) SupplierIsLive(_ context.Context, _, supplierID uint64) (bool, error) {
+func (f *raceRestockParkedSuppliers) SupplierState(_ context.Context, _, supplierID uint64) (inventory_v1.SupplierState, error) {
 	if f.during != nil {
 		f.during()
 	}
@@ -119,7 +119,11 @@ func (f *raceRestockParkedSuppliers) SupplierIsLive(_ context.Context, _, suppli
 		<-f.release
 	}
 
-	return f.live[supplierID], nil
+	if f.live[supplierID] {
+		return inventory_v1.SupplierLive, nil
+	}
+
+	return inventory_v1.SupplierMissing, nil
 }
 
 func (f *raceRestockParkedSuppliers) awaitCalled() error {
@@ -131,36 +135,44 @@ func (f *raceRestockParkedSuppliers) awaitCalled() error {
 	}
 }
 
-// raceRestockRealSuppliers answers SupplierIsLive from the REAL supplier_service handler — exactly the
-// composition root's adapter (SupplierByIds, a deleted supplier is not live) — then parks before returning
-// the answer, so a delete can land between the answer and the restock's INSERT.
+// raceRestockRealSuppliers answers SupplierState from the REAL supplier_service handler — exactly the
+// composition root's adapter (SupplierByIds: a deleted supplier is missing, an archived one archived) — then parks
+// before returning the answer, so a delete or an archive can land between the answer and the restock's INSERT. Only
+// the FIRST question parks: once released, a later one (an edit's) answers straight away.
 type raceRestockRealSuppliers struct {
 	svc      *supplier_v1.Service
 	answered chan struct{}
 	release  chan struct{}
+	once     sync.Once
 }
 
-func (f *raceRestockRealSuppliers) SupplierIsLive(ctx context.Context, teamID, supplierID uint64) (bool, error) {
+func (f *raceRestockRealSuppliers) SupplierState(ctx context.Context, teamID, supplierID uint64) (inventory_v1.SupplierState, error) {
 	resp, err := f.svc.SupplierByIds(ctx, connect.NewRequest(&supplierv1.SupplierByIdsRequest{
 		TeamId: teamID,
 		Filter: &supplierv1.SupplierByIdsFilter{Ids: []uint64{supplierID}},
 	}))
 	if err != nil {
-		return false, err
+		return inventory_v1.SupplierMissing, err
 	}
 
-	live := false
+	state := inventory_v1.SupplierMissing
 
 	for _, item := range resp.Msg.GetItems()[supplierID].GetItems() {
-		if s := item.GetSupplier().GetMapData()[supplierID]; s != nil {
-			live = !s.GetDeleted()
+		s := item.GetSupplier().GetMapData()[supplierID]
+		if s == nil || s.GetDeleted() {
+			continue
+		}
+
+		state = inventory_v1.SupplierLive
+		if s.GetArchived() {
+			state = inventory_v1.SupplierArchived
 		}
 	}
 
-	close(f.answered)
+	f.once.Do(func() { close(f.answered) })
 	<-f.release
 
-	return live, nil
+	return state, nil
 }
 
 // raceRestockHeldLocks reports, while a question to supplier_service is in flight, how many backends of this
@@ -380,6 +392,121 @@ func TestInterleave_RestockRequestCreate_SupplierDeletedWhileTheAnswerIsInFlight
 	if row.RestockSupplier != supplierID {
 		t.Fatalf("expected the restock to commit naming the supplier — the window was not hit")
 	}
+}
+
+// The archive's check-then-act, forced (a-supplier-and-its-store-can-be-archived, *work in flight*): supplier_service
+// says "live", then SupplierArchive commits before the restock's INSERT. No lock can span two services, so the restock
+// commits naming a supplier archived a moment earlier — the same state as "restock first, archive after", which the
+// decision keeps: a restock already naming it goes on. So it stays editable with that line unchanged. Archive FIRST and
+// the same create is refused, its own case.
+func TestInterleave_RestockRequestCreate_SupplierArchivedWhileTheAnswerIsInFlight(t *testing.T) {
+	h := san_race.New(t, raceRestockTables...)
+
+	var supplierID uint64
+
+	err := h.DB().Raw(`INSERT INTO suppliers (team_id, name) VALUES (12, 'Sumber') RETURNING id`).Scan(&supplierID).Error
+	if err != nil {
+		t.Fatalf("seed supplier: %v", err)
+	}
+
+	answering := &raceRestockRealSuppliers{
+		svc:      supplier_v1.NewService(h.DB(), nil, nil, nil, nil, nil),
+		answered: make(chan struct{}),
+		release:  make(chan struct{}),
+	}
+
+	ctx := ctxUser(1)
+
+	sched := h.Interleave(t,
+		san_race.Block("A", "A: RestockRequestCreate names the supplier — supplier_service says live, the answer is in flight",
+			func(tx *gorm.DB) error {
+				_, err := inventory_v1.NewService(tx, nil, nil, answering, nil, nil, nil, nil, nil, nil).RestockRequestCreate(ctx,
+					connect.NewRequest(&inventoryv1.RestockRequestCreateRequest{
+						TeamId: raceRestockTeam, WarehouseId: raceRestockWarehouse, FinanceAccountId: 7,
+						Items: raceRestockItemsFrom(supplierID),
+					}))
+
+				return err
+			}),
+		san_race.Do("B", "B: SupplierArchive in supplier_service (team 12)", func(tx *gorm.DB) error {
+			select {
+			case <-answering.answered:
+			case <-time.After(5 * time.Second):
+				return errors.New("supplier_service was never asked")
+			}
+
+			_, err := supplier_v1.NewService(tx, nil, nil, nil, nil, nil).SupplierArchive(ctx, connect.NewRequest(&supplierv1.SupplierArchiveRequest{
+				TeamId: 12, SupplierId: supplierID,
+			}))
+
+			return err
+		}),
+		san_race.Commit("B"),
+		san_race.Do("C", "C: the answer arrives", func(*gorm.DB) error {
+			close(answering.release)
+			return nil
+		}),
+		san_race.Commit("A"),
+		san_race.Rollback("C"),
+	)
+	sched.Report(t)
+
+	a := sched.Get("A: RestockRequestCreate names the supplier — supplier_service says live, the answer is in flight")
+	if a.Err != nil {
+		t.Fatalf("A: %v", a.Err)
+	}
+
+	var row struct {
+		RequestID        uint64
+		SupplierArchived bool
+	}
+
+	err = h.DB().Raw(`
+		SELECT r.id AS request_id, s.archived AS supplier_archived
+		FROM restocks r
+		JOIN restock_items i ON i.restock_id = r.id
+		JOIN suppliers s ON s.id = i.supplier_id
+		WHERE i.supplier_id = ?`, supplierID).Scan(&row).Error
+	if err != nil {
+		t.Fatalf("read end state: %v", err)
+	}
+
+	t.Logf("end state: restock %d names supplier %d, which is archived=%v", row.RequestID, supplierID, row.SupplierArchived)
+
+	if row.RequestID == 0 || !row.SupplierArchived {
+		t.Fatalf("expected the restock to commit naming the supplier, archived since — the window was not hit")
+	}
+
+	// IT GOES ON: the edit re-sends the line it holds — the supplier archived now — and changes only the count. The answer
+	// comes from the same real handler, no longer parked.
+	edits := inventory_v1.NewService(h.DB(), nil, nil, answering, nil, nil, nil, nil, nil, nil)
+
+	items := raceRestockItemsFrom(supplierID)
+	items[0].Count = 2
+	items[0].Total = 200
+
+	_, err = edits.RestockRequestUpdate(ctx, connect.NewRequest(&inventoryv1.RestockRequestUpdateRequest{
+		FinanceAccountId: 7, TeamId: raceRestockTeam, RequestId: row.RequestID, WarehouseId: raceRestockWarehouse,
+		Items: items,
+	}))
+	if err != nil {
+		t.Fatalf("editing the restock that named the supplier before its archive: %v", err)
+	}
+
+	_, kept := raceRestockStatusAndSupplier(t, h.DB(), row.RequestID)
+	if kept == nil || *kept != supplierID {
+		t.Fatalf("after the edit the line names supplier %v, want %d", kept, supplierID)
+	}
+
+	// ARCHIVE FIRST: the same create, now, is refused.
+	_, err = edits.RestockRequestCreate(ctx, connect.NewRequest(&inventoryv1.RestockRequestCreateRequest{
+		TeamId: raceRestockTeam, WarehouseId: raceRestockWarehouse, FinanceAccountId: 7,
+		Items: raceRestockItemsFrom(supplierID),
+	}))
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("a new restock naming the archived supplier = %v, want FailedPrecondition", err)
+	}
+	wantCase(t, err, "restock_supplier_archived")
 }
 
 // Stores: the race audits name suppliers, never stores, so neither fake knows one.

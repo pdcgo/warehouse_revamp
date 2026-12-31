@@ -108,3 +108,46 @@ func TestTeamKinds_TeamType(t *testing.T) {
 		t.Fatalf("Monitorable after TeamType = %v (%v) — want the shared cache's answer", monitorable, err)
 	}
 }
+
+// THE ADMIN TEAM WRITES SUPPLIERS IN A SELLING TEAM ALONE (the-admin-team-manages-every-teams-suppliers) — the
+// interceptor's step 8c asks the same reader. A warehouse is monitored but no supplier lives there; the root team, an
+// admin team and a team that does not exist are neither.
+func TestTeamKinds_SellingIsTheSellingTeamAlone(t *testing.T) {
+	db := san_testdb.DB(t)
+	kinds := NewTeamKinds(db)
+	ctx := context.Background()
+
+	ids := map[string]uint64{}
+
+	for i, kind := range []string{"warehouse", "selling", "admin"} {
+		team := team_service_models.Team{Type: kind, Name: "selling kinds " + kind, TeamCode: []string{"SW", "SS", "SA"}[i]}
+
+		err := db.Create(&team).Error
+		if err != nil {
+			t.Fatalf("team %s: %v", kind, err)
+		}
+
+		ids[kind] = team.ID
+	}
+
+	for _, c := range []struct {
+		name string
+		id   uint64
+		want bool
+	}{
+		{"a selling team", ids["selling"], true},
+		{"a warehouse", ids["warehouse"], false},
+		{"an admin team", ids["admin"], false},
+		{"the root team", 1, false},
+		{"no such team", 999_999, false},
+	} {
+		got, err := kinds.Selling(ctx, c.id)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+
+		if got != c.want {
+			t.Fatalf("%s selling = %v, want %v", c.name, got, c.want)
+		}
+	}
+}

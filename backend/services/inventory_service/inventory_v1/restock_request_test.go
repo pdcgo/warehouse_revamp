@@ -1463,7 +1463,7 @@ func TestRestockRequest_UpdateSupplierMustBeLive(t *testing.T) {
 // Deleting a supplier must not brick the pending requests that already name it. Because an edit is a
 // full replace, the form re-sends the supplier it prefilled — so re-validating an UNCHANGED id would
 // reject the edit over a field the person never touched, and SupplierDelete is a soft delete, so the
-// id keeps resolving to a supplier that SupplierIsLive() refuses.
+// id keeps resolving to a supplier that SupplierState() answers as missing.
 func TestRestockRequest_UpdateKeepsDeletedSupplierItAlreadyHad(t *testing.T) {
 	db := san_testdb.DB(t)
 	ctx := ctxUser(1)

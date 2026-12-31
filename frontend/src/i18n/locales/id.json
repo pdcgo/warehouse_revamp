@@ -7470,6 +7470,8 @@
       "restockNotFound": "Restok ini tidak ditemukan.",
       "supplierNotFound": "Supplier ini tidak ditemukan.",
       "storeNotFound": "Toko ini tidak ditemukan.",
+      "restockSupplierArchived": "Pemasok ini diarsipkan — keluarkan dari arsip untuk restok darinya lagi.",
+      "restockStoreArchived": "Toko pemasok ini diarsipkan — keluarkan dari arsip untuk memilihnya lagi.",
       "restockNotOngoing": "Restok ini sudah tidak dalam perjalanan.",
       "restockNotAcceptable": "Restok hanya bisa diterima saat dalam perjalanan atau sudah tiba.",
       "restockNotAccepted": "Restok ini belum diterima.",

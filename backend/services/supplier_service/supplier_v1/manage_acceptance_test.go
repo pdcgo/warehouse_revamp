@@ -49,6 +49,9 @@ const (
 	smaSelling1   uint64 = 9_501
 	smaSelling2   uint64 = 9_502
 	smaWarehouse1 uint64 = 9_503
+	// The admin team — its Owner and Administrator monitor a selling team, and write its suppliers only through #569's
+	// exception. Root and the Administrator are the ROOT team's (san_auth.RootTeamID).
+	smaAdminTeam uint64 = 9_504
 
 	smaRestock1 uint64 = 9_601 // Selling 1's restock naming Supplier 1
 	smaRestock2 uint64 = 9_602 // Selling 2's restock naming Supplier 1
@@ -72,22 +75,42 @@ func smaMember(team uint64, role role_basev1.Role) bool {
 		return slices.Contains(smaSellingAll, role)
 	case smaWarehouse1:
 		return slices.Contains(smaWarehouseAll, role)
+	case san_auth.RootTeamID:
+		return role == role_basev1.Role_ROLE_ROOT || role == role_basev1.Role_ROLE_ADMINISTRATOR
+	case smaAdminTeam:
+		return access_interceptors.IsAdminTeamRole(role)
 	}
 
 	return false
 }
 
 // smaSeedRoles is the access interceptor's role lookup over the seed: each person holds their one role in their own
-// team, and none anywhere else.
+// team, and none anywhere else. As the real resolver, a root-team role rides every answer as RootRole (the global
+// bypass) and an admin-team role as AdminTeamRole (the monitor) — facts about the PERSON, not the scoped team.
 type smaSeedRoles struct{}
 
 func (smaSeedRoles) Resolve(_ context.Context, user, team uint64) (access_interceptors.Access, error) {
+	home := user / 100
 	role := role_basev1.Role(user % 100)
-	if user/100 == team && smaMember(team, role) {
-		return access_interceptors.Access{Role: role}, nil
+
+	if !smaMember(home, role) {
+		return access_interceptors.Access{}, nil
 	}
 
-	return access_interceptors.Access{}, nil
+	var access access_interceptors.Access
+	if home == team {
+		access.Role = role
+	}
+
+	if home == san_auth.RootTeamID {
+		access.RootRole = role
+	}
+
+	if access_interceptors.IsAdminTeamRole(role) {
+		access.AdminTeamRole = role
+	}
+
+	return access, nil
 }
 
 func (smaSeedRoles) Invalidate(context.Context, uint64) error { return nil }

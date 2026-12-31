@@ -81,8 +81,20 @@ func (k kindsStub) Monitorable(_ context.Context, teamID uint64) (bool, error) {
 	return true, nil
 }
 
+// Selling: every monitored team is a selling team, except monitoredWarehouse — watched, but no supplier lives there.
+func (k kindsStub) Selling(ctx context.Context, teamID uint64) (bool, error) {
+	if teamID == monitoredWarehouse {
+		return false, nil
+	}
+
+	return k.Monitorable(ctx, teamID)
+}
+
 // secondAdminTeam is another ADMIN-type team the person is not in — not a warehouse or a selling team, so not watched.
 const secondAdminTeam = uint64(77)
+
+// monitoredWarehouse is a WAREHOUSE team the person is not in: monitored (8b), never written (8c).
+const monitoredWarehouse = uint64(66)
 
 func monitorServer(t *testing.T, resolver RoleResolver) (liabilityv1connect.LiabilityServiceClient, teamv1connect.TeamServiceClient, *heard) {
 	t.Helper()

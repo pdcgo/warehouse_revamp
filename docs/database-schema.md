@@ -4119,6 +4119,7 @@ erDiagram
         text        contact
         text        address     "city and province folded in by the move"
         text        description
+        boolean     archived    "00007 - its OWN archive flag, out of every live list and picker"
         timestamptz deleted_at  "NULL = live, soft delete"
         timestamptz created_at
         timestamptz updated_at
@@ -4131,6 +4132,7 @@ erDiagram
         text        name         "required, the store's name"
         text        uri          "optional link to the store"
         text        description
+        boolean     archived     "00007 - the store's OWN flag, never its supplier's"
         timestamptz deleted_at   "NULL = live, soft delete"
         timestamptz created_at
         timestamptz updated_at
@@ -4217,6 +4219,13 @@ erDiagram
   restock names its supplier and store, and the daily figures still read them. Every read states
   `deleted_at IS NULL` itself (not GORM's hidden scope), because `SupplierByIds` deliberately reads deleted
   rows. Deleting a supplier does **not** mark its stores: they hide with it.
+- **Archive is a flag of each row** — `archived`, 00007 (a-supplier-and-its-store-can-be-archived). An archived supplier
+  or store is out of the live lists, Discover and every picker; `SupplierList` / `SupplierChannelList` read it only when
+  asked for the archive (`SUPPLIER_STATUS_ARCHIVED` / `SUPPLIER_CHANNEL_STATUS_ARCHIVED`), and every read of a supplier's
+  live stores is `deleted_at IS NULL AND NOT archived`. Its page, the by-ids reads, the writes and the figures read it as
+  any other row. Archiving a supplier does **not** mark its stores: each keeps its own flag, so unarchiving brings back
+  exactly the stores that were live. Written as literals in SQL, never bound. No index of its own — a partial one was
+  probed and the planner never chose it ([SupplierList.md, finding 6](../audits/services/supplier_service/performances/SupplierList.md#6-the-archive--the-status-filter-and-the-live-store-test-)).
 - `channel_type` is the shared `warehouse.marketplace.v1.Marketplace` code **as text**, mapped by
   `pkgs/san_marketplace` — the same encoding `selling_service.shops.marketplace` uses; no `CHECK` IN-list (#80).
 - Ids: the move (`san supplier move`, retired once inventory `00046` dropped the legacy tables) inserted the legacy rows

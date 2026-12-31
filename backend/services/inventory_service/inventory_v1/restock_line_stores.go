@@ -47,7 +47,9 @@ func (s *Service) askLineStores(
 }
 
 // check is one line's store against the answer (a-line-may-name-a-supplier-without-a-channel): a store names its
-// supplier, belongs to it, and is live. A line naming no store passes.
+// supplier, belongs to it, is live and is not archived. A line naming no store passes. It judges a store named ANEW
+// only — a line keeping the store it already holds is never checked, so an archived one stays on it
+// (a-supplier-and-its-store-can-be-archived, *work in flight*).
 func (a storeAnswer) check(item *inventoryv1.RestockRequestItem) error {
 	id := item.GetSupplierChannelId()
 	if id == 0 {
@@ -69,6 +71,11 @@ func (a storeAnswer) check(item *inventoryv1.RestockRequestItem) error {
 
 	if store.SupplierID != item.GetSupplierId() {
 		return errRestockStoreNotTheSuppliers
+	}
+
+	// After whose it is: another supplier's store would stay refused once unarchived, so its archive is not the point.
+	if store.Archived {
+		return errRestockStoreArchived
 	}
 
 	return nil

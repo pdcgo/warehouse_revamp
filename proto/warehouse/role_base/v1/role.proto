@@ -88,6 +88,14 @@ message RequestPolicy {
   // Any valid token. If the message is team-scoped, the caller must also hold SOME role in
   // that team.
   bool allow_only_authenticated = 4;
+
+  // THE ADMIN TEAM'S ONE WRITE OUTSIDE ITSELF (docs/business/supplier/context_decision.md
+  // #the-admin-team-manages-every-teams-suppliers): a person holding ROLE_ADMIN_OWNER or ROLE_ADMIN_ADMINISTRATOR, in a
+  // SELLING team they hold no role in, may call this write as well as `roles` — never in a warehouse, the root team or
+  // an admin team, and never with an AI agent's credential. Everywhere else the admin team only monitors
+  // (the-admin-team-monitors-read-only). Legal on a SCOPED message only (asserted at startup); set on the supplier writes
+  // alone, and a test pins that set.
+  bool admin_team_manages_selling = 5;
 }
 
 extend google.protobuf.MessageOptions {

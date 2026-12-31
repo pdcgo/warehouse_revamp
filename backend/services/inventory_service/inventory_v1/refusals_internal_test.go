@@ -523,6 +523,20 @@ func refusalRows() []refusalRow {
 			want: &inventoryv1.InventoryServiceError{Err: &inventoryv1.InventoryServiceError_StoreNotFound{StoreNotFound: &inventoryv1.StoreNotFoundError{}}},
 		},
 		{
+			name: "restock_supplier_archived",
+			err:  restockSupplierArchived(namedRefusal(errRestockSupplierArchived, nil)),
+			code: connect.CodeFailedPrecondition,
+			msg:  "supplier is archived — unarchive it to restock from it again",
+			want: &inventoryv1.InventoryServiceError{Err: &inventoryv1.InventoryServiceError_RestockSupplierArchived{RestockSupplierArchived: &inventoryv1.RestockSupplierArchivedError{}}},
+		},
+		{
+			name: "restock_store_archived",
+			err:  restockStoreArchived(namedRefusal(errRestockStoreArchived, nil)),
+			code: connect.CodeFailedPrecondition,
+			msg:  "store is archived — unarchive it to pick it again",
+			want: &inventoryv1.InventoryServiceError{Err: &inventoryv1.InventoryServiceError_RestockStoreArchived{RestockStoreArchived: &inventoryv1.RestockStoreArchivedError{}}},
+		},
+		{
 			name: "restock_not_ongoing",
 			err:  restockNotOngoing(namedRefusal(errRestockNotOngoing, nil)),
 			code: connect.CodeFailedPrecondition,

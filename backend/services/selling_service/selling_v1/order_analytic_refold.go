@@ -447,12 +447,14 @@ func teamMovesArgs(teamID uint64, from, to time.Time, extra map[string]any) map[
 }
 
 // dayMoves reads every move of the team's orders on the Jakarta day (teamMovesSQL), with its claim, its age, and the
-// order's frozen figures — the event each one was announced by, rebuilt from the row it was built from.
+// order's frozen figures — the event each one was announced by, rebuilt from the row it was built from. Planned fresh
+// on every call (freshPlan).
 func dayMoves(tx *gorm.DB, teamID uint64, start time.Time) ([]refoldMove, error) {
 	moves := []refoldMove{}
 
-	err := tx.
-		Raw(`
+	err := freshPlan(tx, func() error {
+		return tx.
+			Raw(`
 WITH moves AS (`+teamMovesSQL+`)
 SELECT m.event_id, m.metric, m.order_id, m.log_id, m.at, m.resolve,
        -- The shop the order was in AT the move (shopAsOf): a fix after it names it; none, and it is the order's now.
@@ -466,14 +468,62 @@ SELECT m.event_id, m.metric, m.order_id, m.log_id, m.at, m.resolve,
 FROM moves m
 JOIN orders o ON o.id = m.order_id
 ORDER BY m.event_id`,
-			teamMovesArgs(teamID, start, start.AddDate(0, 0, 1), map[string]any{"inflight": refoldInFlight})).
-		Scan(&moves).
-		Error
+				teamMovesArgs(teamID, start, start.AddDate(0, 0, 1), map[string]any{"inflight": refoldInFlight})).
+			Scan(&moves).
+			Error
+	})
 	if err != nil {
 		return nil, fmt.Errorf("order re-fold: read the day's moves: %w", err)
 	}
 
 	return moves, nil
+}
+
+// freshPlan runs one of the re-fold's day reads under `plan_cache_mode = force_custom_plan` and `jit = off`, and puts
+// the transaction's own settings back right after it (#580, the owner's A).
+//
+// The driver PREPARES every statement, and after five calls on a connection Postgres may reuse a GENERIC plan — one
+// built from the tables as they were when it was built. Built while `order_event_logs` was nearly empty (a fresh
+// database, the start of a big import), that plan checks each move's claim with a Seq Scan of the whole table, and it
+// keeps that plan as the table grows: the shop-fix probe's day read took 1–3 min a call
+// (audits/services/selling_service/performances/OrderList.md). A custom plan is built for each call from the tables as
+// they are now — the claim through `order_event_logs_pkey` — for about 0.7 ms of planning a call (the moves; 0.6 ms the
+// shop fixes) against 0.07 ms for a cached plan. `jit = off` as OrderGoodsCostTotal's pin, for the same reason: the
+// custom plan's cost estimate switches the JIT on, and on the probe's day of 40 000 moves the read took 675 ms with the
+// JIT, 293 ms without (a healthy generic plan: 382 ms).
+//
+// SET LOCAL, as OrderGoodsCostTotal pins its goods read, but undone after the read: the rest of the re-fold — the
+// claims, one INSERT a lost event, and the report's rows — keeps the connection's own settings, and the transaction's
+// end would undo them anyway. A failed read returns at once: its transaction is aborted and rolls the settings back.
+func freshPlan(tx *gorm.DB, read func() error) error {
+	var was struct {
+		PlanCacheMode string
+		Jit           string
+	}
+
+	err := tx.
+		Raw(`SELECT current_setting('plan_cache_mode') AS plan_cache_mode, current_setting('jit') AS jit`).
+		Scan(&was).
+		Error
+	if err != nil {
+		return err
+	}
+
+	err = tx.
+		Exec(`SELECT set_config('plan_cache_mode', 'force_custom_plan', true), set_config('jit', 'off', true)`).
+		Error
+	if err != nil {
+		return err
+	}
+
+	err = read()
+	if err != nil {
+		return err
+	}
+
+	return tx.
+		Exec(`SELECT set_config('plan_cache_mode', ?, true), set_config('jit', ?, true)`, was.PlanCacheMode, was.Jit).
+		Error
 }
 
 // refoldShopFix is one fix of an order's shop on the day: its event, the two shops, the order's key and frozen figures,
@@ -513,11 +563,13 @@ type refoldShopFix struct {
 
 // dayShopFixes reads every fix of the team's orders' shops on the Jakarta day — the OrderShopChanged each was announced
 // by, rebuilt from its row — with the counts the fold reads (shopMoveCountsSQL's rule, per fix), its claim and its age.
+// Planned fresh on every call, as the day's moves (freshPlan): its claim is the same lookup in `order_event_logs`.
 func dayShopFixes(tx *gorm.DB, teamID uint64, start time.Time) ([]refoldShopFix, error) {
 	fixes := []refoldShopFix{}
 
-	err := tx.
-		Raw(`
+	err := freshPlan(tx, func() error {
+		return tx.
+			Raw(`
 SELECT 'order-shop-changed:' || c.id AS event_id, c.id AS change_id, c.order_id, c.timeline_log_id AS log_id,
        c.created_at AS at, c.from_shop_id, c.to_shop_id, c.actor_id, c.is_override,
        o.warehouse_id, o.created_by_user_id AS user_id, o.total_cost, `+orderSale("o")+` AS mp_total,
@@ -536,11 +588,12 @@ CROSS JOIN LATERAL (
 ) before
 WHERE c.team_id = @team AND c.created_at >= @from AND c.created_at < @to
 ORDER BY c.id`,
-			moveStatusArgs(map[string]any{
-				"team": teamID, "from": start, "to": start.AddDate(0, 0, 1), "inflight": refoldInFlight,
-			})).
-		Scan(&fixes).
-		Error
+				moveStatusArgs(map[string]any{
+					"team": teamID, "from": start, "to": start.AddDate(0, 0, 1), "inflight": refoldInFlight,
+				})).
+			Scan(&fixes).
+			Error
+	})
 	if err != nil {
 		return nil, fmt.Errorf("order re-fold: read the day's shop fixes: %w", err)
 	}

@@ -42,6 +42,12 @@ const (
 	// SupplierServiceSupplierDeleteProcedure is the fully-qualified name of the SupplierService's
 	// SupplierDelete RPC.
 	SupplierServiceSupplierDeleteProcedure = "/warehouse.supplier.v1.SupplierService/SupplierDelete"
+	// SupplierServiceSupplierArchiveProcedure is the fully-qualified name of the SupplierService's
+	// SupplierArchive RPC.
+	SupplierServiceSupplierArchiveProcedure = "/warehouse.supplier.v1.SupplierService/SupplierArchive"
+	// SupplierServiceSupplierUnarchiveProcedure is the fully-qualified name of the SupplierService's
+	// SupplierUnarchive RPC.
+	SupplierServiceSupplierUnarchiveProcedure = "/warehouse.supplier.v1.SupplierService/SupplierUnarchive"
 	// SupplierServiceSupplierListProcedure is the fully-qualified name of the SupplierService's
 	// SupplierList RPC.
 	SupplierServiceSupplierListProcedure = "/warehouse.supplier.v1.SupplierService/SupplierList"
@@ -58,6 +64,11 @@ type SupplierServiceClient interface {
 	SupplierCreate(context.Context, *connect.Request[v1.SupplierCreateRequest]) (*connect.Response[v1.SupplierCreateResponse], error)
 	SupplierUpdate(context.Context, *connect.Request[v1.SupplierUpdateRequest]) (*connect.Response[v1.SupplierUpdateResponse], error)
 	SupplierDelete(context.Context, *connect.Request[v1.SupplierDeleteRequest]) (*connect.Response[v1.SupplierDeleteResponse], error)
+	// *Arsipkan* — a live supplier of the caller's team out of every picker, its stores hidden with it
+	// (a-supplier-and-its-store-can-be-archived).
+	SupplierArchive(context.Context, *connect.Request[v1.SupplierArchiveRequest]) (*connect.Response[v1.SupplierArchiveResponse], error)
+	// *Keluarkan dari Arsip* — an archived supplier back into the lists, with exactly the stores that were live.
+	SupplierUnarchive(context.Context, *connect.Request[v1.SupplierUnarchiveRequest]) (*connect.Response[v1.SupplierUnarchiveResponse], error)
 	SupplierList(context.Context, *connect.Request[v1.SupplierListRequest]) (*connect.Response[v1.SupplierListResponse], error)
 	SupplierDetail(context.Context, *connect.Request[v1.SupplierDetailRequest]) (*connect.Response[v1.SupplierDetailResponse], error)
 	SupplierByIds(context.Context, *connect.Request[v1.SupplierByIdsRequest]) (*connect.Response[v1.SupplierByIdsResponse], error)
@@ -92,6 +103,18 @@ func NewSupplierServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(supplierServiceMethods.ByName("SupplierDelete")),
 			connect.WithClientOptions(opts...),
 		),
+		supplierArchive: connect.NewClient[v1.SupplierArchiveRequest, v1.SupplierArchiveResponse](
+			httpClient,
+			baseURL+SupplierServiceSupplierArchiveProcedure,
+			connect.WithSchema(supplierServiceMethods.ByName("SupplierArchive")),
+			connect.WithClientOptions(opts...),
+		),
+		supplierUnarchive: connect.NewClient[v1.SupplierUnarchiveRequest, v1.SupplierUnarchiveResponse](
+			httpClient,
+			baseURL+SupplierServiceSupplierUnarchiveProcedure,
+			connect.WithSchema(supplierServiceMethods.ByName("SupplierUnarchive")),
+			connect.WithClientOptions(opts...),
+		),
 		supplierList: connect.NewClient[v1.SupplierListRequest, v1.SupplierListResponse](
 			httpClient,
 			baseURL+SupplierServiceSupplierListProcedure,
@@ -118,12 +141,14 @@ func NewSupplierServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 
 // supplierServiceClient implements SupplierServiceClient.
 type supplierServiceClient struct {
-	supplierCreate *connect.Client[v1.SupplierCreateRequest, v1.SupplierCreateResponse]
-	supplierUpdate *connect.Client[v1.SupplierUpdateRequest, v1.SupplierUpdateResponse]
-	supplierDelete *connect.Client[v1.SupplierDeleteRequest, v1.SupplierDeleteResponse]
-	supplierList   *connect.Client[v1.SupplierListRequest, v1.SupplierListResponse]
-	supplierDetail *connect.Client[v1.SupplierDetailRequest, v1.SupplierDetailResponse]
-	supplierByIds  *connect.Client[v1.SupplierByIdsRequest, v1.SupplierByIdsResponse]
+	supplierCreate    *connect.Client[v1.SupplierCreateRequest, v1.SupplierCreateResponse]
+	supplierUpdate    *connect.Client[v1.SupplierUpdateRequest, v1.SupplierUpdateResponse]
+	supplierDelete    *connect.Client[v1.SupplierDeleteRequest, v1.SupplierDeleteResponse]
+	supplierArchive   *connect.Client[v1.SupplierArchiveRequest, v1.SupplierArchiveResponse]
+	supplierUnarchive *connect.Client[v1.SupplierUnarchiveRequest, v1.SupplierUnarchiveResponse]
+	supplierList      *connect.Client[v1.SupplierListRequest, v1.SupplierListResponse]
+	supplierDetail    *connect.Client[v1.SupplierDetailRequest, v1.SupplierDetailResponse]
+	supplierByIds     *connect.Client[v1.SupplierByIdsRequest, v1.SupplierByIdsResponse]
 }
 
 // SupplierCreate calls warehouse.supplier.v1.SupplierService.SupplierCreate.
@@ -139,6 +164,16 @@ func (c *supplierServiceClient) SupplierUpdate(ctx context.Context, req *connect
 // SupplierDelete calls warehouse.supplier.v1.SupplierService.SupplierDelete.
 func (c *supplierServiceClient) SupplierDelete(ctx context.Context, req *connect.Request[v1.SupplierDeleteRequest]) (*connect.Response[v1.SupplierDeleteResponse], error) {
 	return c.supplierDelete.CallUnary(ctx, req)
+}
+
+// SupplierArchive calls warehouse.supplier.v1.SupplierService.SupplierArchive.
+func (c *supplierServiceClient) SupplierArchive(ctx context.Context, req *connect.Request[v1.SupplierArchiveRequest]) (*connect.Response[v1.SupplierArchiveResponse], error) {
+	return c.supplierArchive.CallUnary(ctx, req)
+}
+
+// SupplierUnarchive calls warehouse.supplier.v1.SupplierService.SupplierUnarchive.
+func (c *supplierServiceClient) SupplierUnarchive(ctx context.Context, req *connect.Request[v1.SupplierUnarchiveRequest]) (*connect.Response[v1.SupplierUnarchiveResponse], error) {
+	return c.supplierUnarchive.CallUnary(ctx, req)
 }
 
 // SupplierList calls warehouse.supplier.v1.SupplierService.SupplierList.
@@ -161,6 +196,11 @@ type SupplierServiceHandler interface {
 	SupplierCreate(context.Context, *connect.Request[v1.SupplierCreateRequest]) (*connect.Response[v1.SupplierCreateResponse], error)
 	SupplierUpdate(context.Context, *connect.Request[v1.SupplierUpdateRequest]) (*connect.Response[v1.SupplierUpdateResponse], error)
 	SupplierDelete(context.Context, *connect.Request[v1.SupplierDeleteRequest]) (*connect.Response[v1.SupplierDeleteResponse], error)
+	// *Arsipkan* — a live supplier of the caller's team out of every picker, its stores hidden with it
+	// (a-supplier-and-its-store-can-be-archived).
+	SupplierArchive(context.Context, *connect.Request[v1.SupplierArchiveRequest]) (*connect.Response[v1.SupplierArchiveResponse], error)
+	// *Keluarkan dari Arsip* — an archived supplier back into the lists, with exactly the stores that were live.
+	SupplierUnarchive(context.Context, *connect.Request[v1.SupplierUnarchiveRequest]) (*connect.Response[v1.SupplierUnarchiveResponse], error)
 	SupplierList(context.Context, *connect.Request[v1.SupplierListRequest]) (*connect.Response[v1.SupplierListResponse], error)
 	SupplierDetail(context.Context, *connect.Request[v1.SupplierDetailRequest]) (*connect.Response[v1.SupplierDetailResponse], error)
 	SupplierByIds(context.Context, *connect.Request[v1.SupplierByIdsRequest]) (*connect.Response[v1.SupplierByIdsResponse], error)
@@ -189,6 +229,18 @@ func NewSupplierServiceHandler(svc SupplierServiceHandler, opts ...connect.Handl
 		SupplierServiceSupplierDeleteProcedure,
 		svc.SupplierDelete,
 		connect.WithSchema(supplierServiceMethods.ByName("SupplierDelete")),
+		connect.WithHandlerOptions(opts...),
+	)
+	supplierServiceSupplierArchiveHandler := connect.NewUnaryHandler(
+		SupplierServiceSupplierArchiveProcedure,
+		svc.SupplierArchive,
+		connect.WithSchema(supplierServiceMethods.ByName("SupplierArchive")),
+		connect.WithHandlerOptions(opts...),
+	)
+	supplierServiceSupplierUnarchiveHandler := connect.NewUnaryHandler(
+		SupplierServiceSupplierUnarchiveProcedure,
+		svc.SupplierUnarchive,
+		connect.WithSchema(supplierServiceMethods.ByName("SupplierUnarchive")),
 		connect.WithHandlerOptions(opts...),
 	)
 	supplierServiceSupplierListHandler := connect.NewUnaryHandler(
@@ -220,6 +272,10 @@ func NewSupplierServiceHandler(svc SupplierServiceHandler, opts ...connect.Handl
 			supplierServiceSupplierUpdateHandler.ServeHTTP(w, r)
 		case SupplierServiceSupplierDeleteProcedure:
 			supplierServiceSupplierDeleteHandler.ServeHTTP(w, r)
+		case SupplierServiceSupplierArchiveProcedure:
+			supplierServiceSupplierArchiveHandler.ServeHTTP(w, r)
+		case SupplierServiceSupplierUnarchiveProcedure:
+			supplierServiceSupplierUnarchiveHandler.ServeHTTP(w, r)
 		case SupplierServiceSupplierListProcedure:
 			supplierServiceSupplierListHandler.ServeHTTP(w, r)
 		case SupplierServiceSupplierDetailProcedure:
@@ -245,6 +301,14 @@ func (UnimplementedSupplierServiceHandler) SupplierUpdate(context.Context, *conn
 
 func (UnimplementedSupplierServiceHandler) SupplierDelete(context.Context, *connect.Request[v1.SupplierDeleteRequest]) (*connect.Response[v1.SupplierDeleteResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.supplier.v1.SupplierService.SupplierDelete is not implemented"))
+}
+
+func (UnimplementedSupplierServiceHandler) SupplierArchive(context.Context, *connect.Request[v1.SupplierArchiveRequest]) (*connect.Response[v1.SupplierArchiveResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.supplier.v1.SupplierService.SupplierArchive is not implemented"))
+}
+
+func (UnimplementedSupplierServiceHandler) SupplierUnarchive(context.Context, *connect.Request[v1.SupplierUnarchiveRequest]) (*connect.Response[v1.SupplierUnarchiveResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("warehouse.supplier.v1.SupplierService.SupplierUnarchive is not implemented"))
 }
 
 func (UnimplementedSupplierServiceHandler) SupplierList(context.Context, *connect.Request[v1.SupplierListRequest]) (*connect.Response[v1.SupplierListResponse], error) {

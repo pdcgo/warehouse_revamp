@@ -402,12 +402,41 @@ with · with · without, 10 a side):
 | the re-fold's day read, 20 000 completes of one team (the resolve probe's day) | 570.6 → **450.1 ms** | seq scan → the new index |
 | the re-fold's day read, the shop-fix probe's day (20 000 orders, 2 000 fixes) | custom plan 835 → 621 ms, generic plan 344 → 286 ms (EXPLAIN ANALYZE); six dry runs: the read 0.44 → 0.46 s (medians), each run 14.5–16.2 s either way | onto the new index |
 
-⚠ Not the index's, found while measuring it: `TestPerf_OrderMovesResolve_DayRefold`, `TestPerf_OrderGoodsCostTotal` and
-`TestPerf_OrderShopFix_DayRefold` run in ONE process make the shop-fix probe's day read take 10–76 s a call — with the
-index and without it (the base tree, the same three). By then the connection's prepared day read has turned generic,
-and its plan was built while `order_event_logs` was empty, so `claimed` is a Seq Scan of that table per move, which
-each dry run's rolled-back claims make longer (auto_explain). Each probe run alone is fine; a production table is
-analysed and large, so its generic plan reads `order_event_logs_pkey`.
+✅ **Fixed 2026-12-31 (#580, the owner's A)** — not the index's, found while measuring it: `TestPerf_OrderMovesResolve_DayRefold`,
+`TestPerf_OrderGoodsCostTotal` and `TestPerf_OrderShopFix_DayRefold` run in ONE process made the shop-fix probe's day
+read take 10–76 s a call — with the index and without it (the base tree, the same three). By then the connection's
+prepared day read had turned generic, and its plan was built while `order_event_logs` was empty, so `claimed` was a Seq
+Scan of that table per move, which each dry run's rolled-back claims made longer (auto_explain). The re-fold's two day
+reads — the day's moves (`dayMoves`) and the day's shop fixes (`dayShopFixes`, the same claim lookup) — now run under
+`plan_cache_mode = force_custom_plan` and `jit = off` (`freshPlan`, order_analytic_refold.go), set just before each read
+and put back right after it, as OrderGoodsCostTotal pins its goods read. The same three in one process
+(`go test -tags perfaudit -run '^(TestPerf_OrderMovesResolve_DayRefold|TestPerf_OrderGoodsCostTotal|TestPerf_OrderShopFix_DayRefold)$'`,
+on a database of its own, the shop-fix probe logging each read):
+
+| the shop-fix probe, in the trio | before | after |
+| --- | --- | --- |
+| warm-up — the day's moves read (before the lock · under it) | 0.82 s · **1 min 53 s** | 0.80 s · 0.88 s |
+| run 1 — the day's moves read | **1 min 9 s · 3 min 8 s** | 0.74 s · 0.85 s |
+| runs 2–5 — the day's moves read | 0.55–0.75 s (the plan recovered) | 0.83–1.10 s |
+| the day's shop fixes read, warm-up and run 1 | 0.05 s · **23.6 s** · 2.8 s · **18.1 s** | 44–62 ms |
+| the day's shop fixes read, runs 2–5 | 33–46 ms | 42–89 ms |
+| each dry run (wall) | warm-up **2 min 37 s**, run 1 **4 min 59 s**, then 18–27 s | 18.7–20.8 s |
+
+What a call now pays, `TestPerf_OrderDayRefold_DayReadPlanning` (order_analytic_refold_plan_perf_test.go — the shop-fix
+probe's day, EXPLAIN (ANALYZE) EXECUTE of each read exactly as sent, three rounds of five calls an arm, the middle round
+backwards):
+
+| read | planning a call: a cached generic plan → a custom plan | execution: a healthy generic plan · custom, JIT on · **custom, JIT off (as built)** |
+| --- | --- | --- |
+| the day's moves (40 000) | 0.066 → **0.741 ms** | 381.5 · 675.0 · **292.9 ms** |
+| the day's shop fixes (2 000) | 0.036 → **0.620 ms** | 20.4 · 22.0 · **21.5 ms** |
+
+So the fresh plan costs under a millisecond of planning a read, and with the JIT off it runs faster than even a healthy
+generic plan — the custom plan's cost estimate (1.47 M) switches the JIT on, whose compile (~425 ms) made the read
+slower than the generic one, the same reason OrderGoodsCostTotal turns it off. The rest of the re-fold — the claims
+(one INSERT a lost event) and the report's rows — keeps the connection's own settings
+(`TestOrderDayRefold_PlansItsDayReadsFreshAndPutsTheSettingBack`, six mutants killed). Run alone, the shop-fix probe's
+dry run is unchanged: median 21.1 s before, 20.9 s after (the claims are its cost).
 
 ---
 
@@ -509,3 +538,4 @@ deployed. The cost measured: +1.6 µs a timeline row, ~1 % of the 100-order batc
 | 2026-12-21 | — | 4 | the PLATFORM_TOTAL sort reads the order's sale, `COALESCE(income_sub_total, platform_total) DESC, id DESC` (orderSaleSQL, #495) — no index served `platform_total` either, so the plan is the same top-N sort plus a 20-row Sort above the derived page. `TestPerf_OrderSale_StatAndSort`, one process, 36 000 of 60 000 orders with a breakdown, old → new → new → old: team 50k p1/20 94 / 105 → 97 / 98 ms, root p1/20 58 / 62 → 62 / 60 ms (noise), team 50k p500/20 418 / 434 → 473 / 460 ms (EXPLAIN 481 → 437 ms: within the deep page's spread — finding 3, a figure sort sorts every order in scope, unchanged) |
 | 2026-12-31 | — | 3 | #576, the warehouse list's two filters. *Batas kirim* (`shipment_deadline`, `TestPerf_OrderList_ShipByDeadline`): as the warehouse shipping 51 400 of 60 000 orders, list 13–16 ms and stat 18–23 ms per window — the same seq scan of the scope as its Pengambilan tab with no window (16 ms; the warehouse is most of the table, so the planner reads it whole), the window one more filter; a partial `(platform_shipment_deadline) WHERE status IN (pending, processed, picked, packed)` index measured slower (14–20 / 14–29 ms) — none added. `ENTERED_PICKED` / `ENTERED_CANCEL`: finding 5's plan (73 / 62 ms, 5.8 / 9.1 ms with its index) |
 | 2026-12-31 | — | 4 | #579, finding 5 fixed — selling 00067 adds `order_timeline_logs_status_created_idx (status, created_at)` (the owner's A). `TestPerf_OrderTimelineStatusIndex_*`, one process, 60 000 orders / 160 000 timeline rows, without vs with: the seven status dates' week, OrderList 53–209 → 6–16 ms and OrderStat 24–46 → 0.5–5.5 ms (warehouse 900 and seller team 2); the 100-order batch move 14.16 → 14.11 ms (three runs, all within the host's ±25 %), its 100-row timeline INSERT alone +1.6 µs a row; import, cancel, placement and note within noise; the table's other reads keep their plans or move onto the index and get faster (`OrderSaleEventsOn`'s day 52 → 16 ms, the re-fold's day read 571 → 450 ms on 20 000 completes, OrderGoodsCostTotal's busy month 111 → 57 ms; its year and long window keep their plan). Found while measuring, not the index's: three re-fold/HPP probes run in one process stall the shop-fix probe's day read (a generic plan built on an empty `order_event_logs`) — with and without the index |
+| 2026-12-31 | — | 4 | #580, that stall fixed (the owner's A) — the order metrics' day re-fold plans its two day reads (the day's moves and the day's shop fixes) fresh on every call, `force_custom_plan` and `jit = off` set around each read and put back after it (`freshPlan`). The trio in one process: the shop-fix probe's day read 1–3 min a call → 0.74–1.10 s, its shop fixes up to 23.6 s → 42–89 ms, each dry run up to 4 min 59 s → 18.7–20.8 s. Planning 0.07 → 0.74 ms a call (the moves), 0.04 → 0.62 ms (the shop fixes); execution 382 ms on a healthy generic plan, 675 ms custom with the JIT, 293 ms as built. OrderList itself is untouched |

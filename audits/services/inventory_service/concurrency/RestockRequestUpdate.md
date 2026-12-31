@@ -11,6 +11,10 @@ row lock while it waited for supplier_service, so a Cancel or a warehouse Fulfil
 **Proved:** 2026-10-07 · `inventory_service/inventory_v1/restock_request_update.go` · `restock_request_supplier_race_test.go` (`-tags raceaudit`)
 **Isolation:** READ COMMITTED
 
+**Since 2026-12-31 (backlog #571):** the same one answer per supplier says live / archived / missing (`SupplierState`),
+and an archived supplier or store a line names ANEW is `restock_supplier_archived` / `restock_store_archived`, judged
+under the lock exactly as a deleted one — no new call, no lock moved ([a-supplier-and-its-store-can-be-archived](../../../../docs/business/supplier/context_decision.md#a-supplier-and-its-store-can-be-archived)).
+
 | | |
 | --- | --- |
 | race | 1 edit pointing the request at a new supplier, with supplier_service taking 800 ms to answer, and 1 Cancel of the same request sent 50 ms later |

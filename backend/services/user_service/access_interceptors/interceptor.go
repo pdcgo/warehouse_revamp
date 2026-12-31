@@ -392,6 +392,29 @@ func (g *gate) authorize(ctx context.Context, message proto.Message) (context.Co
 		}
 	}
 
+	// 8c. THE ADMIN TEAM MANAGES EVERY SELLING TEAM'S SUPPLIERS (the-admin-team-manages-every-teams-suppliers) — its ONE
+	// write outside itself. A person holding an admin-team role, in a SELLING team they hold no role in, passes a request
+	// whose policy sets admin_team_manages_selling (the supplier and store writes); every other write falls through to
+	// step 9 or 10 and is refused, as 8b leaves it. The same fences as 8b:
+	//
+	//   - A team they ARE in is written as that member, with that role — a membership is never shadowed.
+	//   - Never the root team (step 4 sends an unset scope there), an admin-type team or a warehouse: the scoped team's
+	//     type is asked last and must be SELLING (only-a-selling-team-has-suppliers).
+	//   - Never an AI agent's credential — step 3a refuses its writes already; this rung does not reopen them.
+	//
+	// The mark rides in ctx (san_auth.IsAdminTeamWrite), so a handler can tell it from Root's bypass — both hold no role
+	// in the team — and IsOverride stays Root's alone.
+	if g.managesSelling(isScoped, teamID, access) {
+		selling, err := i.selling(ctx, teamID)
+		if err != nil {
+			return ctx, connect.NewError(connect.CodeInternal, err)
+		}
+
+		if selling {
+			return san_auth.WithAdminTeamWrite(ctx), nil
+		}
+	}
+
 	// 9. Scoped + allow_only_authenticated: ANY role in that team.
 	if policy.GetAllowOnlyAuthenticated() {
 		if access.Role == role_basev1.Role_ROLE_UNSPECIFIED {
@@ -421,6 +444,17 @@ func (g *gate) authorize(ctx context.Context, message proto.Message) (context.Co
 	}
 
 	return ctx, connect.NewError(connect.CodePermissionDenied, errors.New("insufficient role"))
+}
+
+// managesSelling is step 8c's test: the admin team calling a write its policy opens to it
+// (admin_team_manages_selling), in a team it is not in. The scoped team's TYPE is asked after it (TeamKinds.Selling).
+func (g *gate) managesSelling(isScoped bool, teamID uint64, access Access) bool {
+	return g.policy.GetAdminTeamManagesSelling() &&
+		g.agent == nil &&
+		isScoped &&
+		teamID != san_auth.RootTeamID &&
+		access.Role == role_basev1.Role_ROLE_UNSPECIFIED &&
+		IsAdminTeamRole(access.AdminTeamRole)
 }
 
 // monitors is step 8b's test: the admin team reading a team it is not in, through a marked read. The scoped team's TYPE

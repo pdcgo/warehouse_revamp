@@ -90,6 +90,9 @@ func ScopeOf(message proto.Message) (uint64, bool) {
 //   - a non-uint scope field => the interceptor panics on that RPC (it calls .Uint()).
 //   - two scope fields in one message => first-in-field-order silently wins.
 //   - a scope tag on a nested field => never seen; the RPC is silently unscoped.
+//   - admin_team_manages_selling on a message with no scope field => the admin team is let into a SELLING team's
+//     scope, and an unscoped call has none (step 10 keeps it root's alone) — the proto would claim a reach the
+//     interceptor never grants.
 //
 // Call this from main. A misconfigured policy should stop the process, not serve traffic.
 func ValidateDescriptors() error {
@@ -144,6 +147,13 @@ func validateMessage(descriptor protoreflect.MessageDescriptor) error {
 		return fmt.Errorf(
 			"san_auth: %s has %d use_scope fields — exactly one is allowed, or the scope silently depends on field order",
 			descriptor.FullName(), found,
+		)
+	}
+
+	if found == 0 && PolicyOf(descriptor).GetAdminTeamManagesSelling() {
+		return fmt.Errorf(
+			"san_auth: %s sets admin_team_manages_selling but has no use_scope field — the admin team writes inside a SELLING team, so the request must name it",
+			descriptor.FullName(),
 		)
 	}
 

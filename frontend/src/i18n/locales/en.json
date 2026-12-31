@@ -7507,6 +7507,8 @@
       "restockNotFound": "This restock was not found.",
       "supplierNotFound": "This supplier was not found.",
       "storeNotFound": "This store was not found.",
+      "restockSupplierArchived": "This supplier is archived — unarchive it to restock from it again.",
+      "restockStoreArchived": "This supplier's store is archived — unarchive it to pick it again.",
       "restockNotOngoing": "This restock is no longer on its way.",
       "restockNotAcceptable": "A restock is accepted only while it is on its way or has arrived.",
       "restockNotAccepted": "This restock is not accepted yet.",
