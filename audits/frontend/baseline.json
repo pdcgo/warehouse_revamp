@@ -6897,15 +6897,17 @@
   },
   "warehouse-order": {
     "screen": "warehouse-order",
-    "date": "2026-12-11",
+    "date": "2026-12-31",
     "role": "wh_staff",
-    "url": "http://localhost:5251/outbound/warehouse-orders/2",
+    "url": "http://localhost:5251/warehouse-orders/2",
     "requests_shell": 2,
-    "requests_screen": 4,
+    "requests_screen": 6,
     "by_method": {
       "InventoryService/StockPickLocations": 1,
       "NotificationService/NotificationUnreadCount": 1,
       "OrderService/OrderPickLines": 1,
+      "ProductService/ProductByIds": 1,
+      "ProductService/ProductCodesByIds": 1,
       "RackService/RackList": 1
     },
     "duplicates": 0,
@@ -6919,6 +6921,14 @@
       [
         "OrderService/OrderPickLines",
         "InventoryService/StockPickLocations"
+      ],
+      [
+        "OrderService/OrderPickLines",
+        "ProductService/ProductByIds"
+      ],
+      [
+        "OrderService/OrderPickLines",
+        "ProductService/ProductCodesByIds"
       ]
     ],
     "chain_method": "measured",
@@ -6936,6 +6946,12 @@
       "OrderService/OrderPickLines": [
         1
       ],
+      "ProductService/ProductByIds": [
+        2
+      ],
+      "ProductService/ProductCodesByIds": [
+        2
+      ],
       "RackService/RackList": [
         1
       ]
@@ -6945,14 +6961,14 @@
       "UserService/TeamAccessList": 1
     },
     "usable_ms": {
-      "median": 563.8,
-      "min": 514.5,
-      "max": 605.4,
+      "median": 344,
+      "min": 335.1,
+      "max": 367.8,
       "n": 5
     },
-    "cold_usable_ms": 1085.7,
-    "cold_requests": 6,
-    "cold_preflights": 6,
+    "cold_usable_ms": 1027.2,
+    "cold_requests": 8,
+    "cold_preflights": 8,
     "warm_loads": 5,
     "counts_agree": true,
     "never_usable": 0,
@@ -6994,6 +7010,15 @@
         "usable_ms": 563.8,
         "after_save": -1,
         "change": "no change past a threshold"
+      },
+      {
+        "date": "2026-12-31",
+        "requests": 6,
+        "dup": 0,
+        "chain": 2,
+        "usable_ms": 344,
+        "after_save": -1,
+        "change": "requests 4→6"
       }
     ]
   },

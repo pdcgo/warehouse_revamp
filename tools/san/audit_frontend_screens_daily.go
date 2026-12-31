@@ -176,9 +176,13 @@ var auditDailyScreens = []auditScreenDef{
 		Name: "warehouse-order", Page: "warehouse-order-pick", Route: "/warehouse-orders/{warehouse_order}",
 		Role: "wh_staff", Ready: `[data-testid="pick-order-page"]`, Rows: "#126", Phase: "P4",
 		Note: "One seeded order's pick page (the-pick-page-takes-any-number-of-orders: one order at its own address, what " +
-			"Scan Label opens); usable waits on its root (`pick-order-page`). No write measured: the seeded order is " +
-			"placed, which the pick page lists left out (no box, Mark Packed off) — its next step is the list row's. " +
-			"The order's own page measures the crew's write: warehouse-order-detail.",
+			"Scan Label opens); usable waits on its root (`pick-order-page`). The seeded order is placed (Perlu " +
+			"konfirmasi), which the pick takes too since hfrada's 61b116a70 (2026-12-30, picked-stands-between-" +
+			"confirmed-and-packed): its products draw as cards, so once OrderPickLines answers the page asks their " +
+			"pictures — one ProductByIds (a-product-line-shows-its-picture) — and their scan codes — one " +
+			"ProductCodesByIds (the-scan-matches-the-sku, backlog #152) — beside StockPickLocations (#577). No write " +
+			"measured: Sudah Diambil waits on every product counted by scan or Penuhi; the order's own page measures " +
+			"the crew's write: warehouse-order-detail.",
 	},
 	{
 		Name: "warehouse-order-detail", Page: "warehouse-order-detail",
