@@ -2576,6 +2576,8 @@ flowchart LR
 
 🔄 *(2026-12-30)* *Ambil* and *Ambil & Kemas* are one line, *Daftar Ambil*, a monitor's too — [pick-is-one-act](#pick-is-one-act).
 
+🔄 *(2026-12-31, owner A in revamp_dev's Telegram chat)* **Cari Paket stays at Sudah diserahkan only; the three acceptance givens follow it.** #574's tester found inventory/order.md givens 91, 93 and 94 (hfrada 2026-11-17, find a parcel at *picked* — the old word for Selesai dikemas) against this row: no door opens Cari Paket for a packed order. Asked A (recommended) keep this decision and reword the three givens to *status: shipping* · B Cari Paket at Selesai dikemas too, built — he answered A. The givens now read *status: shipping*; the tester drops their test.fail marks (report e2e_report/tester/20261231-0653-574-merge-hfrada-61b116a7.md).
+
 ## dibatalkan-is-a-tab-to-look-at
 
 > Owner, 2026-12-29 — as understood: cancelled orders get a tab of their own, before *Semua*. On it, and on *Sudah

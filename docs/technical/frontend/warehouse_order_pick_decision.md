@@ -294,6 +294,8 @@ flowchart LR
 
 # Contradiction
 
+🔄 *(2026-12-31, owner A in revamp_dev's Telegram chat)* **A scan past the need keeps the already-full sound; the acceptance follows it.** #574's tester found inventory/order.md given 69 (2026-11-14: more items than ordered scanned → *scan refused with wrong sound*) against this row's *a scan past the need sounds as already full, not as an error*. Asked A (recommended) keep this decision, the then reads *scan refused with the already-full sound* · B the wrong sound back, built — he answered A. Given 69's then now reads so (the count still stays at the ordered quantity); the tester drops its test.fail mark.
+
 ## the-pick-page-drops-the-tag-box-the-tags-decision-put-there
 
 **The example.** [the-order-tags-prototype-is-accepted](order_list_decision.md#the-order-tags-prototype-is-accepted) (owner,

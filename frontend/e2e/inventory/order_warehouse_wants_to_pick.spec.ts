@@ -53,7 +53,8 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 //   own quantity (#135/#151); the-item-scans-live-on-the-page — a scan counts its line up to the ordered quantity, an item
 //   not on the order or one too many is refused with the wrong sound, Set Picked is on only once every line is exact;
 //   two people on one order each count on their own page, and the second Set Picked changes nothing. 🔄 61b116a7: one
-//   too many now *sounds as already full, not as an error* (a-pick-card-shows-asked-and-scanned) — still refused.
+//   too many now *sounds as already full, not as an error* (a-pick-card-shows-asked-and-scanned) — still refused; given
+//   69's then reads so since #578 (owner A, 2026-12-31: *scan refused with the already-full sound*).
 // - two-orders-on-one-label-are-shown-not-chosen (docs/business/inventory/order_decision.md) — a `cancel` order is
 //   skipped, so a label whose only order is cancelled finds nothing to open: the wrong sound and a sentence.
 //
@@ -116,8 +117,11 @@ import { SUFFIX, login, api } from "../shared/restock_helpers";
 //   shipping.
 // - `scan refused with wrong sound` — the scanner's WRONG sound: since 61b116a7 the warehouse's own `wrong` file
 //   (each-scan-answers-with-its-own-sound — no longer the browser's oscillator), recorded by which file the page plays and
-//   told apart from the good scan's `correct`; one scan too many sounds `fulfilled` (a-pick-card-shows-asked-and-scanned:
-//   *a scan past the need sounds as already full, not as an error*). The page says why, the line does not count it.
+//   told apart from the good scan's `correct`. The page says why, the line does not count it.
+// - `scan refused with the already-full sound` — one scan past the need (given 69, reworded by the owner in #578 to
+//   a-pick-card-shows-asked-and-scanned: *a scan past the need sounds as already full, not as an error*): the file
+//   `fulfilled` (each-scan-answers-with-its-own-sound: *already there — a product already full*) — neither the good
+//   scans' `correct` nor the error's `wrong`; the page says why (*more than ordered*), the line does not count it.
 // - `cannot set picked` — the order's box and both marks of the foot (*Picked*, *Packed*) stay off; *Packed* pressed
 //   anyway, no status change is sent and the order stays processed.
 //   Read for (item not on order scanned) as the crew's slip it is: one unit of the order's product scanned and the other
@@ -149,13 +153,6 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
   const COND_SCAN = "status: processed · Product 1 · Rack 1 · opened by receipt scan · all items scanned";
   const COND_NOT_ON_ORDER = "status: processed · item not on order scanned";
   const COND_TOO_MANY = "status: processed · more items than ordered scanned";
-  // ⚠ CONFLICT (#574, the merge of hfrada 61b116a7): given 69's then *scan refused with wrong sound* (order.md, hfrada
-  // 2026-11-14) against a-pick-card-shows-asked-and-scanned (warehouse_order_pick_decision.md, owner 2026-12-29 — later):
-  // *a scan past the need sounds as already full, not as an error* (each-scan-answers-with-its-own-sound: `fulfilled`).
-  // The role test proves what is built as a regression step (still refused, the already-full sound); the conflict test
-  // after it keeps the row's literal then and is expected to fail on the sound. The rewording is the owner's pick.
-  const CONFLICT_OVER_SOUND =
-    "conflict: a-pick-card-shows-asked-and-scanned — a scan past the need sounds as already full (the fulfilled file), not as an error; the then asks for the wrong sound";
   const COND_CANCELLED = "status: cancel · receipt of cancelled order scanned";
   const COND_ALREADY = "status: picked · set picked by another person";
 
@@ -747,13 +744,15 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
     await expect(line).toHaveAttribute("data-exact", "true");
     const over = await scanAndHear(page, SKU_ONE);
 
-    await test.step("regression: scan past the need refused with the already-full sound", async () => {
-      // a-pick-card-shows-asked-and-scanned (hfrada 61b116a7): *a scan past the need sounds as already full, not as an
-      // error* — the `fulfilled` file (each-scan-answers-with-its-own-sound: *already there — a product already full*),
-      // told apart from the good scans' `correct` (was: the wrong tone, lower and longer). Still refused: the page says
-      // why, and the count does not take it (the next then). The row's *wrong sound* is the conflict test below.
+    await test.step("then: scan refused with the already-full sound", async () => {
+      // a-pick-card-shows-asked-and-scanned (hfrada 61b116a7; given 69 reworded to it by the owner, #578): *a scan past
+      // the need sounds as already full, not as an error* — the `fulfilled` file (each-scan-answers-with-its-own-sound:
+      // *already there — a product already full*), told apart from the good scans' `correct` and from the error's `wrong`
+      // (was: the wrong tone, lower and longer). Refused: the page says why, and the count does not take it (the next
+      // then).
       expect.soft(good, "the good scan's sound").toBe("correct");
       expect.soft(over, "one past the need sounds as already full").toBe("fulfilled");
+      expect.soft(over, "one past the need is not the error's sound").not.toBe("wrong");
       await expect.soft(page.getByTestId("pick-scan-problem")).toContainText("more than ordered");
     });
 
@@ -763,26 +762,6 @@ test.describe("warehouse:owner wants to validate an order's package", () => {
       await expect.soft(line).toHaveAttribute("data-need", String(QTY));
       await expect.soft(line).toHaveAttribute("data-exact", "true");
       expect.soft(await statusOf(page, ground.warehouse, orderId)).toBe("ORDER_STATUS_PROCESSED");
-    });
-  });
-
-  // The row's literal then (CONFLICT_OVER_SOUND): the same order — a pick's count lives on the page, nothing is written —
-  // scanned full and once more, and the wrong sound asked for.
-  test(`${OWNER.given} validate package order (${COND_TOO_MANY}) · conflict: scan refused with wrong sound`, async ({ page }) => {
-    await installEar(page);
-    await signIn(page, username(OWNER.key), ground.warehouse);
-    const orderId = ground.orders.tooMany;
-
-    // WHEN — on the pick page, every unit scanned, then one more.
-    await openPickPage(page, orderId);
-    const line = scanLine(page);
-    for (let n = 0; n < QTY; n += 1) await scanAndHear(page, SKU_ONE);
-    await expect(line).toHaveAttribute("data-exact", "true");
-    const over = await scanAndHear(page, SKU_ONE);
-    test.fail(true, CONFLICT_OVER_SOUND);
-
-    await test.step("then: scan refused with wrong sound", async () => {
-      expect(over, "one past the need makes the wrong sound").toBe("wrong");
     });
   });
 

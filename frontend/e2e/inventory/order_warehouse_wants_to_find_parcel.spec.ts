@@ -10,16 +10,17 @@ import { API_URL } from "../env";
 // its thens live here, one test.describe per given + when, one test.step("then: …") per then. The rows' statuses are the
 // owner's, set by hand — never by this file.
 //
-// ONE role (e2e-tests-one-role): givens 91–95 are typed frontend with their thens still ⬜, so each keeps ONE e2e test,
-// as warehouse:owner. Removed: their warehouse:admin / warehouse:staff runs and the orders only those used.
+// ONE role (e2e-tests-one-role): givens 91–95 are typed frontend, so each keeps ONE e2e test, as warehouse:owner.
+// Removed: their warehouse:admin / warehouse:staff runs and the orders only those used.
 //
 // Seed words: Selling 1 = the E2E Find Parcel Seller team · Shop 1 = its E2E Find Parcel Shop · Warehouse 1 = the E2E
 // Find Parcel WH team · Product 1 = the E2E "Kaos Biru Cari …" product · Rack 1 = its rack fp-… · Account 1 = the E2E
 // find parcel BCA account (Rp 0).
 //
-// #183 (2026-12-01): the order status `picked` is now `packed` — Packed / Dikemas on screen, ORDER_STATUS_PACKED, the
-// warehouse step and tab `packed` (docs/business/order/context_decision.md#the-picked-status-is-renamed-packed-inside-too).
-// The acceptance rows still read *picked*: the titles quoting them keep the word, the checks inside them read packed.
+// #578 (owner A, 2026-12-31): every given here is at *shipping* — handed over, the parcel in the courier's pile. Givens
+// 91, 93 and 94 read *picked* (= packed since #183) until the owner kept a-rows-acts-are-all-in-its-menu-by-status
+// (*Cari Paket only once handed over*) and had them reworded (warehouse_order_list_decision.md, its 🔄 line of
+// 2026-12-31); their test.fail marks (CONFLICT_FIND_AT_PACKED, #574) are gone with it.
 //
 // Business rules:
 // - scanning-is-the-crews-hands (docs/technical/frontend/warehouse_order_list_decision.md): packed parcels go straight
@@ -37,14 +38,13 @@ import { API_URL } from "../env";
 //   Match when the scan is the Order ID printed on it. A different resi tells them apart; the Order ID does not. The
 //   given checks the system as it is.
 //
-// The WHEN — warehouse:owner opens Orders on the order's tab (Selesai dikemas for packed, Sudah diserahkan for
-// shipping), narrowed by its Order ID, opens the row's menu › Find Parcel, and scans a label's code. The dialog hears the
-// scanner alone — no field (find-parcel-listens-to-the-scanner-alone): the scanner types the code in a burst and presses
-// Enter, heard from the whole window.
-// ⚠ Find Parcel is in a row's ⋯ only once handed over (a-rows-acts-are-all-in-its-menu-by-status: *Cari Paket only once
-// handed over*; the order's own page likewise, a-handed-over-order-offers-cari-paket). The givens at *picked* (packed:
-// 91, 93, 94) find no Find Parcel at Selesai dikemas — a then-vs-decision conflict, reported (#574); those tests are left
-// failing at the door (openFind).
+// The WHEN — warehouse:owner opens Orders on Sudah diserahkan (the handed-over tab), narrowed by the order's Order ID,
+// opens the row's menu › Find Parcel, and scans a label's code. The dialog hears the scanner alone — no field
+// (find-parcel-listens-to-the-scanner-alone): the scanner types the code in a burst and presses Enter, heard from the
+// whole window.
+// Find Parcel is in a row's ⋯ only once handed over (a-rows-acts-are-all-in-its-menu-by-status: *Cari Paket only once
+// handed over*; the order's own page likewise, a-handed-over-order-offers-cari-paket) — before that the parcel is on the
+// packing table, not in a pile.
 //
 // How each then is read:
 // - `scan shows match with right sound` — the dialog's answer is green (data-match true, find-parcel-stage *found*):
@@ -55,7 +55,8 @@ import { API_URL } from "../env";
 //   parcel", with the scanned code; and the sound is the WRONG one — the file `wrong` (*not found, or not this one*) —
 //   not the one the same dialog plays right after for the order's own label (`correct`).
 // - `order status unchanged` — nothing was sent to change a status while the dialog was open; after it the order's own
-//   record still reads ORDER_STATUS_PACKED with no new status row on its timeline, and it still stands on Selesai dikemas.
+//   record still reads ORDER_STATUS_SHIPPING with no new status row on its timeline, and it still stands on Sudah
+//   diserahkan.
 //
 // Which code is scanned:
 //   (its label scanned)                         the order's resi.
@@ -67,15 +68,16 @@ import { API_URL } from "../env";
 //                                               tells them apart, is scanned after the then as a regression (no then).
 //
 // Regression beside them (no then): the order's own id matches too (the third of the codes the dialog compares). It
-// signs in as warehouse:staff, so the warehouse keeps that user. Its order is handed over (shipping): Find Parcel is
-// offered on a handed-over order alone (a-rows-acts-are-all-in-its-menu-by-status) — it was a picked one; the codes the
-// dialog compares do not read the status.
+// signs in as warehouse:staff, so the warehouse keeps that user. Its order is handed over (shipping), as every given's.
 //
 // GROUND (beforeAll, as root, through the API): a selling team of its own (root owns it), a warehouse it returns to with
 // a warehouse:owner and the regression's warehouse:staff, a Shopee shop, 24 units of one product accepted onto a rack
-// there. Six orders of 1 unit, each with its own Order ID and resi unless the given says otherwise: picked (its label),
-// shipping (another order's label), picked with no resi, picked whose resi the seller changed after
-// (OrderReceiptUpdate), and two shipping twins sharing one Order ID; one shipping order for the regression. Seeded in
+// there. Seven orders of 1 unit, each handed over (shipping) with its own Order ID and resi unless the given says
+// otherwise: its label, another order's label, no resi, the resi the seller changed, two twins sharing one Order ID, and
+// the regression's. The resi-changed order gets its new number while still packed (OrderReceiptUpdate — the seller edits
+// the resi until handover, refused from shipping on), and is handed over after; no print is recorded through the API
+// (OrderLabels' record_print needs a label file), so its handover is not held for a reprint
+// (a-parcel-marked-for-reprint-is-not-handed-over) — the old label is the one printed with the first number. Seeded in
 // beforeAll so a worker restarted after a failure seeds its own.
 
 const RPC = "/warehouse.selling.v1.OrderService";
@@ -88,24 +90,11 @@ const SKU = `FPK${SUFFIX}`;
 const OWNER = { key: "wown", role: "ROLE_WAREHOUSE_OWNER", label: "warehouse:owner" } as const;
 const STAFF = { key: "wstf", role: "ROLE_WAREHOUSE_STAFF", label: "warehouse:staff" } as const;
 
-const COND_LABEL = "status: picked · 1 order · its label scanned";
+const COND_LABEL = "status: shipping · 1 order · its label scanned";
 const COND_OTHER = "status: shipping · 1 order · another order's label scanned";
-const COND_NO_RESI = "status: picked · 1 order · no resi recorded · its Order ID scanned";
-const COND_RESI_CHANGED = "status: picked · 1 order · resi changed after label printed · old label scanned";
+const COND_NO_RESI = "status: shipping · 1 order · no resi recorded · its Order ID scanned";
+const COND_RESI_CHANGED = "status: shipping · 1 order · resi changed after label printed · old label scanned";
 const COND_SAME_REF = "status: shipping · 2 orders with same Order ID · other order's label scanned";
-
-// ⚠ CONFLICT (#574, the merge of hfrada 61b116a7): givens 91, 93 and 94 find a parcel at *picked* (= packed since
-// #183, Selesai dikemas). a-rows-acts-are-all-in-its-menu-by-status (warehouse_order_list_decision.md, owner 2026-12-29)
-// offers Cari Paket ONLY once handed over — *before that the parcel is on the packing table, not in a pile* — and so do
-// find-parcel-listens-to-the-scanner-alone (*opened from a row's ⋯ at Sudah diserahkan, and the order's own page*) and
-// a-handed-over-order-offers-cari-paket (warehouse_order_detail_decision.md). The rows (docs/acceptances/inventory/order.md,
-// hfrada 2026-11-17) are older than the decision: no door opens Find Parcel for a packed order any more
-// (RowActions.tsx `from === "handover"`, warehouse-order-detail `inThePile`). Each of the three keeps its then-steps on the
-// row's literal given and is expected to fail at the door; the same dialog, its codes and sounds are proven on the
-// shipping givens 92 and 95 and on the regression below. The rows' rewording (or Cari Paket at Selesai dikemas) is the
-// owner's pick, reported in #574's tester report.
-const CONFLICT_FIND_AT_PACKED =
-  "conflict: a-rows-acts-are-all-in-its-menu-by-status — Cari Paket is offered only once handed over (the parcel is on the packing table before that); the given is at picked (= packed), so no door opens Find Parcel for it";
 
 const userOf = (key: string) => `e2efp${key}${SUFFIX}`;
 const nameOf = (label: string) => `Find Parcel ${label} ${SUFFIX}`;
@@ -233,18 +222,18 @@ function watchMoves(page: Page) {
 
 // ── the WHEN ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-// Orders on the order's tab, narrowed by its Order ID › the row's menu › Find Parcel.
-// ⚠ a-rows-acts-are-all-in-its-menu-by-status: Find Parcel is a line of the ⋯ at Sudah diserahkan alone (*before that the
-// parcel is on the packing table*) — so at Selesai dikemas (`packed`) it is looked for, and missed, here.
-async function openFind(page: Page, step: "packed" | "handover", slot: string, refSlot = slot) {
+// Orders on Sudah diserahkan, narrowed by the order's Order ID › the row's menu › Find Parcel.
+// a-rows-acts-are-all-in-its-menu-by-status: Find Parcel is a line of the ⋯ at Sudah diserahkan alone (*before that the
+// parcel is on the packing table*).
+async function openFind(page: Page, slot: string, refSlot = slot) {
   const orderId = ground.orders[slot]!;
-  await page.goto(`/warehouse-orders?step=${step}&q=${refOf(refSlot)}`);
-  await expect(page.getByTestId(`pick-tab-${step}`)).toHaveAttribute("aria-selected", "true");
+  await page.goto(`/warehouse-orders?step=handover&q=${refOf(refSlot)}`);
+  await expect(page.getByTestId("pick-tab-handover")).toHaveAttribute("aria-selected", "true");
   await expect(page.getByTestId(`pick-queue-row-${orderId}`)).toBeVisible({ timeout: 15_000 });
 
   await page.getByTestId(`pick-queue-actions-${orderId}`).click();
   const find = page.getByTestId(`pick-queue-find-${orderId}`);
-  await expect(find, `Find Parcel in the ⋯ of #${orderId} on ${step}`).toBeVisible();
+  await expect(find, `Find Parcel in the ⋯ of #${orderId} on Sudah diserahkan`).toBeVisible();
   await find.click();
   const dialog = page.getByTestId("find-parcel-dialog");
   await expect(dialog).toBeVisible();
@@ -398,16 +387,16 @@ async function seed(browser: Browser) {
   });
 
   // The orders. `ref` names the slot whose Order ID it carries (the twins share one); `resi` false = none recorded.
-  const PICKED = ["PROCESSED", "PACKED"];
+  // Every one ends handed over (shipping) — the resi-changed one after its change (below).
+  const PACKED = ["PROCESSED", "PACKED"];
   const SHIPPING = ["PROCESSED", "PACKED", "SHIPPING"];
   const walks: { slot: string; ref?: string; resi?: boolean; to: string[] }[] = [
-    { slot: "pk", to: PICKED },
+    { slot: "pk", to: SHIPPING },
     { slot: "sh", to: SHIPPING },
-    { slot: "nr", resi: false, to: PICKED },
-    { slot: "rc", to: PICKED },
+    { slot: "nr", resi: false, to: SHIPPING },
+    { slot: "rc", to: PACKED },
     { slot: "twa", ref: "tw", to: SHIPPING },
     { slot: "twb", ref: "tw", to: SHIPPING },
-    // Handed over: Find Parcel is offered there alone (a-rows-acts-are-all-in-its-menu-by-status) — it was PICKED.
     { slot: "reg", to: SHIPPING },
   ];
 
@@ -433,14 +422,16 @@ async function seed(browser: Browser) {
     ground.orders[w.slot] = id;
   }
 
-  // The resi-changed order: picked with its first number on the label, then the seller changes the number
-  // (the-seller-edits-the-resi-until-handover).
+  // The resi-changed order: packed with its first number on the label, then the seller changes the number while the
+  // parcel is still in the building (the-seller-edits-the-resi-until-handover), and it is handed over after.
   const changed = await ok(page, "selling.v1.OrderService/OrderReceiptUpdate", {
     teamId: ground.team,
     orderId: ground.orders.rc,
     receiptCode: newResiOf("rc"),
   });
   expect(String(changed.order?.receiptCode ?? ""), "resi of rc changed").toBe(newResiOf("rc"));
+  const handed = await move(page, ground.warehouse, ground.orders.rc!, "SHIPPING");
+  expect(handed.moved, `rc → SHIPPING: ${handed.refusedReason}`).toBe(true);
 
   await page.close();
 }
@@ -452,24 +443,22 @@ test.beforeAll(async ({ browser }) => {
   await seed(browser);
 });
 
-// ── warehouse:owner · (status: picked · 1 order · its label scanned) ────────────────────────────────────────────────────
+// ── warehouse:owner · (status: shipping · 1 order · its label scanned) ──────────────────────────────────────────────────
 
 test.describe(`warehouse:owner wants to find a parcel in a pile (${COND_LABEL})`, () => {
   test(`${OWNER.label} find parcel`, async ({ page }) => {
-    test.fail(true, CONFLICT_FIND_AT_PACKED);
     const slot = "pk";
     const orderId = ground.orders[slot]!;
     await installEar(page);
     await signInAs(page, OWNER.key, ground.warehouse);
 
-    // GIVEN — packed: boxed and in the pile, its label carrying its resi.
+    // GIVEN — shipping: handed over, the parcel in the courier's pile, its label carrying its resi.
     const before = await orderOf(page, orderId);
-    expect(before.status).toBe("ORDER_STATUS_PACKED");
+    expect(before.status).toBe("ORDER_STATUS_SHIPPING");
     const sent = watchMoves(page);
 
-    // WHEN — Selesai dikemas › the row's menu › Find Parcel, its label scanned. (⚠ no Find Parcel there since
-    // a-rows-acts-are-all-in-its-menu-by-status — the reported then-vs-decision conflict: openFind fails at the door.)
-    await openFind(page, "packed", slot);
+    // WHEN — Sudah diserahkan › the row's menu › Find Parcel, its label scanned.
+    await openFind(page, slot);
     await expect.soft(page.getByTestId("find-parcel-resi"), "looking for its resi").toHaveText(resiOf(slot));
     const tone = await scan(page, resiOf(slot));
 
@@ -484,12 +473,12 @@ test.describe(`warehouse:owner wants to find a parcel in a pile (${COND_LABEL})`
       expect.soft(sent.n, "no status change sent while finding the parcel").toBe(0);
 
       const after = await orderOf(page, orderId);
-      expect.soft(after.status).toBe("ORDER_STATUS_PACKED");
+      expect.soft(after.status).toBe("ORDER_STATUS_SHIPPING");
       expect.soft(statusRows(after), "no new status row on its timeline").toBe(statusRows(before));
 
-      // Still on Selesai dikemas.
-      await page.goto(`/warehouse-orders?step=packed&q=${refOf(slot)}`);
-      await expect(page.getByTestId("pick-tab-packed")).toHaveAttribute("aria-selected", "true");
+      // Still on Sudah diserahkan.
+      await page.goto(`/warehouse-orders?step=handover&q=${refOf(slot)}`);
+      await expect(page.getByTestId("pick-tab-handover")).toHaveAttribute("aria-selected", "true");
       await expect.soft(page.getByTestId(`pick-queue-row-${orderId}`)).toBeVisible({ timeout: 15_000 });
     });
   });
@@ -500,7 +489,7 @@ test.describe(`warehouse:owner wants to find a parcel in a pile (${COND_LABEL})`
 test.describe(`warehouse:owner wants to find a parcel in a pile (${COND_OTHER})`, () => {
   test(`${OWNER.label} find parcel`, async ({ page }) => {
     const slot = "sh";
-    // Another order's label — the picked order's, its resi and its Order ID.
+    // Another order's label — the first given's order's, its resi and its Order ID.
     const other = "pk";
     await installEar(page);
     await signInAs(page, OWNER.key, ground.warehouse);
@@ -509,7 +498,7 @@ test.describe(`warehouse:owner wants to find a parcel in a pile (${COND_OTHER})`
     expect((await orderOf(page, ground.orders[slot]!)).status).toBe("ORDER_STATUS_SHIPPING");
 
     // WHEN — Sudah diserahkan › the row's menu › Find Parcel, another order's label scanned.
-    await openFind(page, "handover", slot);
+    await openFind(page, slot);
     const tone = await scan(page, resiOf(other));
 
     await test.step("then: scan shows not this parcel with wrong sound", async () => {
@@ -524,23 +513,22 @@ test.describe(`warehouse:owner wants to find a parcel in a pile (${COND_OTHER})`
   });
 });
 
-// ── warehouse:owner · (status: picked · 1 order · no resi recorded · its Order ID scanned) ────────────────────────────
+// ── warehouse:owner · (status: shipping · 1 order · no resi recorded · its Order ID scanned) ──────────────────────────
 
 test.describe(`warehouse:owner wants to find a parcel in a pile (${COND_NO_RESI})`, () => {
   test(`${OWNER.label} find parcel`, async ({ page }) => {
-    test.fail(true, CONFLICT_FIND_AT_PACKED);
     const slot = "nr";
     const orderId = ground.orders[slot]!;
     await installEar(page);
     await signInAs(page, OWNER.key, ground.warehouse);
 
-    // GIVEN — packed, with no resi recorded.
+    // GIVEN — shipping, with no resi recorded.
     const before = await orderOf(page, orderId);
-    expect(before.status).toBe("ORDER_STATUS_PACKED");
+    expect(before.status).toBe("ORDER_STATUS_SHIPPING");
     expect(before.receiptCode ?? "").toBe("");
 
-    // WHEN — Selesai dikemas › the row's menu › Find Parcel, its Order ID scanned. (⚠ no Find Parcel there — as 91.)
-    await openFind(page, "packed", slot);
+    // WHEN — Sudah diserahkan › the row's menu › Find Parcel, its Order ID scanned.
+    await openFind(page, slot);
     await expect.soft(page.getByTestId("find-parcel-resi"), "no resi to look for").toHaveText("—");
     const tone = await scan(page, refOf(slot));
 
@@ -551,23 +539,22 @@ test.describe(`warehouse:owner wants to find a parcel in a pile (${COND_NO_RESI}
   });
 });
 
-// ── warehouse:owner · (status: picked · 1 order · resi changed after label printed · old label scanned) ───────────────
+// ── warehouse:owner · (status: shipping · 1 order · resi changed after label printed · old label scanned) ─────────────
 
 test.describe(`warehouse:owner wants to find a parcel in a pile (${COND_RESI_CHANGED})`, () => {
   test(`${OWNER.label} find parcel`, async ({ page }) => {
-    test.fail(true, CONFLICT_FIND_AT_PACKED);
     const slot = "rc";
     const orderId = ground.orders[slot]!;
     await installEar(page);
     await signInAs(page, OWNER.key, ground.warehouse);
 
-    // GIVEN — packed; the label was printed with its first resi, and the seller changed the number after.
+    // GIVEN — shipping; the label was printed with its first resi, and the seller changed the number before the handover.
     const before = await orderOf(page, orderId);
-    expect(before.status).toBe("ORDER_STATUS_PACKED");
+    expect(before.status).toBe("ORDER_STATUS_SHIPPING");
     expect(before.receiptCode).toBe(newResiOf(slot));
 
-    // WHEN — Selesai dikemas › the row's menu › Find Parcel, the OLD label scanned. (⚠ no Find Parcel there — as 91.)
-    await openFind(page, "packed", slot);
+    // WHEN — Sudah diserahkan › the row's menu › Find Parcel, the OLD label scanned.
+    await openFind(page, slot);
     await expect.soft(page.getByTestId("find-parcel-resi"), "looking for the resi it carries now").toHaveText(newResiOf(slot));
     const tone = await scan(page, resiOf(slot));
 
@@ -594,7 +581,7 @@ test.describe(`warehouse:owner wants to find a parcel in a pile (${COND_SAME_REF
 
     // WHEN — Sudah diserahkan (narrowed by the shared Order ID: both rows) › the first's menu › Find Parcel, the
     // Order ID on the twin's label scanned.
-    await openFind(page, "handover", slot, "tw");
+    await openFind(page, slot, "tw");
     await expect.soft(page.getByTestId(`pick-queue-row-${ground.orders[twin]!}`), "the twin is on the list too").toBeVisible();
     const tone = await scan(page, ref);
 
@@ -616,11 +603,11 @@ test("find parcel: the order's own id matches too, as its Order ID and resi do",
   await installEar(page);
   await signInAs(page, "wstf", ground.warehouse);
 
-  await openFind(page, "handover", "reg");
+  await openFind(page, "reg");
   for (const code of [orderId, refOf("reg"), resiOf("reg")]) {
     await scan(page, code);
     await expectMatch(page, code);
   }
-  // Unchanged — still handed over (it was a picked order; a-rows-acts-are-all-in-its-menu-by-status).
+  // Unchanged — still handed over.
   expect.soft((await orderOf(page, orderId)).status).toBe("ORDER_STATUS_SHIPPING");
 });
