@@ -1,4 +1,5 @@
 # Progress — Heri
+| **The order lists' seven status dates read their own index — a week of Diproses, Pengemasan, Dibatalkan or any of the others answers in 6–16 ms instead of 53–209 ms on a busy book (built, Tested) (#579)** | Choosing a status date with a week on Pesanan or Pesanan Gudang no longer reads every team's whole order history, so the list and its counts come back at once however much history piles up. A status change pays about 1 % more for it (+1.6 µs a history line), which nobody notices. Nothing on the screen changes. |
 
 For the **product manager**. One entry per finished slice, newest first
 ([a-report-fires-per-slice](../business/project/member_decision.md#a-report-fires-per-slice)).

@@ -11,6 +11,12 @@ An ordinary page is 3–8 ms, and `status_at` costs about 0.1 ms of a 20-row pag
 > [the-order-search-matches-ids-first](../../../../docs/business/order/context_decision.md#the-order-search-matches-ids-first)):
 > root's and a warehouse's search are **2–5 ms** under the custom and the generic plan (were 52–75 ms). What keeps the
 > file 🔴 is finding 5 (the status-date window, by the plan rule).
+>
+> ✅ **Finding 5 is fixed too** (2026-12-31, selling 00067, #579 — the owner's A): the seven status-date windows read
+> `order_timeline_logs_status_created_idx (status, created_at)`: a week's OrderList **6–16 ms** and OrderStat
+> **0.5–5.5 ms**, where the timeline's seq scan took 53–209 ms and 24–46 ms; the 100-order batch move pays +1.6 µs a
+> timeline row for it (about 1 %, below the call's noise). No finding is 🔴 now — what
+> is left is 🟡 (findings 3 and 4).
 
 **Measured:** 2026-10-22 · `selling_service/selling_v1/order_list.go` · seed 50 000 `orders` (11 statuses, 5 teams, 3 warehouses; every order has its own name, phone, marketplace ref and tracking number), 125 000 `order_items` (2–3 per order), 246 206 `order_timeline_logs` (~5 per order: pending at create, then every move; a send-back detour on every fourth order, a note on every third) · warm, median of 5 · `TestPerf_OrderList_Root` in [order_status_change_perf_test.go](../../../../backend/services/selling_service/selling_v1/order_status_change_perf_test.go)
 
@@ -292,7 +298,10 @@ opens, then the entry leaves the index — the index stays the size of the backl
 
 ---
 
-### 5. A status-date window seq-scans the timeline 🔴
+### 5. A status-date window seq-scans the timeline ✅
+
+✅ **Fixed 2026-12-31 — selling 00067** (`order_timeline_logs_status_created_idx`, backlog #579, the owner's A; figures
+in [*Measured with the index*](#measured-with-the-index-2026-12-31) below). The finding as written:
 
 *(2026-10-30, the status dates of [the-order-list-filters-by-seven-dates](../../../../docs/technical/frontend/order_list_decision.md#the-order-list-filters-by-seven-dates).)*
 A window on the first entry into a status is `orders.id IN (SELECT order_id FROM order_timeline_logs WHERE status = ? AND
@@ -323,6 +332,82 @@ A and B" read, such as the order metrics, should they ever read the timeline dir
 (Dibatalkan), run this same plan. One week, as a warehouse shipping 51 400 of 60 000 orders over ~185 000 timeline rows
 (`TestPerf_OrderList_DateEnteredPickedCancel`): list 73 / 62 ms, stat 47 / 31 ms as built; 5.8 / 9.1 ms and
 5.8 / 1.1 ms with `(status, created_at)`. The question below now covers seven dates.
+
+#### Measured with the index (2026-12-31)
+
+*(#579 — [order_timeline_status_index_perf_test.go](../../../../backend/services/selling_service/selling_v1/order_timeline_status_index_perf_test.go),
+`-tags perfaudit`.)* One process, one seed: #576's 60 000 orders (51 400 shipping from warehouse 900, five selling
+teams, every status in turn) and 160 000 timeline rows over a year (every order placed; confirmed or cancelled the next
+day; one more row into its own status for an order past `processed`). Each case without the index (dropped inside the
+test's transaction) and with 00067's. Warm, median of 5. One week from 2026-03-01:
+
+| status date | warehouse 900 — OrderList | OrderStat | seller team 2 — OrderList | OrderStat |
+| --- | --- | --- | --- | --- |
+| Diproses (`ENTERED_PROCESSED`, 853 / 275 orders) | 75.9 → **6.4 ms** | 40.0 → **5.5 ms** | 209.1 → **7.6 ms** | 33.1 → **4.2 ms** |
+| Pengemasan (`ENTERED_PICKED`, 83 / 26) | 54.8 → **8.1 ms** | 34.5 → **1.1 ms** | 72.0 → **14.2 ms** | 23.7 → **1.0 ms** |
+| `ENTERED_PACKED` (83 / 28) | 60.9 → **8.4 ms** | 45.9 → **1.0 ms** | 68.5 → **15.6 ms** | 28.5 → **0.9 ms** |
+| `ENTERED_SHIPPING` (83 / 28) | 59.3 → **7.4 ms** | 30.6 → **1.1 ms** | 72.8 → **13.4 ms** | 26.3 → **1.2 ms** |
+| `ENTERED_COMPLETED` (83 / 28) | 57.2 → **9.0 ms** | 29.0 → **1.5 ms** | 68.6 → **15.0 ms** | 25.3 → **1.0 ms** |
+| `ENTERED_RETURN` (96 / 27) | 64.6 → **7.3 ms** | 28.9 → **1.2 ms** | 71.7 → **15.5 ms** | 24.6 → **0.5 ms** |
+| Dibatalkan (`ENTERED_CANCEL`, 82 / 28) | 52.9 → **8.3 ms** | 25.1 → **1.1 ms** | 74.0 → **15.0 ms** | 25.8 → **1.0 ms** |
+
+The window's statement goes from `Seq Scan on order_timeline_logs` to a scan of `order_timeline_logs_status_created_idx`
+(0.4–0.8 ms in EXPLAIN ANALYZE for a week of one status; the earlier-row check stays on `order_timeline_logs_order_idx`).
+What is left of a seller's 13–16 ms list is its count and page over the team's orders, not the window.
+
+The table is each side's first pass. Re-run without · with · with · without (10 calls a side): with the index the
+medians stay at **2.8–12.9 ms** list and **1.1–5.5 ms** stat; without it they are 0.12–1.1 s list and 36–321 ms stat,
+the later pass the slower (up to 1.5 s). Not EXPLAINed — the pattern fits Postgres turning the repeated prepared
+statement into a generic plan after five calls; with the index that plan stays cheap.
+
+**The writes** — every path that adds a timeline row, timed in blocks without · with · with · without (so neither side
+gets the warmer cache), three whole runs. The host's run-to-run spread is about ±25 %, so the RPCs' medians move both
+ways; the statement alone measures what the index adds:
+
+| write | run 1 | run 2 | run 3 |
+| --- | --- | --- | --- |
+| **OrderStatusChange, 100 orders processed → packed** (8 a side) | 14.16 → 14.11 ms (−0.3 %) | 13.74 → 10.51 ms (−23.5 %) | 13.98 → 14.08 ms (+0.8 %) |
+| OrderStatusChange, 20 orders | +0.6 % | −10.8 % | +19.0 % |
+| ShopeeOrderImport, 100 orders, each moves | −3.9 % | −23.7 % | +22.4 % |
+| OrderCancel × 10 | +2.6 % | −0.6 % | +1.3 % |
+| OrderCreate × 10 | +6.4 % | −11.0 % | −2.3 % |
+| OrderNoteCreate × 10 (a `''` row each) | −1.8 % | +13.0 % | −15.4 % |
+| **the batch's 100-row timeline INSERT alone** (80 a side) | | | 3.592 → 3.754 ms, **+1.6 µs a row** |
+
+So the batch of 100 pays ~0.16 ms for the index, about 1 % of its ~14 ms — under the owner's 10 %.
+
+**The table's other reads** — none asked for the index; the question is only whether a plan moved onto it and got slower
+(without · with · with · without, 10 timed calls a side after 10 warm-ups, so a prepared statement is past its generic-plan
+switch):
+
+| read | without → with | the timeline's plan |
+| --- | --- | --- |
+| OrderList, warehouse 900, no window / the processed tab (`status_at`) | 29.5 → 29.6 / 28.7 → 28.9 ms | unchanged — `order_timeline_logs_order_idx` |
+| OrderDetail × 20 (the order page's timeline) | 42.2 → 45.4 ms | unchanged — `order_timeline_logs_order_idx` |
+| `OrderSaleEventsOn`, one day (`san report refold`'s day of cancels) | 52.5 → **15.5 ms** | seq scan → the new index |
+| the order metrics' day re-fold, one team, dry run (`teamMovesSQL`) | 128.9 → **120.1 ms** | the day's moves onto the new index |
+| OrderGoodsCostTotal, one team — a month / a year | 24.9 → **15.2** / 103.4 → 86.8 ms | the month onto the new index; the year unchanged |
+| the cancel fold's row lookup (`cancelLogSQL`) | 0.51 → 0.50 ms | unchanged — `order_timeline_logs_order_idx` |
+
+Every read whose plan moved got faster; the rest kept their plan (their spread is the host's).
+
+The move rule's big reads on their own audits' seeds, where a long window could move a plan onto the index (without ·
+with · with · without, 10 a side):
+
+| read | without → with | the timeline's plan |
+| --- | --- | --- |
+| OrderGoodsCostTotal, a busy seller's year ([its audit's seed](OrderGoodsCostTotal.md)) | 185.8 → 190.3 ms (+2.4 %) | unchanged — `order_timeline_logs_order_idx` |
+| — a month | 110.5 → **56.6 ms** | onto the new index |
+| — the long window (BooksStart → a year's end) | 462.1 → 383.4 ms | unchanged |
+| the re-fold's day read, 20 000 completes of one team (the resolve probe's day) | 570.6 → **450.1 ms** | seq scan → the new index |
+| the re-fold's day read, the shop-fix probe's day (20 000 orders, 2 000 fixes) | custom plan 835 → 621 ms, generic plan 344 → 286 ms (EXPLAIN ANALYZE); six dry runs: the read 0.44 → 0.46 s (medians), each run 14.5–16.2 s either way | onto the new index |
+
+⚠ Not the index's, found while measuring it: `TestPerf_OrderMovesResolve_DayRefold`, `TestPerf_OrderGoodsCostTotal` and
+`TestPerf_OrderShopFix_DayRefold` run in ONE process make the shop-fix probe's day read take 10–76 s a call — with the
+index and without it (the base tree, the same three). By then the connection's prepared day read has turned generic,
+and its plan was built while `order_event_logs` was empty, so `claimed` is a Seq Scan of that table per move, which
+each dry run's rolled-back claims make longer (auto_explain). Each probe run alone is fine; a production table is
+analysed and large, so its generic plan reads `order_event_logs_pkey`.
 
 ---
 
@@ -364,6 +449,12 @@ DROP INDEX CONCURRENTLY IF EXISTS order_timeline_logs_status_created_idx;
 Cost: one more b-tree write for every timeline row (every move and every note). A note row has `status = ''`, so it
 lands in one large `''` bucket that no window reads.
 
+✅ *Applied 2026-12-31 as
+[00067_order_timeline_status_created_idx.sql](../../../../backend/services/selling_service/db_migrations/00067_order_timeline_status_created_idx.sql)
+(#579) — a plain `CREATE INDEX` in a transaction like every index migration here, not `CONCURRENTLY`: revamp is not
+deployed. The cost measured: +1.6 µs a timeline row, ~1 % of the 100-order batch move
+([Measured with the index](#measured-with-the-index-2026-12-31)).*
+
 ---
 
 ## Not measured
@@ -390,7 +481,13 @@ lands in one large `''` bucket that no window reads.
   took literals over the DSN option.
 - [ ] **Defer the subqueries past the LIMIT ([finding 2](#2-an-offset-page-runs-both-subqueries-for-every-row-it-skips--fixed-2026-10-22))?**
   It is a handler change with no contract change, and it is my pick.
-- [ ] **Add `order_timeline_logs (status, created_at)` for the status-date window ([finding 5](#5-a-status-date-window-seq-scans-the-timeline-))?** My pick: yes. It is the only thing between that window and a full read of every team's history.
+- [x] ✅ *applied 2026-12-31 (selling 00067, #579)* — **Add `order_timeline_logs (status, created_at)` for the status-date window ([finding 5](#5-a-status-date-window-seq-scans-the-timeline-))?** My pick: yes. It is the only thing between that window and a full read of every team's history.
+  Owner, 2026-12-31 (revamp_dev Telegram): *"A (recommended): a builder adds the index as a selling migration. It also
+  measures the cost on status changes, using the 100-order batch move. If that cost is small, it ships; if it isn't, it
+  comes back to you with the numbers."* — Small, so it shipped: the batch of 100 moved 14.16 → 14.11 / 13.74 → 10.51 /
+  13.98 → 14.08 ms over three runs (within the host's noise); its 100-row timeline INSERT alone 3.592 → 3.754 ms, +1.6 µs
+  a row (~1 %). The seven windows, one week: OrderList 53–209 → 6–16 ms, OrderStat 24–46 → 0.5–5.5 ms
+  ([Measured with the index](#measured-with-the-index-2026-12-31)).
 - [ ] At ~500 000 orders: an estimated total for root's unfiltered list, or a "has more" pager? The estimate is my pick
   ([finding 4](#4-roots-count-still-reads-the-whole-table-)). Nothing to decide today.
 
@@ -411,3 +508,4 @@ lands in one large `''` bucket that no window reads.
 | 2026-11-20 | — | 3 | *Perlu cetak ulang* (`reprint_label`, selling 00054 — a-changed-label-asks-the-warehouse-to-reprint), `TestPerf_OrderList_ReprintLabel`: 50 000 orders, a warehouse shipping 16 667, 38 marked. Without an index the filtered list is 27.3 ms (generic 29.8) — its count 13.9 ms and its page 19.6 ms walk every order the warehouse ships — and OrderStat 10.7 ms (12.5). With the partial `orders_reprint_label_idx (id) WHERE <the filter's literal condition>` (a-pure-index-is-added-without-asking): **3.7 ms** (generic 2.6; count 0.11, page 0.24) and OrderStat **1.5 ms** (1.0). A `(warehouse_id)` candidate helped the count only — the newest-first page stayed on `orders_pkey` backward. Unfiltered list and stat unchanged; `Order.reprint_label` is two columns of the row already read |
 | 2026-12-21 | — | 4 | the PLATFORM_TOTAL sort reads the order's sale, `COALESCE(income_sub_total, platform_total) DESC, id DESC` (orderSaleSQL, #495) — no index served `platform_total` either, so the plan is the same top-N sort plus a 20-row Sort above the derived page. `TestPerf_OrderSale_StatAndSort`, one process, 36 000 of 60 000 orders with a breakdown, old → new → new → old: team 50k p1/20 94 / 105 → 97 / 98 ms, root p1/20 58 / 62 → 62 / 60 ms (noise), team 50k p500/20 418 / 434 → 473 / 460 ms (EXPLAIN 481 → 437 ms: within the deep page's spread — finding 3, a figure sort sorts every order in scope, unchanged) |
 | 2026-12-31 | — | 3 | #576, the warehouse list's two filters. *Batas kirim* (`shipment_deadline`, `TestPerf_OrderList_ShipByDeadline`): as the warehouse shipping 51 400 of 60 000 orders, list 13–16 ms and stat 18–23 ms per window — the same seq scan of the scope as its Pengambilan tab with no window (16 ms; the warehouse is most of the table, so the planner reads it whole), the window one more filter; a partial `(platform_shipment_deadline) WHERE status IN (pending, processed, picked, packed)` index measured slower (14–20 / 14–29 ms) — none added. `ENTERED_PICKED` / `ENTERED_CANCEL`: finding 5's plan (73 / 62 ms, 5.8 / 9.1 ms with its index) |
+| 2026-12-31 | — | 4 | #579, finding 5 fixed — selling 00067 adds `order_timeline_logs_status_created_idx (status, created_at)` (the owner's A). `TestPerf_OrderTimelineStatusIndex_*`, one process, 60 000 orders / 160 000 timeline rows, without vs with: the seven status dates' week, OrderList 53–209 → 6–16 ms and OrderStat 24–46 → 0.5–5.5 ms (warehouse 900 and seller team 2); the 100-order batch move 14.16 → 14.11 ms (three runs, all within the host's ±25 %), its 100-row timeline INSERT alone +1.6 µs a row; import, cancel, placement and note within noise; the table's other reads keep their plans or move onto the index and get faster (`OrderSaleEventsOn`'s day 52 → 16 ms, the re-fold's day read 571 → 450 ms on 20 000 completes, OrderGoodsCostTotal's busy month 111 → 57 ms; its year and long window keep their plan). Found while measuring, not the index's: three re-fold/HPP probes run in one process stall the shop-fix probe's day read (a generic plan built on an empty `order_event_logs`) — with and without the index |

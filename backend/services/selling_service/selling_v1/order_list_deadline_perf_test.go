@@ -277,13 +277,13 @@ func TestPerf_OrderList_DateEnteredPickedCancel(t *testing.T) {
 		}
 	}
 
-	run("as built —")
+	run("as built, 00067's (status, created_at) —")
 
-	// The index OrderList.md finding 5 proposes for every status date (an open question there, not this card's to add),
-	// built inside this test's transaction only (it rolls back) — what it would do for the two new types.
-	err := db.Exec("CREATE INDEX tmp_order_timeline_logs_status_created ON order_timeline_logs (status, created_at)").Error
+	// THE TABLE BEFORE 00067 — the index OrderList.md finding 5 proposed for every status date, which #579 shipped —
+	// dropped inside this test's transaction only (it rolls back): what the two new types read without it.
+	err := db.Exec("DROP INDEX order_timeline_logs_status_created_idx").Error
 	if err != nil {
-		t.Fatalf("index: %v", err)
+		t.Fatalf("drop the index: %v", err)
 	}
 
 	err = db.Exec("ANALYZE order_timeline_logs").Error
@@ -291,5 +291,18 @@ func TestPerf_OrderList_DateEnteredPickedCancel(t *testing.T) {
 		t.Fatalf("analyze: %v", err)
 	}
 
-	run("with (status, created_at) —")
+	run("without the index (before 00067) —")
+
+	// 00067's index back: the as-built side timed again, warm — the first pass after the seed pays for touching its rows.
+	err = db.Exec("CREATE INDEX order_timeline_logs_status_created_idx ON order_timeline_logs (status, created_at)").Error
+	if err != nil {
+		t.Fatalf("the index back: %v", err)
+	}
+
+	err = db.Exec("ANALYZE order_timeline_logs").Error
+	if err != nil {
+		t.Fatalf("analyze: %v", err)
+	}
+
+	run("as built again —")
 }

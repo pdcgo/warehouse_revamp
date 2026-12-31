@@ -859,6 +859,13 @@ erDiagram
     its 🔄 *Stored as a mark*). Written by `OrderStatusChange` with `forced`, which allows it only on a warehouse's
     `processed → packed`; true on that `packed` row only, false on every other row and on every row before the column.
     The history reads *Dikemas · dipaksa, tanpa scan · oleh <who>*. No index: nothing reads by it yet.
+  - **`order_timeline_logs_status_created_idx (status, created_at)`** (`00067`, #579 — OrderList audit finding 5, the
+    owner's A) — the order list's and OrderStat's status dates (*the first time the order entered X, within a week*,
+    `dateEnteredWindow`) read one status's rows in a window; without it they read every team's whole timeline. It also
+    serves the other reads by a status and a time: `OrderSaleEventsOn`'s day of cancels and the order metrics' move rule
+    (`teamMovesSQL`) over a day or a month. A note row (`status = ''`) lands in one bucket no read asks for. Cost: one
+    b-tree write per row, measured +1.6 µs a row (~1 % of a 100-order batch move). The table's first index,
+    `order_timeline_logs_order_idx (order_id, created_at, id)`, still serves every per-order read.
   - **Statuses repeat**: a warehouse hands an order back to `pending` and confirms it again, so `pending` and
     `processed` can each appear twice. No unique key on `(order_id, status)`.
   - **A NOTE IS A ROW WITH NO STATUS** ([a-note-is-a-timeline-row](technical/frontend/order_detail_decision.md#a-note-is-a-timeline-row)):

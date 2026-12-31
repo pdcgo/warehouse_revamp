@@ -109,16 +109,34 @@ func TestPerf_OrderList_DateEntered(t *testing.T) {
 		}
 	}
 
-	measure("as built —")
+	measure("as built, 00067's (status, created_at) —")
 
-	// THE PROPOSED INDEX, built inside this test's transaction only (it rolls back): the audit proposes, it never migrates.
-	if err := db.Exec("CREATE INDEX tmp_order_timeline_logs_status_created ON order_timeline_logs (status, created_at)").Error; err != nil {
-		t.Fatalf("index: %v", err)
+	// THE TABLE BEFORE 00067 (finding 5 as first measured): its index dropped inside this test's transaction only — it
+	// rolls back.
+	err := db.Exec("DROP INDEX order_timeline_logs_status_created_idx").Error
+	if err != nil {
+		t.Fatalf("drop the index: %v", err)
 	}
-	if err := db.Exec("ANALYZE order_timeline_logs").Error; err != nil {
+
+	err = db.Exec("ANALYZE order_timeline_logs").Error
+	if err != nil {
 		t.Fatalf("analyze: %v", err)
 	}
 
 	list()
-	measure("with (status, created_at) —")
+	measure("without the index (before 00067) —")
+
+	// 00067's index back: the as-built side timed again, warm — the first pass after the seed pays for touching its rows.
+	err = db.Exec("CREATE INDEX order_timeline_logs_status_created_idx ON order_timeline_logs (status, created_at)").Error
+	if err != nil {
+		t.Fatalf("the index back: %v", err)
+	}
+
+	err = db.Exec("ANALYZE order_timeline_logs").Error
+	if err != nil {
+		t.Fatalf("analyze: %v", err)
+	}
+
+	list()
+	measure("as built again —")
 }

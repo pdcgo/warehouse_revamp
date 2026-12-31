@@ -3006,6 +3006,13 @@ flowchart LR
 
 ✅ **Built 2026-12-31 — #576** (*built, e2e pending*: the tester tests it next): **Pengemasan and Dibatalkan reach the server.** `OrderDateField` gains `ENTERED_PICKED = 8` and `ENTERED_CANCEL = 9` — the first time the order entered `picked` / `cancel`, read off the timeline as the other five (`dateFieldStatuses`, `dateEnteredWindow`): the row carries that date (`date_entered_at_unix`) and the stat counts the same set. `dateTypes.ts` maps both, so every type sends its window; the ⚠ (`dateType`) and its words are gone. (`ENTERED_PICKED` was number 4's name before [the-picked-status-is-renamed-packed-inside-too](../../business/order/context_decision.md#the-picked-status-is-renamed-packed-inside-too); 4 stays `ENTERED_PACKED`.) At volume — a warehouse shipping 51 400 of 60 000 orders, ~185 000 timeline rows, one week (`TestPerf_OrderList_DateEnteredPickedCancel`): list 73 / 62 ms, stat 47 / 31 ms (Pengemasan / Dibatalkan) — the plan the five already have, a seq scan of the timeline ([OrderList audit, finding 5](../../../audits/services/selling_service/performances/OrderList.md#5-a-status-date-window-seq-scans-the-timeline-)). Its `(status, created_at)` index would make them 5.8 / 9.1 ms and 5.8 / 1.1 ms; not added here — it is that finding's open question, for all seven dates.
 
+✅ **Built 2026-12-31 — #579** (*built, e2e pending*: the tester tests it next): **that index is in** — selling `00067`,
+`order_timeline_logs_status_created_idx (status, created_at)` (the owner's A, its write cost measured first). Pengemasan
+and Dibatalkan, one week as warehouse 900 over 60 000 orders / 160 000 timeline rows: list 54.8 / 52.9 → 8.1 / 8.3 ms,
+stat 34.5 / 25.1 → 1.1 / 1.1 ms; the other five dates the same way. The 100-order batch move pays +1.6 µs a timeline
+row (~1 %). Nothing on the screen changes
+([Measured with the index](../../../audits/services/selling_service/performances/OrderList.md#measured-with-the-index-2026-12-31)).
+
 ## the-warehouse-list-filters-by-ship-by-deadline
 
 > Owner, 2026-12-30 — as understood: the filter panel has the ship-by deadline as pills: all, passed, today, tomorrow and

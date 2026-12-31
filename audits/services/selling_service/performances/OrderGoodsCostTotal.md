@@ -116,3 +116,4 @@ transaction, and teamMovesSQL's text is unchanged.
 | --- | --- | --- | --- | --- |
 | 2026-12-14 | first audit (#450 B2a) — the driver's reused generic plan | 443–546 ms | 59–68 ms | 606–948 ms |
 | 2026-12-14 | #450 B2c — plan pinned (`force_custom_plan` + `jit = off`, SET LOCAL) | 151 ms (was 462 ms) | 79 ms (was 55 ms) | 226 ms (was 574 ms) |
+| 2026-12-31 | #579 — selling 00067's `order_timeline_logs (status, created_at)` index, on this audit's seed (`TestPerf_OrderTimelineStatusIndex_GoodsCostTotal`: the read as sent, without · with · with · without, 10 a side): the month's plan moves onto the index; the year and the long window keep `order_timeline_logs_order_idx` — no window slower | 185.8 → 190.3 ms (same plan; noise) | 110.5 → 56.6 ms | 462.1 → 383.4 ms (same plan; noise) |
