@@ -8,5 +8,7 @@ and what was bought from each (the Statistics tab and the Supplier Report). Busi
 | small feature | ✅ ok | ❌ error | 🚧 unimplemented | ⬜ untested |
 | --- | --- | --- | --- | --- |
 | [manage](manage.md) | 15 | | | |
+| [admin_manage](admin_manage.md) | 9 | | | 25 |
+| [archive](archive.md) | 12 | | | 32 |
 
 Planned, not discussed yet: discover (Discover Supplier), figures (Statistics tab and Supplier Report).

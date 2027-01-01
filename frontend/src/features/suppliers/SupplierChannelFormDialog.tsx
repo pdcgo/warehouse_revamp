@@ -15,13 +15,12 @@ import {
   Textarea,
 } from "@chakra-ui/react";
 import { Plus } from "lucide-react";
-import { rpcError } from "../../../api/clients";
-import type { SupplierChannelRecord } from "../../../features/suppliers/adapt";
-import { Marketplace } from "../../../gen/warehouse/marketplace/v1/marketplace_pb";
-import { useTeam } from "../../../features/team/TeamContext";
-import { MarketplaceSelect } from "../../../components/pickers/MarketplaceSelect";
-import { toaster } from "../../../components/feedback/Toaster";
-import { useSaveSupplierChannel } from "../../../features/suppliers/queries";
+import { rpcError } from "../../api/clients";
+import type { SupplierChannelRecord } from "./adapt";
+import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
+import { MarketplaceSelect } from "../../components/pickers/MarketplaceSelect";
+import { toaster } from "../../components/feedback/Toaster";
+import { useSaveSupplierChannel } from "./queries";
 
 // SupplierChannelFormDialog creates OR edits one CHANNEL of a supplier — one store it sells through
 // (the-supplier-lists-only-its-online-stores): a channel type, a name, a link and a description. There is
@@ -30,18 +29,24 @@ import { useSaveSupplierChannel } from "../../../features/suppliers/queries";
 // `custom` is its Other.
 //
 // The team is the scope: it travels in the message body (the backend's use_scope reads it there,
-// never a header). The supplier is fixed by the page the dialog opens from.
+// never a header). It is the team that KEEPS the supplier, given by the page — the selling team's own page passes its
+// own team, the admin team's page the supplier's (the-admin-team-manages-every-teams-suppliers): never read from the
+// current team here, since the admin team is never the scope of a supplier write. The supplier is fixed by the page the
+// dialog opens from. Shared by both pages (features/suppliers), moved from pages/supplier-detail (#570).
 //
 // Two modes:
 //  - create — `channel` undefined; the dialog renders its own "Add Channel" trigger.
 //  - edit — `channel` set; the dialog is controlled (open/onOpenChange), pre-filled, calls Update.
 export function SupplierChannelFormDialog({
+  teamId,
   supplierId,
   channel,
   open: openProp,
   testId = "add-channel",
   onOpenChange,
 }: {
+  /** The write's scope — the team that keeps the supplier. */
+  teamId: bigint;
   supplierId: bigint;
   channel?: SupplierChannelRecord;
   open?: boolean;
@@ -56,7 +61,6 @@ export function SupplierChannelFormDialog({
    */
   onOpenChange?: (open: boolean) => void;
 }) {
-  const { current } = useTeam();
   const { t } = useTranslation();
 
   const editing = channel !== undefined;
@@ -91,15 +95,11 @@ export function SupplierChannelFormDialog({
   function submit(event: FormEvent) {
     event.preventDefault();
 
-    if (!current) {
-      return;
-    }
-
     setError("");
 
     save.mutate(
       {
-        teamId: current.teamId,
+        teamId,
         // The supplier is only read on create — an update names the channel. Both travel, and the
         // hook picks the RPC by whether there is a channel to correct.
         supplierId,

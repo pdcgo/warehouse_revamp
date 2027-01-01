@@ -5,6 +5,7 @@ import { type HeldRpc, callsOf, holdRpc } from "../../../../.storybook/holdRpc";
 import { shopClient } from "../../../api/clients";
 import { toaster } from "../../../components/feedback/Toaster";
 import { toastSays } from "../../../components/feedback/toastStory";
+import { searchFor } from "../../../components/pickers/serverSearchStory";
 import { userEvent } from "../../../lib/userEventStory";
 import { AtStore, SHOP_DETAIL_META, loaded } from "./kit";
 
@@ -160,11 +161,15 @@ export const TheFirstGrantBecomesPrimary: Story = {
   render: () => <AtStore />,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
+    const input = within(canvas.getByTestId("shop-users-section")).getByRole("combobox");
+    const eko = () => screen.getByTestId("user-select-option-eko");
 
-    await userEvent.type(within(canvas.getByTestId("shop-users-section")).getByRole("combobox"), "eko", { delay: 40 });
-    const option = await screen.findByTestId("user-select-option-eko", {}, { timeout: 3000 });
-    await waitFor(() => expect(option).toBeVisible());
-    await userEvent.click(option);
+    // The word, then its ANSWER: the picker opens on the team's members, Eko among them, and the answer to "eko" draws
+    // the list again with new nodes — an Eko held from the members' list leaves the document under the click.
+    await userEvent.click(input);
+    await searchFor(input, "eko");
+    await waitFor(() => expect(eko()).toBeVisible(), { timeout: 3000 });
+    await userEvent.click(eko());
 
     await waitFor(() => expect(canvas.getByTestId("shop-add-user")).toBeEnabled());
     await userEvent.click(canvas.getByTestId("shop-add-user"));

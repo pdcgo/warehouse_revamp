@@ -1309,6 +1309,41 @@ flowchart LR
 
 ✅ *(2026-12-31)* **The archive's four joined the exception (#571, landed second)** — `SupplierArchive` · `SupplierUnarchive` · `SupplierChannelArchive` · `SupplierChannelUnarchive` carry `admin_team_manages_selling` too ([a-supplier-and-its-store-can-be-archived](#a-supplier-and-its-store-can-be-archived)): `TestAdminTeamManagesSelling_OnlyTheSupplierWrites` now lists the ten, and `TestSupplierAdminTeam_TheArchiveWritesLandInAnySellingTeam` has both admin roles archive and bring back a store and a supplier of either selling team; the refusals of every other caller and scope cover the four as well.
 
+✅ *(2026-12-31)* **Built — the admin team's Pemasok page live (#570 phase 2)**, the e2e is the tester's next. On #568's
+accepted pictures ([the-admin-team-suppliers-prototype-is-accepted](#the-admin-team-suppliers-prototype-is-accepted); Q1 A, Q2 B): a top-level **Pemasok** line
+(`nav.suppliers`, the Factory icon) right after Inventaris for whoever `managesEveryTeamsSuppliers` (now in `lib/roles.ts`)
+— the admin team's Owner and Admin, the root team's Root and Administrator; the bottom bar unchanged, on a phone the line is
+in the More sheet after Inventaris; `/admin-suppliers`, its archive and a supplier's page keep it lit. **The list**
+(`/admin-suppliers`) is SupplierList `EVERY_TEAM` sent with the CURRENT team, a TABLE with the **Tim** column, the search
+(`q`) and the selling-team filter (`owner_team_id`, TeamSelect SELLING, *Semua tim*) both in the URL and narrowed on the
+server, Terjual / Siap from SupplierGoods, the growing pager. **Arsip Pemasok** (`/admin-suppliers/archived`) is the same
+read with `status = ARCHIVED` — back, lead, search + team filter, no Tambah, each row ⋯ *Keluarkan dari Arsip* (a toast) ·
+── · Hapus. **The row ⋯** is Ubah · Kelola Toko · ── · Arsipkan · Hapus (both red); Arsipkan and Hapus confirm naming the
+team; **Ubah** shows *Milik <team>* read-only; **Tambah Pemasok** asks *Tim penjual* first (selling teams only), stays off
+until a team and a name, and saves with that team; **Kelola Toko** is a centred dialog (a drawer on a phone) of the
+supplier's live stores with labelled Ubah · Arsipkan · Hapus, the archived fold, Tambah Toko at its foot, the store form
+and its delete on top. **The supplier page** (`/admin-suppliers/:id?team=<keeping team>`) is My Supplier's page — the
+shared header, *Pemasok milik <team>*, Gudang terkait, Toko · Produk · Statistik — with no history line; back → the list
+(the archive for an archived one); a typed address with no `?team=` reads nothing and says to open it from the list.
+**Every read of one supplier and every write goes as the team that KEEPS it** — one helper,
+`features/suppliers/actingTeam.ts` `supplierActingTeam` (the orders' `actingTeamFor` precedent). **The three tab exports are
+hidden when the current team is the admin team** (the server refuses them to it); Root and the Administrator keep them.
+The prototype's words moved to `suppliers.admin.*`; `copy.ts`, `model.ts`, `access.ts`, `StoreArchive.tsx`,
+`PickTeamFirst.tsx` and their stories are gone. Stories: `Pages/Admin Team/Supplier/{List (7), Row Menu (10), Archive (7),
+Supplier Page (10), Phone (9)}`.
+
+| ⚠ my spec — the build's defaults | why |
+| --- | --- |
+| the routes are not gated; the page offers its writes (⋯, Tambah) only to `managesEveryTeamsSuppliers` in a writable team — anybody else reaching the address reads the list with no ⋯ and no Tambah (Arsip stays: a read) | the root and admin teams' other pages are not gated in the router; the menu is UX, the server the boundary; a page does not offer what the server refuses |
+| picking ANOTHER team in Tambah Pemasok empties the typed fields (the first pick from none empties nothing typed after it — the team leads the form) | the brief's *the form reset when the team changes*: what was typed was typed for the other team |
+| back from a supplier's page goes to the plain list (its filters are not carried); from an archived one, to the archive | as the selling team's page (phase 1's `SupplierBackButton`) |
+| the supplier page with no `?team=`: an error line *Open this supplier from the Suppliers list — this address names no team.* + the back button, and no read | the brief's ⚠ — no team picker on a one-record page |
+| after the record arrives, every read and write uses the RECORD's team (the `?team=` only scopes SupplierDetail itself) | a wrong `?team=` cannot steer a write to another team |
+| Kelola Toko reads the whole live store list (SupplierChannelList, the 200 the contract allows) + the fold's count; its Hapus confirm keeps the prototype's words naming the supplier (`suppliers.admin.deleteStoreConfirm`, through a new optional `deleteMessage` on the shared `StoreRowActions`); the Toko tab keeps today's words | a supplier has a handful of stores; the accepted prototype's words |
+| Tambah Toko / Ubah Toko in Kelola Toko are the shared `SupplierChannelFormDialog` (the Toko tab's), not the prototype's `AdminStoreFormDialog` copy | phase 1's shared part — never a second copy |
+| the success toasts are the app's (`suppliers.form.created` / `saved`, `suppliers.deleted`, the archive's); a failed save shows its error in the form | the writes are real; the prototype's *nothing is saved* toast is gone |
+| the Statistik tab's reads go as the keeping team (new optional `teamId` on `SupplierStatistics`) | #569: one supplier's reads are refused with the admin team's own id |
+
 ---
 
 ## a-supplier-and-its-store-can-be-archived
@@ -1343,6 +1378,35 @@ flowchart LR
 🔄 *(2026-12-31, accepted as drawn)* *The control* row reads as the pictures, not as above: a STORE's *Arsipkan* is a third labelled button between Ubah and Hapus ([a-channel-action-is-labelled](../../technical/frontend/suppliers_decision.md#a-channel-action-is-labelled)), not a row ⋯; the list's *Arsip* is a page of its own behind an *Arsip* button ([the-archive-is-a-page-of-its-own](../../technical/frontend/products_decision.md#the-archive-is-a-page-of-its-own)); the Toko tab's archived stores sit in a fold closed until opened, *Toko pemasok di arsip (n)*, not behind an Arsip filter. Unarchive does not confirm (a toast); Arsipkan does.
 
 ✅ *(2026-12-31)* **Built — the server (#571)**, the e2e is the tester's next. `suppliers.archived` and `supplier_channels.archived` (supplier_service 00007) — each row's OWN flag, on the wire as `Supplier.archived` / `SupplierChannel.archived`. Four writes with SupplierUpdate's roles — `SupplierArchive` · `SupplierUnarchive` · `SupplierChannelArchive` · `SupplierChannelUnarchive`: archive takes a not-deleted row (again on an archived one: still archived), unarchive only an archived one (NotFound otherwise, as ProductUnarchive); a store is archived or brought back while its supplier is archived too. Archiving a supplier touches no store row, so unarchiving brings back exactly the stores that were live. Every list is live by default — `SupplierList` under every scope (My Supplier, Discover, the restock popup's two tabs) and `SupplierChannelList` (the store popup, the Toko tab) — and reads the archive with `status = ARCHIVED` (the Arsip Pemasok page; the Toko tab's fold *Toko pemasok di arsip (n)*, n from `page_info`); an archived store also leaves SupplierList's store search, type filter and badges. An archived supplier's page, its Toko tab, Ubah, Hapus (still soft) and the store writes work as on a live one; the figures, the Supplier Report and the Produk tab are unchanged. inventory_service refuses a NEW restock — or an edit naming one anew — that names an archived supplier or store: `restock_supplier_archived` / `restock_store_archived` (FailedPrecondition), a store newly named under a kept archived supplier refused as the supplier; a restock already naming it goes on (its edit, Tiba, Terima, cancel, reship). The admin team's two roles reach the four through #569's `admin_team_manages_selling` (#571 landed second — [the-admin-team-manages-every-teams-suppliers](#the-admin-team-manages-every-teams-suppliers)). ⚠ my spec: each write answers its row; the refusals' words — *Pemasok ini diarsipkan — keluarkan dari arsip untuk restok darinya lagi.* / *Toko pemasok ini diarsipkan — keluarkan dari arsip untuk memilihnya lagi.* Perf at 10 000 suppliers: SupplierList OWN 4.0 → 2.7 ms, EVERY_TEAM 4.3 → 3.2 ms; a partial index for the archive was measured and not added (the planner never chose it). Tests: role × RPC through the real interceptor, the picker reads, the restock refusal through the real adapter (`cmd/app_development/restock_archived_supplier_test.go`), Interleaves of an archive against a delete and against a restock in flight.
+
+✅ *(2026-12-31)* **Built — the selling team's archive screens (#570 phase 1)**, the e2e is the tester's next. On #568's
+accepted pictures 27, 28, 30, 31 and 32 ([the-admin-team-suppliers-prototype-is-accepted](#the-admin-team-suppliers-prototype-is-accepted)): My Supplier gets an *Arsip*
+outline button before *Tambah Pemasok* (both icons alone on a phone, Produk's header) opening **Arsip Pemasok** at
+`/inventories/suppliers/archived` — a page of its own as Produk's ([the-archive-is-a-page-of-its-own](../../technical/frontend/products_decision.md#the-archive-is-a-page-of-its-own)): *← Kembali ke
+Pemasok*, title + team badge + lead, the search ALONE, My Supplier's columns, no sort, no Tambah, the row ⋯ *Keluarkan dari
+Arsip* (no confirm, a toast) · ── · *Hapus*; a row opens the supplier page; *Pemasok Saya* stays lit. The live list's row ⋯
+gains *Arsipkan* after the rule, red, before Hapus — it confirms with picture 24's words (the team's own list names no
+team). The supplier page's header is Ubah · Arsipkan · Hapus on a live supplier (three labelled buttons on a desktop —
+[a-desktop-header-shows-three-actions](../../technical/frontend/context_decision.md#a-desktop-header-shows-three-actions); in the ⋯ on a phone), and on an archived one a *Diarsipkan* badge by the name, the
+line *Pemasok ini diarsipkan — …*, Keluarkan dari Arsip · Hapus only, Back → the archive (Hapus there lands on the archive
+too). The Toko tab: each live store's labelled Ubah · **Arsipkan** · Hapus ([a-channel-action-is-labelled](../../technical/frontend/suppliers_decision.md#a-channel-action-is-labelled)), Arsipkan Toko
+confirming with picture 28's words, and under the live stores the fold *Toko pemasok di arsip (n)* — closed until opened,
+drawn only when n > 0, n from the read's page_info, each archived store muted with a *Diarsipkan* badge and Keluarkan dari
+Arsip (a toast) · Hapus. The CS and another team's reader see the archived state and the fold, and no write. Every write is
+sent with the team that keeps the supplier. The shared parts phase 2 reuses live in `features/suppliers/`
+(`SupplierPageHeader`, `SupplierBackButton`, `SupplierStoresPanel`, `StoreRowActions`, `ArchivedStoresFold`,
+`ArchiveStoreConfirm`, `useSupplierArchive`, the moved `SupplierChannelFormDialog` with an explicit `teamId`). The pickers
+send no status and stay live (#571's default). Stories: `Pages/Selling/Suppliers/My Supplier/List/Archive` (8),
+`…/Detail/Archive` (7), `…/Detail/Stores Archive` (8).
+
+| ⚠ my spec — the build's defaults | why |
+| --- | --- |
+| the Arsip button and the archive page show for every role of a SELLING team (the CS included); not on a non-selling team's My Supplier (which says *selling only*) | the archive is a read; a non-selling team keeps no supplier |
+| the fold is NOT narrowed by the page's Gudang terkait chip | it says which stores are archived, not where goods went; a chip change is then no second read |
+| the fold reads one page of 50 archived stores (n from page_info) | a supplier has a handful of stores — the Toko tab's own whole-list read caps at 200 the same way |
+| every reader sees the archived badge, the line and the fold; only `canManage` gets their buttons | the server reads an archived supplier and its stores for every reader |
+| Arsipkan (supplier and store) gives a success toast after the confirm; a failure says so in an error toast | Produk's Arsipkan does; Hapus does |
+| Hapus on an archived supplier's page lands on the archive | where the supplier was listed |
 
 ---
 
@@ -1381,3 +1445,5 @@ flowchart LR
 ⛔ Not built — #569 and #571 (the server), #570 (the live pages).
 
 ✅ *(2026-12-31)* **The server is built** — #569 (the admin team's writes, [the-admin-team-manages-every-teams-suppliers](#the-admin-team-manages-every-teams-suppliers)) and #571 (the archive, [a-supplier-and-its-store-can-be-archived](#a-supplier-and-its-store-can-be-archived)); #570 builds the live pages on them.
+
+✅ *(2026-12-31)* **Built live — #570**, the e2e is the tester's next: the selling team's archive screens ([a-supplier-and-its-store-can-be-archived](#a-supplier-and-its-store-can-be-archived)) and the admin team's *Pemasok* page ([the-admin-team-manages-every-teams-suppliers](#the-admin-team-manages-every-teams-suppliers)), built ON #568's files in `frontend/src/pages/admin-suppliers/`; picture 10 (Q2 B) and pictures 20–21 (Q1 A, `PickTeamFirst.tsx`) not built and deleted, the prototype's `copy.ts` moved to `suppliers.admin.*` / `suppliers.archive.*`. The acceptance rows the owner asked for are drafted: [supplier/admin_manage.md](../../acceptances/supplier/admin_manage.md) (27 givens, 34 thens) and [supplier/archive.md](../../acceptances/supplier/archive.md) (31 givens, 44 thens), every then ⬜ untested.

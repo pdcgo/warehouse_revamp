@@ -4,6 +4,7 @@ import { RouterProvider, createMemoryRouter } from "react-router-dom";
 import { expect, screen, waitFor, within } from "storybook/test";
 
 import { fillIn } from "../../../components/inputs/fillInStory";
+import { searchFor } from "../../../components/pickers/serverSearchStory";
 import { liabilityTerms, products, shops } from "../../../../.storybook/fixtures";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
@@ -113,13 +114,15 @@ export const Order18AnUnmappedCrossProductSaysWhy: Story = {
     await expect(canvas.getByTestId(`return-map-needs-${BERAS.id}`)).toHaveTextContent(tr("orderForm.returnMap.needs"));
     await expect(create).toBeDisabled();
 
-    // Mapped to Kenanga's own Gula (73), the reason goes and Create is on.
+    // Mapped to Kenanga's own Gula (73), the reason goes and Create is on. The word, then its answer, and the option read
+    // afresh at the click: the answer draws the list again with new nodes. (Kenanga's catalogue is Gula alone, so its
+    // first page reads as the answer too — a fresh read picks the same Gula from either.)
     const pick = canvas.getByPlaceholderText(tr("orderForm.returnMap.pick"));
+    const gula = () => screen.getByTestId(`product-select-option-${GULA.productCode}`);
     await userEvent.click(pick);
-    await userEvent.paste("gula");
-    const option = await screen.findByTestId(`product-select-option-${GULA.productCode}`, {}, { timeout: 4000 });
-    await waitFor(() => expect(option).toBeVisible());
-    await userEvent.click(option);
+    await searchFor(pick, "gula");
+    await waitFor(() => expect(gula()).toBeVisible());
+    await userEvent.click(gula());
     const confirm = within(await screen.findByRole("alertdialog")).getByTestId("confirm-action");
     await waitFor(() => expect(confirm).toBeVisible());
     await userEvent.click(confirm);

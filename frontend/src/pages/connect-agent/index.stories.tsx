@@ -4,6 +4,8 @@ import { expect, screen, waitFor, within } from "storybook/test";
 import { agentClients, agentScenario } from "../../../.storybook/agentStub";
 import { marker, routedPage } from "../../../.storybook/pageStory";
 import { sessionScenario } from "../../../.storybook/sessionScenario";
+import { comboboxListTakesAClick, comboboxPickSettled } from "../../components/chrome/layerStory";
+import { fillIn } from "../../components/inputs/fillInStory";
 import { appExit } from "../../features/agents/connect";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { userEvent } from "../../lib/userEventStory";
@@ -136,13 +138,19 @@ export const AllowSendsTheAgentBack: Story = {
 
     // An owner is not Root: there is no "Every team" to pick.
     await userEvent.click(canvas.getByRole("combobox"));
-    await screen.findByTestId("agent-team-option-12");
+    const team = await screen.findByTestId("agent-team-option-12");
     await expect(screen.queryByTestId("agent-team-option-0")).toBeNull();
-    await userEvent.click(screen.getByTestId("agent-team-option-12"));
+    // The team list is a combobox: picked once it takes a click, and the name typed only once the pick has settled —
+    // zag refocuses the team's search a frame after the pick, and the name's keys typed meanwhile went to it ("Chat"
+    // kept, #588's late-frame probe). The name is given in one go and read back.
+    const list = team.closest<HTMLElement>('[data-scope="combobox"][data-part="content"]')!;
+    await comboboxListTakesAClick(list);
+    await userEvent.click(team);
+    await comboboxPickSettled(list);
 
     const name = canvas.getByTestId("agent-connect-name");
-    await userEvent.clear(name);
-    await userEvent.type(name, "ChatGPT, Ani's laptop", { delay: 20 });
+    await fillIn(name, "ChatGPT, Ani's laptop");
+    await waitFor(() => expect(name).toHaveValue("ChatGPT, Ani's laptop"));
 
     await waitFor(() => expect(canvas.getByTestId("agent-allow")).toBeEnabled());
     await userEvent.click(canvas.getByTestId("agent-allow"));

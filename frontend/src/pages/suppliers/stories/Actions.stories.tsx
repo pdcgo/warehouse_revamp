@@ -242,7 +242,7 @@ const isRed = (el: HTMLElement) => {
 
 /**
  * THE ROW'S ⋯ (the Actions column — no Ubah / Hapus button on the row any more) opens its menu under itself, named for
- * the supplier: Ubah, a rule, Hapus last in red. A right-click opens nothing of ours; nothing opens the supplier.
+ * the supplier: Ubah, a rule, Arsipkan then Hapus, both red (a-supplier-and-its-store-can-be-archived, picture 31). A right-click opens nothing of ours; nothing opens the supplier.
  */
 export const TheRowsDotsOpenTheMenu: Story = {
   name: "The row's ⋯ opens the menu",
@@ -261,9 +261,11 @@ export const TheRowsDotsOpenTheMenu: Story = {
       `supplier-row-menu-${SUMBER.id}-title`,
       `edit-supplier-${SUMBER.id}`,
       `supplier-row-menu-${SUMBER.id}-rule`,
+      `archive-supplier-${SUMBER.id}`,
       `delete-supplier-${SUMBER.id}`,
     ]);
     await expect(isRed(within(menu).getByTestId(`delete-supplier-${SUMBER.id}`))).toBe(true);
+    await expect(isRed(within(menu).getByTestId(`archive-supplier-${SUMBER.id}`))).toBe(true);
     await expect(isRed(within(menu).getByTestId(`edit-supplier-${SUMBER.id}`))).toBe(false);
     // The menu stands under the ⋯.
     await waitFor(() =>
@@ -290,6 +292,7 @@ export const PhoneSheet: Story = {
       `supplier-row-menu-${SUMBER.id}-title`,
       `edit-supplier-${SUMBER.id}`,
       `supplier-row-menu-${SUMBER.id}-rule`,
+      `archive-supplier-${SUMBER.id}`,
       `delete-supplier-${SUMBER.id}`,
     ]);
 

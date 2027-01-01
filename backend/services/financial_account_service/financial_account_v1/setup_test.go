@@ -27,7 +27,13 @@ var jakarta = time.FixedZone("WIB", 7*60*60)
 
 // day is a Jakarta date `ago` days before today — what a person picks.
 func day(ago int) string {
-	return time.Now().In(jakarta).AddDate(0, 0, -ago).Format("2006-01-02")
+	return dayFrom(time.Now().In(jakarta), ago)
+}
+
+// dayFrom is a Jakarta date `ago` days before `today` — a test that must hold on every day of the year counts back from
+// the days that matter (a year's turn), as well as from the real today.
+func dayFrom(today time.Time, ago int) string {
+	return today.In(jakarta).AddDate(0, 0, -ago).Format("2006-01-02")
 }
 
 // shopsOf is a ShopChecker that knows which shops belong to which team.

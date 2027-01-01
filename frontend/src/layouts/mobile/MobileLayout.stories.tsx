@@ -10,7 +10,9 @@ import { addSupplierRows } from "../../../.storybook/supplierStub";
 import { asAdminTeam, asPlatformOnly, asRole, withExtraTeams, withTeamName } from "../../../.storybook/sessionScenario";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { PhoneFoot } from "../../components/chrome/PhoneFoot";
+import { layerHasTheFocus } from "../../components/chrome/layerStory";
 import { atThePhonesFoot } from "../../components/chrome/phoneFootStory";
+import { fillIn } from "../../components/inputs/fillInStory";
 import { userEvent } from "../../lib/userEventStory";
 import { FILLS_PHONE } from "../shell";
 import { more, NINETEEN_MORE_TEAMS, pickedLast } from "../teamSwitcherStory";
@@ -359,7 +361,13 @@ export const TheWorkspaceKeepsItsSize: Story = {
     await waitFor(() => expect(Math.round(drawer.getBoundingClientRect().height)).toBe(Math.round(window.innerHeight * 0.75)));
     const before = Math.round(drawer.getBoundingClientRect().height);
 
-    await userEvent.type(await screen.findByTestId("team-search"), "zzz", { delay: 30 });
+    // The drawer takes the focus itself (its initialFocusEl) a frame after it opens, wherever the focus is: the search,
+    // typed before that frame, lost its last keys to it (#588, the late-frame probe). So the focus is in first, then the
+    // search is given its word in one go and read back.
+    await layerHasTheFocus(drawer);
+    const search = await screen.findByTestId("team-search");
+    await fillIn(search, "zzz");
+    await waitFor(() => expect(search).toHaveValue("zzz"));
     await waitFor(() => expect(screen.getByText("No teams found.")).toBeVisible());
     await expect(Math.round(drawer.getBoundingClientRect().height)).toBe(before);
   },

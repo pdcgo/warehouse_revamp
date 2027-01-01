@@ -2,6 +2,8 @@ import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, waitFor } from "storybook/test";
 
+import { pickOption } from "../../../components/chrome/layerStory";
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { AddEntryDialog, type EntryDraft } from "../../../features/settlement/AddEntryDialog";
 import { userEvent } from "../../../lib/userEventStory";
 import type { OrderSettlement, PostingRole, SettlementType } from "../model";
@@ -95,11 +97,25 @@ function offeredTypes(): string[] {
     .map((o) => o.getAttribute("data-testid")!.replace("entry-type-option-", ""));
 }
 
+/**
+ * Picks `type` once the list takes the click, and returns once the closed list has handed the focus back to its trigger
+ * (`pickOption`): zag does that a frame after the pick, and an amount typed before that frame lost its last keys to the
+ * trigger — `fund:70` for 70000 on a loaded full run (#587).
+ */
 async function pickType(type: SettlementType) {
-  await userEvent.click(await screen.findByTestId("entry-type"));
-  const option = screen.getByTestId(`entry-type-option-${type}`);
-  await waitFor(() => expect(option).toBeVisible());
-  await userEvent.click(option);
+  const trigger = await screen.findByTestId("entry-type");
+  await userEvent.click(trigger);
+  await pickOption(trigger, await screen.findByTestId(`entry-type-option-${type}`));
+}
+
+/**
+ * Gives the amount in ONE input event (`fillIn` — its keys are not what these givens are about), then waits until the
+ * money field shows it grouped (CurrencyInput: 70000 → "70.000").
+ */
+async function giveAmount(digits: string, shown: string) {
+  const amount = screen.getByTestId("entry-amount");
+  await fillIn(amount, digits);
+  await waitFor(() => expect(amount).toHaveValue(shown));
 }
 
 /**
@@ -112,7 +128,7 @@ export const OrderSettlement7AnAdsFeeTakenFromUsLowersTheBalance: Story = {
   render: () => <Harness settlement={order(true)} />,
   play: async () => {
     await pickType("external_ads_fee");
-    await userEvent.type(screen.getByTestId("entry-amount"), "5000", { delay: 20 });
+    await giveAmount("5000", "5.000");
     await userEvent.click(screen.getByTestId("direction-out"));
     await waitFor(() => expect(screen.getByTestId("entry-preview")).toHaveTextContent(/take Rp 5\.000 from the order/i));
     await userEvent.click(screen.getByTestId("entry-submit"));
@@ -130,7 +146,7 @@ export const OrderSettlement10ADoubleClickRecordsOnce: Story = {
   render: () => <Harness settlement={order(true)} />,
   play: async () => {
     await pickType("fund");
-    await userEvent.type(screen.getByTestId("entry-amount"), "70000", { delay: 20 });
+    await giveAmount("70000", "70.000");
     await userEvent.click(screen.getByTestId("direction-in"));
     await userEvent.dblClick(screen.getByTestId("entry-submit"));
     await waitFor(() => expect(screen.getByTestId("draft")).toHaveTextContent(`fund:70000:${TODAY}`));
@@ -151,7 +167,7 @@ export const OrderSettlement11TheOwnerRecordsAMissingEstimate: Story = {
     await screen.findByTestId("entry-type");
     await expect(offeredTypes()[0]).toBe("initial_total");
     await pickType("initial_total");
-    await userEvent.type(screen.getByTestId("entry-amount"), "100000", { delay: 20 });
+    await giveAmount("100000", "100.000");
     await userEvent.click(screen.getByTestId("entry-submit"));
     await waitFor(() => expect(screen.getByTestId("draft")).toHaveTextContent(`initial_total:-100000:${TODAY}`));
   },

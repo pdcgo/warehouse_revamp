@@ -155,6 +155,12 @@ const DiscoverSuppliersPage = lazy(() =>
 const DiscoverSupplierDetailPage = lazy(() =>
   import("./pages/supplier-discover-detail").then((m) => ({ default: m.DiscoverSupplierDetailPage })),
 );
+const AdminSuppliersPage = lazy(() =>
+  import("./pages/admin-suppliers").then((m) => ({ default: m.AdminSuppliersPage })),
+);
+const AdminSupplierPage = lazy(() =>
+  import("./pages/admin-suppliers/AdminSupplierPage").then((m) => ({ default: m.AdminSupplierPage })),
+);
 const AnalyticPage = lazy(() => import("./pages/analytic").then((m) => ({ default: m.AnalyticPage })));
 const SupplierReportPage = lazy(() =>
   import("./pages/supplier-report").then((m) => ({ default: m.SupplierReportPage })),
@@ -661,6 +667,13 @@ export const router = createBrowserRouter([
       // Root and the admin team's Inventory: what a picked warehouse holds. A warehouse reads the same list as its own
       // Products (a-warehouses-products-is-what-it-holds).
       { path: "inventory", element: <InventoryPage /> },
+      // THE ADMIN TEAM'S PEMASOK (the-admin-team-manages-every-teams-suppliers): every selling team's suppliers in one
+      // list, its archive (the-archive-is-a-page-of-its-own) and one supplier's page (`?team=` the keeping team). Not
+      // gated here, as the root and admin teams' other pages are not: the menu offers it to whoever
+      // managesEveryTeamsSuppliers, the page offers its writes to them alone, and the server is the boundary.
+      { path: "admin-suppliers", element: <AdminSuppliersPage /> },
+      { path: "admin-suppliers/archived", element: <AdminSuppliersPage key="archived" archived /> },
+      { path: "admin-suppliers/:supplierId", element: <AdminSupplierPage /> },
       // The Inventories sub-menu (#95) — every screen of it under /inventories (the-routes-are-back-under-inventories).
       // Restock IS the request flow (#105/#122), and it is TWO screens behind ONE path — see RestockRoute.
       { path: "inventories/restock", element: <RestockRoute /> },
@@ -741,6 +754,10 @@ export const router = createBrowserRouter([
       { path: "inventories/opname/sessions/:sessionId/finalize", element: write(<OpnameFinalizePage />) },
       { path: "inventories/found-stock", element: <FoundRequestsPage /> },
       { path: "inventories/suppliers", element: <SuppliersPage /> },
+      // My Supplier's archive — a page of its own, as Produk's (the-archive-is-a-page-of-its-own,
+      // a-supplier-and-its-store-can-be-archived). "archived" is static, so it outranks :supplierId; keyed, so leaving
+      // the live list for it starts the page afresh.
+      { path: "inventories/suppliers/archived", element: <SuppliersPage key="archived" archived /> },
       { path: "inventories/suppliers/:supplierId", element: <SupplierDetailPage /> },
       // Every team's suppliers, searched across teams — independent of the team's own list above
       // (manage-and-discover-are-two-pages). "discover" is a static segment, so it outranks :supplierId.

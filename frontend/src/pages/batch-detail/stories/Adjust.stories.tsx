@@ -3,6 +3,8 @@ import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import { productPlacesForStory } from "../../../../.storybook/batchStub";
 import { inventoryClient } from "../../../api/clients";
+import { pickOption } from "../../../components/chrome/layerStory";
+import { typeNumber } from "../../../components/inputs/numberInputStory";
 import { userEvent } from "../../../lib/userEventStory";
 import { BATCH_DETAIL_META, loaded } from "./kit";
 
@@ -53,10 +55,11 @@ export const TheRacksAreReadOnce: Story = {
     await expect(within(root).getByTestId("rack-select-option-43")).toBeInTheDocument();
     await expect(within(root).queryByTestId("rack-select-option-42")).toBeNull();
 
-    // A-01-1 reads the page's figure: a recount to 3 is 5 before, down 2, 3 in total.
-    await userEvent.click(within(root).getByTestId("rack-select-option-41"));
-    await userEvent.clear(screen.getByTestId("adjust-amount"));
-    await userEvent.type(screen.getByTestId("adjust-amount"), "3", { delay: 40 });
+    // A-01-1 reads the page's figure: a recount to 3 is 5 before, down 2, 3 in total. The rack is picked once the list
+    // takes the click and the count typed once the shut list has handed the focus back to its trigger (`pickOption`) —
+    // typed at once, the key went to the trigger a frame later (#588) — the count a key at a time, the box settled.
+    await pickOption(trigger, within(root).getByTestId("rack-select-option-41"));
+    await typeNumber(screen.getByTestId("adjust-amount"), "3");
     await waitFor(() => expect(screen.getByTestId("adjust-delta-before")).toHaveTextContent(/^5$/));
     await expect(screen.getByTestId("adjust-delta-diff")).toHaveTextContent(/^Decreased\s*−2$/);
     await expect(screen.getByTestId("adjust-delta-total")).toHaveTextContent(/^3$/);

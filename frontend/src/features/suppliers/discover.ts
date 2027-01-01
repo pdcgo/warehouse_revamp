@@ -3,7 +3,7 @@ import { supplierClient } from "../../api/clients";
 import { key, listQuery, referenceQuery } from "../../api/queryClient";
 import { rereadOnReturnWhileEmpty } from "../../api/rereadOnReturn";
 import type { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
-import { SupplierListScope } from "../../gen/warehouse/supplier/v1/supplier_pb";
+import { SupplierListScope, SupplierStatus } from "../../gen/warehouse/supplier/v1/supplier_pb";
 import { teamsByIdsQuery } from "../teams/queries";
 import {
   type SupplierChannelRecord,
@@ -59,6 +59,10 @@ export interface DiscoverQuery {
   /** The Gudang filter — the suppliers whose goods were received there (`the-warehouse-filters-before-the-team`); `0n` /
    * absent = any warehouse. Only the rows narrow, never the figures (`the-warehouse-filter-narrows-only-the-rows`). */
   warehouseId?: bigint;
+  /** Which list — absent / `UNSPECIFIED` = the live suppliers (every caller but one); `ARCHIVED` = the admin team's
+   *  *Arsip Pemasok* (a-supplier-and-its-store-can-be-archived). Sent only when set, so every other key and request is
+   *  byte-for-byte what it was. */
+  status?: SupplierStatus;
   page: number;
   pageSize: number;
 }
@@ -87,11 +91,17 @@ async function teamNames(client: QueryClient, teamIds: bigint[]): Promise<{ [id:
 /** One page of every team's suppliers, with their teams' names and their live stores. */
 export type DiscoverPage = { suppliers: DiscoverSupplier[]; totalItems: number };
 
+/** The status as it rides in a request or a key — nothing at all unless one was asked for. */
+function statusOf(status: SupplierStatus | undefined): { status?: SupplierStatus } {
+  return status === undefined || status === SupplierStatus.UNSPECIFIED ? {} : { status };
+}
+
 export async function fetchDiscoverPage(client: QueryClient, teamId: bigint, query: DiscoverQuery): Promise<DiscoverPage> {
   const { q, channelType, ownerTeamId, page, pageSize } = query;
   const scope = query.scope ?? SupplierListScope.EVERY_TEAM;
   const ranges = query.ranges ?? NO_FIGURE_RANGES;
   const warehouseId = query.warehouseId ?? 0n;
+  const statusPart = statusOf(query.status);
 
   const res = await supplierClient.supplierList({
     teamId,
@@ -104,6 +114,7 @@ export async function fetchDiscoverPage(client: QueryClient, teamId: bigint, que
       sold: figureBand("sold", ranges.sold),
       ready: figureBand("ready", ranges.ready),
       warehouseId,
+      ...statusPart,
     },
     dataRequest: supplierListWithChannelsData(),
     page: { page, limit: pageSize },
@@ -135,6 +146,7 @@ export function useDiscoverSuppliers(
   const scope = args.scope ?? SupplierListScope.EVERY_TEAM;
   const ranges = args.ranges ?? NO_FIGURE_RANGES;
   const warehouseId = args.warehouseId ?? 0n;
+  const status = args.status;
   const client = useQueryClient();
 
   return useQuery({
@@ -151,6 +163,7 @@ export function useDiscoverSuppliers(
       sold: ranges.sold,
       ready: ranges.ready,
       warehouse: warehouseId.toString(),
+      ...statusOf(status),
       page,
       pageSize,
     }),
@@ -164,7 +177,7 @@ export function useDiscoverSuppliers(
         }
       : {}),
     queryFn: () =>
-      fetchDiscoverPage(client, teamId!, { q, scope, channelType, ownerTeamId, ranges, warehouseId, page, pageSize }),
+      fetchDiscoverPage(client, teamId!, { q, scope, channelType, ownerTeamId, ranges, warehouseId, status, page, pageSize }),
   });
 }
 

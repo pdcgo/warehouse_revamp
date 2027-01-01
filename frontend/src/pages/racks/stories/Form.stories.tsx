@@ -5,6 +5,8 @@ import { noRacksAt, rackRow } from "../../../../.storybook/rackStub";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { userEvent } from "../../../lib/userEventStory";
+import { layerHasTheFocus } from "../../../components/chrome/layerStory";
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { RACKS_META, typeInto } from "./kit";
 
 // RACKS — New Rack and its form — create, a duplicate code refused, the examples and counts, the empty list's hint.
@@ -26,8 +28,16 @@ export const CreateRack: Story = {
     await canvas.findByTestId("rack-row-A-01-1");
 
     await userEvent.click(canvas.getByTestId("open-create-rack"));
-    await typeInto(await screen.findByTestId("rack-code"), "C-03-1");
-    await typeInto(screen.getByTestId("rack-name"), "Rak dekat pintu");
+    // The form's focus trap moves the focus to the code (its initialFocusEl) a frame after it opens, wherever the focus
+    // is: on a PC whose frames come later than the code takes to type, the name's keys went to the code (#588). So the
+    // focus is in first; then the two fields are given their text in one go and read back.
+    const code = await screen.findByTestId("rack-code");
+    await layerHasTheFocus(code);
+    await fillIn(code, "C-03-1");
+    await waitFor(() => expect(code).toHaveValue("C-03-1"));
+    const name = screen.getByTestId("rack-name");
+    await fillIn(name, "Rak dekat pintu");
+    await waitFor(() => expect(name).toHaveValue("Rak dekat pintu"));
     await userEvent.click(screen.getByTestId("submit-rack"));
 
     await expect(await canvas.findByTestId("rack-row-C-03-1")).toBeInTheDocument();

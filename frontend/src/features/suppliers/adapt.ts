@@ -32,6 +32,12 @@ export interface SupplierRecord {
   description: string;
   /** Soft-deleted. Only SupplierByIds ever returns one (a-deleted-supplier-is-kept-for-its-figures). */
   deleted: boolean;
+  /**
+   * Archived (a-supplier-and-its-store-can-be-archived) — out of the live lists, Discover and every picker, under *Arsip
+   * Pemasok*. Its page still opens, and says so. Every read of supplier_service sets it; absent (a record built by hand)
+   * reads as live.
+   */
+  archived?: boolean;
 }
 
 /** One store a supplier sells through. */
@@ -43,6 +49,12 @@ export interface SupplierChannelRecord {
   name: string;
   uri: string;
   description: string;
+  /**
+   * Archived — the store's OWN flag, never its supplier's (a-supplier-and-its-store-can-be-archived): out of the store
+   * pickers and the Toko tab's live list, in its fold *Toko pemasok di arsip (n)*. Absent (a store named by another
+   * service's row) reads as live.
+   */
+  archived?: boolean;
 }
 
 // ── Reads ───────────────────────────────────────────────────────────────────────────────────────
@@ -67,6 +79,7 @@ export function supplierRecord(s: Supplier): SupplierRecord {
     address: s.address,
     description: s.description,
     deleted: s.deleted,
+    archived: s.archived,
   };
 }
 
@@ -78,6 +91,7 @@ export function channelRecord(c: SupplierChannel): SupplierChannelRecord {
     name: c.name,
     uri: c.uri,
     description: c.description,
+    archived: c.archived,
   };
 }
 

@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, screen, waitFor, within } from "storybook/test";
 
 import { userEvent } from "../../lib/userEventStory";
+import { searchFor } from "./serverSearchStory";
 import { SupplierSearchSelect, description } from "./SupplierSearchSelect";
 
 // Searched as Gudang Pusat (11), a warehouse — it keeps no suppliers of its own (only-a-selling-team-has-suppliers), so
@@ -36,16 +37,18 @@ export const BelowTwoCharactersItDoesNotSearch: Story = {
 export const FindsEveryTeamsSupplierWithItsTeam: Story = {
   play: async ({ args, canvasElement }) => {
     const input = within(canvasElement).getByRole("combobox");
+    const option = () => screen.getByTestId("supplier-search-select-option-31");
 
+    // The word in one go, then its ANSWER (searchFor), the option read afresh at every read and the click: typed key by
+    // key, "su" was an answer of its own, and the one for "sumber" draws the list again with new nodes.
     await userEvent.click(input);
-    await userEvent.type(input, "sumber", { delay: 30 });
+    await searchFor(input, "sumber");
 
-    const option = await screen.findByTestId("supplier-search-select-option-31", {}, { timeout: 4000 });
-    await waitFor(() => expect(option).toHaveTextContent("PT Sumber Makmur"));
-    await expect(option).toHaveTextContent("Toko Melati");
-    await waitFor(() => expect(option).toBeVisible());
+    await waitFor(() => expect(option()).toHaveTextContent("PT Sumber Makmur"));
+    await expect(option()).toHaveTextContent("Toko Melati");
+    await waitFor(() => expect(option()).toBeVisible());
 
-    await userEvent.click(option);
+    await userEvent.click(option());
     await waitFor(() => expect(args.onChange).toHaveBeenCalledWith(expect.objectContaining({ id: 31n, name: "PT Sumber Makmur" })));
   },
 };

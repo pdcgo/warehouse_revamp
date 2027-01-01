@@ -1,7 +1,9 @@
 # Acceptance — supplier / manage
 
 **My Supplier**: a selling team's own suppliers — the vendors it buys from, each with its online stores — created,
-changed and deleted by its owner and admin. A warehouse has no supplier. A supplier one team keeps is found by every
+changed and deleted by its owner and admin, and by the admin team for every selling team
+([admin_manage.md](admin_manage.md)); one no longer bought from is archived ([archive.md](archive.md)). A warehouse has
+no supplier. A supplier one team keeps is found by every
 other selling team on **Discover Supplier** and can be named on any team's restock. Business:
 [context.md](../../business/supplier/context.md) · [decisions](../../business/supplier/context_decision.md) · rules:
 [guide.md](../guide.md)

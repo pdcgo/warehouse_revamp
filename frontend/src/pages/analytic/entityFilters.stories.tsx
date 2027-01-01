@@ -5,6 +5,7 @@ import { inventoryLostCalls } from "../../../.storybook/inventoryAnalyticStub";
 import { LocationProbe, asTeam, routedPage } from "../../../.storybook/pageStory";
 import { withAnalyticSampleProducts } from "../../../.storybook/productScenario";
 import { asRole } from "../../../.storybook/sessionScenario";
+import { searchFor } from "../../components/pickers/serverSearchStory";
 import type { FilterItem } from "../../gen/warehouse/analytic_base/v1/analytic_pb";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { userEvent } from "../../lib/userEventStory";
@@ -82,15 +83,18 @@ function lastFilters(): { teamId: bigint; product?: bigint; supplier?: bigint } 
   return { teamId: call.teamId, product: found.product?.productId, supplier: found.supplier?.supplierId };
 }
 
-/** Type into the picker inside a filter slot, then click the option once it has animated in. */
+/**
+ * Puts the word into the picker inside a filter slot, then clicks the option once it has animated in. A word goes in one
+ * go and its ANSWER is waited for (searchFor), the option read afresh at each read and the click: these pickers ask the
+ * server, and the answer draws their list again with new nodes. No word — the list the slot opens on.
+ */
 async function pick(field: HTMLElement, text: string, optionTestId: string) {
   const input = within(field).getByRole("combobox");
   await userEvent.click(input);
-  if (text) await userEvent.type(input, text, { delay: 30 });
+  if (text) await searchFor(input, text);
 
-  const option = await screen.findByTestId(optionTestId, {}, { timeout: 4000 });
-  await waitFor(() => expect(option).toBeVisible());
-  await userEvent.click(option);
+  await waitFor(() => expect(screen.getByTestId(optionTestId)).toBeVisible(), { timeout: 4000 });
+  await userEvent.click(screen.getByTestId(optionTestId));
 }
 
 // A SELLER picks a product from its own catalogue and a supplier from its own: each lands in the URL, in the Lost stock
@@ -190,10 +194,10 @@ export const AWarehousesSupplierOptionsNameTheirTeam: Story = {
     const input = within(canvas.getByTestId("analytic-filter-supplier")).getByRole("combobox");
 
     await userEvent.click(input);
-    await userEvent.type(input, "sumber", { delay: null });
-    const option = await screen.findByTestId("supplier-search-select-option-31", {}, { timeout: 4000 });
-    await waitFor(() => expect(option).toHaveTextContent("PT Sumber Makmur"));
-    await expect(option).toHaveTextContent("Toko Melati");
+    await searchFor(input, "sumber");
+    const option = () => screen.getByTestId("supplier-search-select-option-31");
+    await waitFor(() => expect(option()).toHaveTextContent("PT Sumber Makmur"));
+    await expect(option()).toHaveTextContent("Toko Melati");
   },
 };
 
@@ -207,12 +211,12 @@ export const OnAPhone: Story = {
     await userEvent.click(canvas.getByTestId("analytic-filters-open"));
     const sheet = within(await screen.findByTestId("analytic-filters-sheet"));
     const input = within(sheet.getByTestId("analytic-filter-product")).getByRole("combobox");
+    const option = () => sheet.getByTestId("product-select-option-MEL-SMP-205");
 
     await userEvent.click(input);
-    await userEvent.type(input, "sepatu", { delay: 30 });
-    const option = await sheet.findByTestId("product-select-option-MEL-SMP-205", {}, { timeout: 4000 });
-    await waitFor(() => expect(option).toBeVisible());
-    await userEvent.click(option);
+    await searchFor(input, "sepatu", () => sheet.getAllByRole("option"));
+    await waitFor(() => expect(option()).toBeVisible(), { timeout: 4000 });
+    await userEvent.click(option());
 
     await waitFor(() => expect(sheet.getByTestId("analytic-product-chip")).toHaveTextContent("Sepatu Kanvas"));
     await expect(canvas.getByTestId("location-search")).toHaveTextContent("product=205");

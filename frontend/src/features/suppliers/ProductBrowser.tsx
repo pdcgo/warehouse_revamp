@@ -77,6 +77,12 @@ export interface ProductBrowserProps {
   warehouseId?: bigint;
   /** Back to every warehouse — offered when the chip alone leaves no row. The page owns the chip. */
   onClearWarehouse?: () => void;
+  /**
+   * The tab's Export may be offered (default yes). The admin team's supplier page passes false when the CURRENT team is
+   * the admin team: SupplierProductExport stores a file, so the server refuses it to the admin team
+   * (the-admin-team-manages-every-teams-suppliers, *the three tab exports*).
+   */
+  exportable?: boolean;
 }
 
 // ProductBrowser is a supplier's PRODUCTS tab — on the manage detail and on the discover detail alike
@@ -104,7 +110,14 @@ export interface ProductBrowserProps {
 // product has goods of this supplier, bought at the row's store (or none), received at that warehouse — narrowed on the
 // server before the count and the page — with that warehouse's Terjual and Siap; *Terakhir dibeli* stays the row's own.
 // Its Export writes the same.
-export function ProductBrowser({ teamId, supplierId, channels, warehouseId = 0n, onClearWarehouse }: ProductBrowserProps) {
+export function ProductBrowser({
+  teamId,
+  supplierId,
+  channels,
+  warehouseId = 0n,
+  onClearWarehouse,
+  exportable = true,
+}: ProductBrowserProps) {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
 
@@ -159,7 +172,7 @@ export function ProductBrowser({ teamId, supplierId, channels, warehouseId = 0n,
   // (the-admin-team-monitors-read-only).
   const writable = useCanWrite();
   const exporter = useProductExport(teamId);
-  const exportButton = writable ? (
+  const exportButton = writable && exportable ? (
     <SupplierTabExport
       testId="products-export"
       progress={exporter.progress}

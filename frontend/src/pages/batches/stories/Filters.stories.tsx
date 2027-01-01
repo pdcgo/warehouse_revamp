@@ -6,6 +6,7 @@ import { besideTheOpenSidebar } from "../../../../.storybook/pageStory";
 import { layerHears } from "../../../components/chrome/layerStory";
 import { aWordIsOneRead } from "../../../components/chrome/settledSearchStory";
 import { inventoryClient } from "../../../api/clients";
+import { searchTeamCode } from "../../../components/teams/teamSearchStory";
 import { userEvent } from "../../../lib/userEventStory";
 import { BATCHES_META, loaded } from "./kit";
 
@@ -101,9 +102,10 @@ export const TeamFilter: Story = {
 
     await expect(within(field).queryByTestId("not-implemented-teamFilter")).toBeNull();
 
-    // TeamSelect portals, so its option is on the screen.
-    await userEvent.type(within(field).getByRole("combobox"), "SL-01", { delay: 40 });
-    const option = await screen.findByTestId("team-select-option-SL-01");
+    // The code in one go, then the list narrowed to Toko Melati (searchTeamCode: typed key by key, the box can drop a
+    // key on a loaded PC and match nothing). TeamSelect portals, so its option is on the screen.
+    await searchTeamCode(within(field).getByRole("combobox"), "SL-01");
+    const option = screen.getByTestId("team-select-option-SL-01");
     await waitFor(() => expect(option).toBeVisible());
     await userEvent.click(option);
 

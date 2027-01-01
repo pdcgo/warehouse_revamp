@@ -41,7 +41,14 @@ import {
 } from "lucide-react";
 import { Role } from "../gen/warehouse/role_base/v1/role_pb";
 import { TeamType } from "../gen/warehouse/team/v1/team_pb";
-import { canImportSettlement, canManageUsers, canReadNotifications, canReportFound, isTeamManager } from "../lib/roles";
+import {
+  canImportSettlement,
+  canManageUsers,
+  canReadNotifications,
+  canReportFound,
+  isTeamManager,
+  managesEveryTeamsSuppliers,
+} from "../lib/roles";
 import { actsForEveryTeam } from "../features/team/rootTeamReach";
 
 export interface MenuItem {
@@ -406,6 +413,13 @@ const SUPPLIERS_GROUP: MenuGroup = {
   ],
 };
 
+// THE ADMIN TEAM'S *PEMASOK* (the-admin-team-manages-every-teams-suppliers; the-admin-team-suppliers-prototype-is-accepted)
+// — ONE list of every selling team's suppliers, for whoever managesEveryTeamsSuppliers: the admin team's Owner and Admin,
+// the root team's Root and Administrator. A flat line, the selling team's own Pemasok word and Factory icon, right after
+// Inventaris (pictures 01, 03). Its archive (/admin-suppliers/archived) and a supplier's page (/admin-suppliers/:id) keep
+// it lit — the segment prefix. Not a bottom-bar tab: on a phone it is in the More sheet, after Inventaris (picture 19).
+const ADMIN_SUPPLIERS: MenuItem = { to: "/admin-suppliers", label: "nav.suppliers", icon: Factory };
+
 // Inventories is a sub-menu (#95).
 //
 // "Restock" is ONE entry (#122): there used to be a Restock that was really the stock list (a
@@ -529,6 +543,10 @@ export function menuSectionsFor(teamType: TeamType | undefined, role: Role | und
     }
     // Stock lives at warehouses; root/admin oversee every warehouse's inventory (they pick one).
     operations.push(INVENTORY);
+    // Every selling team's suppliers, managed from one list — right after Inventaris, for the four roles that do it.
+    if (managesEveryTeamsSuppliers(teamType, role)) {
+      operations.push(ADMIN_SUPPLIERS);
+    }
   }
 
   // A warehouse team gets a flat Products list; a selling team gets the Products sub-menu — My

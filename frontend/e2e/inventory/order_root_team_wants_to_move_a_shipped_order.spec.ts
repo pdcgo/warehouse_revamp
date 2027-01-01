@@ -10,6 +10,11 @@ import { login, orderGround, pressMove, toShipped, type OrderGround } from "../s
 
 let g: OrderGround;
 
+// Each test walks its own order to Shipped first (`toShipped`: two sign-ins, the pick walk, the hand-over), so the
+// default 60 s is tight under a full run's load: *a completed order is returned* took 33 s alone, 44 s in the 12-31
+// 22:10 full run and ran out at 60 s in the 23:37 one, on its last click.
+test.describe.configure({ timeout: 120_000 });
+
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(120_000);
   const page = await browser.newPage();

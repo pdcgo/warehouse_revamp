@@ -8,6 +8,7 @@ import { users } from "../../../.storybook/fixtures";
 import { asRole } from "../../../.storybook/sessionScenario";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { userEvent } from "../../lib/userEventStory";
+import { searchFor } from "./serverSearchStory";
 import { UserSelect, description } from "./UserSelect";
 
 const meta = {
@@ -99,16 +100,16 @@ export const SearchesServerSide: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const input = canvas.getByRole("combobox");
+    const option = () => screen.getByTestId(`user-select-option-${users[1]!.username}`);
 
+    // The word in one go, then its ANSWER (searchFor), every option read afresh: the answer draws the list again.
     await userEvent.click(input);
-    await userEvent.type(input, "bud");
-
-    const option = await screen.findByTestId(`user-select-option-${users[1]!.username}`);
-    await waitFor(() => expect(option).toBeVisible());
+    await searchFor(input, "bud");
+    await waitFor(() => expect(option()).toBeVisible());
 
     // Options render with the shared UserItem, so a person is shown the same way here as in a list.
-    await expect(option).toHaveTextContent(users[1]!.name);
-    await expect(option).toHaveTextContent(`@${users[1]!.username}`);
+    await expect(option()).toHaveTextContent(users[1]!.name);
+    await expect(option()).toHaveTextContent(`@${users[1]!.username}`);
   },
 };
 
@@ -116,13 +117,13 @@ export const EmitsTheUserId: Story = {
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
     const input = canvas.getByRole("combobox");
+    const option = () => screen.getByTestId(`user-select-option-${users[0]!.username}`);
 
     await userEvent.click(input);
-    await userEvent.type(input, "ani");
+    await searchFor(input, "ani");
 
-    const option = await screen.findByTestId(`user-select-option-${users[0]!.username}`);
-    await waitFor(() => expect(option).toBeVisible());
-    await userEvent.click(option);
+    await waitFor(() => expect(option()).toBeVisible());
+    await userEvent.click(option());
 
     await expect(args.onChange).toHaveBeenCalledWith(users[0]!.id);
   },
@@ -164,13 +165,13 @@ export const Interactive: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const input = canvas.getByRole("combobox");
+    const option = () => screen.getByTestId(`user-select-option-${users[3]!.username}`);
 
     await userEvent.click(input);
-    await userEvent.type(input, "dewi");
+    await searchFor(input, "dewi");
 
-    const option = await screen.findByTestId(`user-select-option-${users[3]!.username}`);
-    await waitFor(() => expect(option).toBeVisible());
-    await userEvent.click(option);
+    await waitFor(() => expect(option()).toBeVisible());
+    await userEvent.click(option());
 
     await waitFor(() => expect(input).toHaveValue(users[3]!.username));
   },

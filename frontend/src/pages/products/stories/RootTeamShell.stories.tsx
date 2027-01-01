@@ -85,7 +85,7 @@ export const RootMenu: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await expect(await operationsLinks(canvasElement)).toEqual(["/teams", "/categories", "/shipping", "/products", "/inventory"]);
+    await expect(await operationsLinks(canvasElement)).toEqual(["/teams", "/categories", "/shipping", "/products", "/inventory", "/admin-suppliers"]);
     const produk = canvasElement.querySelector<HTMLAnchorElement>('[data-testid="nav-section-nav.sectionOperations"] a[href="/products"]')!;
     await expect(produk).toHaveTextContent("Products");
     await produkIsLit(canvasElement);
@@ -98,7 +98,7 @@ export const AdministratorMenu: Story = {
   name: "Administrator's menu",
   beforeEach: asAdministratorOnTheRootTeam,
   play: async ({ canvasElement }) => {
-    await expect(await operationsLinks(canvasElement)).toEqual(["/teams", "/categories", "/products", "/inventory"]);
+    await expect(await operationsLinks(canvasElement)).toEqual(["/teams", "/categories", "/products", "/inventory", "/admin-suppliers"]);
   },
 };
 
@@ -108,7 +108,7 @@ export const AdminTeamUnchanged: Story = {
   beforeEach: asTheAdminTeam,
   render: () => <DesktopHome />,
   play: async ({ canvasElement }) => {
-    await expect(await operationsLinks(canvasElement)).toEqual(["/teams", "/categories", "/inventory"]);
+    await expect(await operationsLinks(canvasElement)).toEqual(["/teams", "/categories", "/inventory", "/admin-suppliers"]);
   },
 };
 
@@ -121,7 +121,7 @@ export const DesktopAfterAPick: Story = {
     const canvas = await melatiListed(canvasElement);
 
     await expect(canvas.getByTestId("root-products-acting-as")).toBeVisible();
-    await expect(await operationsLinks(canvasElement)).toEqual(["/teams", "/categories", "/shipping", "/products", "/inventory"]);
+    await expect(await operationsLinks(canvasElement)).toEqual(["/teams", "/categories", "/shipping", "/products", "/inventory", "/admin-suppliers"]);
     await expect(canvas.queryByTestId("not-member-strip")).toBeNull();
     await produkIsLit(canvasElement);
     await expect(window.sessionStorage.getItem(CURRENT_TEAM_KEY)).toBe("1");

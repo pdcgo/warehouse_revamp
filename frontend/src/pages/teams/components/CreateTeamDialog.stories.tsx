@@ -3,6 +3,7 @@ import { expect, screen, waitFor, within } from "storybook/test";
 
 import { users } from "../../../../.storybook/fixtures";
 import { asPlatformOnly, teamCreateScenario } from "../../../../.storybook/sessionScenario";
+import { searchFor } from "../../../components/pickers/serverSearchStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { userEvent } from "../../../lib/userEventStory";
 import { CreateTeamDialog } from "./CreateTeamDialog";
@@ -75,10 +76,14 @@ export const PicksAnOwner: Story = {
   play: async ({ canvasElement }) => {
     const dialog = await openAndFill(canvasElement);
 
-    await userEvent.type(within(within(dialog).getByTestId("new-team-owner")).getByRole("combobox"), "bud", { delay: null });
-    const option = await screen.findByTestId(`user-select-option-${BUDI.username}`, {}, { timeout: 4000 });
-    await waitFor(() => expect(option).toBeVisible());
-    await userEvent.click(option);
+    const owner = within(within(dialog).getByTestId("new-team-owner")).getByRole("combobox");
+    const budi = () => screen.getByTestId(`user-select-option-${BUDI.username}`);
+    // The word in one go, then its ANSWER (searchFor); Budi read afresh at the click — the answer draws the list again.
+    // The list is portalled out of the modal dialog, which hides it from the role queries: its options by test id.
+    await userEvent.click(owner);
+    await searchFor(owner, "bud", () => screen.getAllByTestId(/^user-select-option-/));
+    await waitFor(() => expect(budi()).toBeVisible(), { timeout: 4000 });
+    await userEvent.click(budi());
 
     await userEvent.click(within(dialog).getByTestId("submit-create-team"));
 

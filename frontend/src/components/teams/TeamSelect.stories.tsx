@@ -9,6 +9,8 @@ import { holdRpc, type HeldRpc } from "../../../.storybook/holdRpc";
 import { teamClient } from "../../api/clients";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { userEvent } from "../../lib/userEventStory";
+import { fillIn } from "../inputs/fillInStory";
+import { codesOffered } from "./teamSearchStory";
 import { keepsTheFocusOnceTheListLands } from "../pickers/pickerDialogStory";
 import { TeamSelect, description } from "./TeamSelect";
 
@@ -79,8 +81,13 @@ export const SearchesByTeamCode: Story = {
     const input = canvas.getByRole("combobox");
 
     await userEvent.click(input);
-    await userEvent.type(input, teams[1]!.teamCode);
+    // The code in one go (fillIn): typed key by key, this controlled box can drop a key on a loaded PC — under the
+    // CPU-throttle probe it held *SL-1* for *SL-01* and matched nothing (#584, RoleSelect's #581).
+    await fillIn(input, teams[1]!.teamCode);
 
+    // The list opened on every team; the code leaves its team alone in it (the others, the first team among them, gone).
+    // Waited for, since a read at once can come before the narrowed list is drawn.
+    await waitFor(() => expect(codesOffered(input)).toEqual([teams[1]!.teamCode]), { timeout: 5000 });
     await waitFor(() => expect(screen.getByTestId(`team-select-option-${teams[1]!.teamCode}`)).toBeVisible(), { timeout: 5000 });
     await expect(screen.queryByTestId(`team-select-option-${teams[0]!.teamCode}`)).toBeNull();
   },

@@ -244,50 +244,98 @@ func TestFinancialAccountReportExport_PeriodeIsEveryPeriodAsTheReportReadsIt(t *
 }
 
 // Periode at a month and a year reads each period as the screen's table does — `2026-10`, `2026` — every one of the
-// window, the cut edges at the range.
+// window, the cut edges at the range, and each closes on the book's balance at its last day in the window. The 120-day
+// window ends on today AND on days that put it across a year's turn or inside one year, so the test holds on every day
+// of the calendar: from 1 January to 30 April the window spans two years, and the older one is not always quiet.
 func TestFinancialAccountReportExport_AMonthAndAYearReadAsTheTable(t *testing.T) {
-	b := book(t)
-	store := &fakeReportExports{}
-	svc := financial_account_v1.NewService(b.db, testShops, store, nil)
+	in2026 := func(month time.Month, d int) time.Time {
+		return time.Date(2026, month, d, 12, 0, 0, 0, jakarta)
+	}
 
-	for group, layout := range map[analytic_basev1.GroupType]string{
-		analytic_basev1.GroupType_GROUP_TYPE_MONTHLY: "2006-01",
-		analytic_basev1.GroupType_GROUP_TYPE_YEARLY:  "2006",
+	for _, c := range []struct {
+		name  string
+		today time.Time
+		// years is the yearly file's Periode and Saldo akhir, newest first, worked by hand from the book — none for the
+		// real today, which moves.
+		years [][2]string
+	}{
+		{"today", time.Now().In(jakarta), nil},
+		{"1 January: the whole book in the year before", in2026(time.January, 1), [][2]string{{"2026", "1580000"}, {"2025", "1580000"}}},
+		{"12 January: the year turns between Tabungan's opening and the rest", in2026(time.January, 12), [][2]string{{"2026", "1580000"}, {"2025", "30000"}}},
+		{"30 April: the year before is one quiet day", in2026(time.April, 30), [][2]string{{"2026", "1580000"}, {"2025", "0"}}},
+		{"1 May: one year", in2026(time.May, 1), [][2]string{{"2026", "1580000"}}},
+		{"31 December: one year", in2026(time.December, 31), [][2]string{{"2026", "1580000"}}},
 	} {
-		file, err := runReportExport(t, svc, store, periodExport(teamA, group, analytic_basev1.SortType_SORT_TYPE_DESC, window(120, 0)))
-		if err != nil {
-			t.Fatalf("%s: %v", group, err)
-		}
+		t.Run(c.name, func(t *testing.T) {
+			b := bookOn(t, c.today)
+			store := &fakeReportExports{}
+			svc := financial_account_v1.NewService(b.db, testShops, store, nil)
 
-		rows := file.rows["Periode"]
+			for group, layout := range map[analytic_basev1.GroupType]string{
+				analytic_basev1.GroupType_GROUP_TYPE_MONTHLY: "2006-01",
+				analytic_basev1.GroupType_GROUP_TYPE_YEARLY:  "2006",
+			} {
+				file, err := runReportExport(t, svc, store, periodExport(teamA, group, analytic_basev1.SortType_SORT_TYPE_DESC, windowFrom(c.today, 120, 0)))
+				if err != nil {
+					t.Fatalf("%s: %v", group, err)
+				}
 
-		// The screen's spine, newest first.
-		var want []string
+				rows := file.rows["Periode"]
 
-		start, _ := time.Parse("2006-01-02", day(120))
-		end, _ := time.Parse("2006-01-02", day(0))
+				// The screen's spine, newest first, and each period's last day in the window — the day it closes on.
+				var want []string
 
-		for d := start; !d.After(end); d = d.AddDate(0, 0, 1) {
-			if label := d.Format(layout); !slices.Contains(want, label) {
-				want = append(want, label)
+				last := map[string]string{}
+
+				start, _ := time.Parse("2006-01-02", dayFrom(c.today, 120))
+				end, _ := time.Parse("2006-01-02", dayFrom(c.today, 0))
+
+				for d := start; !d.After(end); d = d.AddDate(0, 0, 1) {
+					label := d.Format(layout)
+					if !slices.Contains(want, label) {
+						want = append(want, label)
+					}
+
+					last[label] = d.Format("2006-01-02")
+				}
+
+				slices.Reverse(want)
+
+				var got []string
+				for _, row := range rows[1:] {
+					got = append(got, row[0])
+				}
+
+				if !slices.Equal(got, want) {
+					t.Fatalf("%s periods = %v, want %v", group, got, want)
+				}
+
+				// Each closes on the book's balance at its last day: the newest on the team's 1.580.000, an older one at 0
+				// only when it ended before Tabungan opened (day 20).
+				if rows[1][12] != "1580000" {
+					t.Fatalf("%s: newest %v, want the team's 1580000", group, rows[1])
+				}
+
+				for _, row := range rows[1:] {
+					if closing := money(b.closesOn(last[row[0]])); row[12] != closing {
+						t.Fatalf("%s %s closes at %s, want the book's %s on %s", group, row[0], row[12], closing, last[row[0]])
+					}
+				}
+
+				if group != analytic_basev1.GroupType_GROUP_TYPE_YEARLY || c.years == nil {
+					continue
+				}
+
+				var years [][2]string
+				for _, row := range rows[1:] {
+					years = append(years, [2]string{row[0], row[12]})
+				}
+
+				if !slices.Equal(years, c.years) {
+					t.Fatalf("years = %v, want %v", years, c.years)
+				}
 			}
-		}
-
-		slices.Reverse(want)
-
-		var got []string
-		for _, row := range rows[1:] {
-			got = append(got, row[0])
-		}
-
-		if !slices.Equal(got, want) {
-			t.Fatalf("%s periods = %v, want %v", group, got, want)
-		}
-
-		// The newest closes on the team's balance; the oldest is quiet — before any account opened — at 0.
-		if rows[1][12] != "1580000" || rows[len(rows)-1][12] != "0" && len(rows) > 2 {
-			t.Fatalf("%s: newest %v, oldest %v", group, rows[1], rows[len(rows)-1])
-		}
+		})
 	}
 }
 

@@ -5,6 +5,7 @@ import { expect, screen, waitFor, within } from "storybook/test";
 import { products } from "../../../../.storybook/fixtures";
 import { returnMapOf, seedReturnMap } from "../../../../.storybook/returnConfigurationStub";
 import { toastSays } from "../../../components/feedback/toastStory";
+import { searchFor } from "../../../components/pickers/serverSearchStory";
 import { userEvent } from "../../../lib/userEventStory";
 import { ReturnMappingCard } from "./ReturnMappingCard";
 import type { CrossLine, MappedProduct } from "./ReturnMappingCard";
@@ -56,13 +57,14 @@ function Stateful({ lines, initial }: { lines: CrossLine[]; initial: [string, Ma
 
 async function pickFirstProduct(canvasElement: HTMLElement) {
   const input = within(canvasElement).getByPlaceholderText("Search your products");
+  const option = () => screen.getByTestId(`product-select-option-${products[0]!.productCode}`);
 
   await userEvent.click(input);
-  await userEvent.type(input, "kopi");
+  // The word, then its ANSWER; the option read afresh — the answer draws the list again with new nodes (serverSearchStory).
+  await searchFor(input, "kopi");
 
-  const option = await screen.findByTestId(`product-select-option-${products[0]!.productCode}`);
-  await waitFor(() => expect(option).toBeVisible());
-  await userEvent.click(option);
+  await waitFor(() => expect(option()).toBeVisible());
+  await userEvent.click(option());
 }
 
 const meta = {

@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { Badge, Box, Button, Flex, HStack, Heading, Stack, Table, Text } from "@chakra-ui/react";
-import { Factory, Pencil, SearchX, Trash2 } from "lucide-react";
+import { Badge, Box, Button, Flex, HStack, Heading, Icon, IconButton, Stack, Table, Text } from "@chakra-ui/react";
+import { Archive, ArrowLeft, Factory, Pencil, RotateCcw, SearchX, Trash2 } from "lucide-react";
 import { rpcError } from "../../api/clients";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
+import { SupplierStatus } from "../../gen/warehouse/supplier/v1/supplier_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { canManageSuppliers } from "../../lib/roles";
@@ -29,6 +30,7 @@ import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { toaster } from "../../components/feedback/Toaster";
 import { MARKETPLACES, MarketplaceSelect } from "../../components/pickers/MarketplaceSelect";
 import { SupplierFormDialog } from "../../features/suppliers/SupplierFormDialog";
+import { useSupplierArchive } from "../../features/suppliers/useSupplierArchive";
 import { SupplierSortSelect } from "./components/SupplierSortSelect";
 import {
   NO_FIGURE_RANGES,
@@ -69,10 +71,26 @@ const PAGE_SIZE_OPTIONS = [10, 20, 50];
 // type (ChannelTypes, shared); its contact; and its figures (SupplierFigures, shared with Discover). On a phone a supplier
 // is a block, and the sort is the Filter sheet's.
 
+// THE ARCHIVE (a-supplier-and-its-store-can-be-archived — #568's accepted pictures 31 and 32): an *Arsip* outline button
+// beside Tambah Pemasok (their icons alone on a phone — Produk's header) opens `/inventories/suppliers/archived`, a page of
+// its own drawn as Produk's archive (the-archive-is-a-page-of-its-own):
+//
+//   ← Kembali ke Pemasok
+//   Arsip Pemasok  [Toko Melati]
+//   Pemasok yang diarsipkan — tidak muncul di daftar, Discover, maupun pilihan restok baru. …
+//   [⌕ Cari pemasok, alamat, atau toko]                       ← the search ALONE
+//   Pemasok · Kontak · Toko pemasok · Terjual · Siap · ⋯      ← this list's columns; no sort, no Tambah
+//
+// The row ⋯ on the live list gains *Arsipkan* after the rule, red, before Hapus — it confirms; an archived row's ⋯ is
+// *Keluarkan dari Arsip* (no confirm — a toast) · ── · Hapus. The Arsip button and the archive are READS — every role that
+// sees this list (⚠ my spec); Arsipkan, Keluarkan dari Arsip and Hapus only where the writes are (mayWrite). A row of the
+// archive opens the supplier's page, whose Back returns here.
+export const SUPPLIERS_ARCHIVE_PATH = "/inventories/suppliers/archived";
+
 // The one column the list sorts by (SupplierSortKey).
 const SORT_CODEC = nullableCodec(sortCodec(["name"] as const));
 
-export function SuppliersPage() {
+export function SuppliersPage({ archived = false }: { archived?: boolean }) {
   const { current } = useTeam();
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -100,17 +118,19 @@ export function SuppliersPage() {
   const [editing, setEditing] = useState<ManagedSupplier | null>(null);
   // The supplier whose Delete is being confirmed — the confirm is mounted once, beside the list, never inside a row.
   const [deleting, setDeleting] = useState<ManagedSupplier | null>(null);
+  // Arsipkan's confirm and Keluarkan dari Arsip's write — shared with the supplier page's header (features/suppliers).
+  const archive = useSupplierArchive();
 
   // Typed, then settled — a word is one request to the server, not one per key. Settled by the search box itself
   // (SettledSearch, #501): a word is one read, and a key draws the box alone, never this page.
   const term = q.trim();
-  const filtering =
-    (q.trim() !== "" ? 1 : 0) +
-    (warehouseId !== 0n ? 1 : 0) +
-    (channelType !== Marketplace.UNSPECIFIED ? 1 : 0) +
-    rangesOn(ranges);
+  // The archive has the search alone — its other filters are not drawn, so they never narrow it.
+  const typeOn = !archived && channelType !== Marketplace.UNSPECIFIED;
+  const warehouseOn = !archived && warehouseId !== 0n;
+  const rangesCount = archived ? 0 : rangesOn(ranges);
+  const filtering = (q.trim() !== "" ? 1 : 0) + (warehouseOn ? 1 : 0) + (typeOn ? 1 : 0) + rangesCount;
   // What the rows on screen were asked with, which is what "nothing matches" is about.
-  const narrowed = term !== "" || channelType !== Marketplace.UNSPECIFIED || warehouseId !== 0n || rangesOn(ranges) > 0;
+  const narrowed = term !== "" || typeOn || warehouseOn || rangesCount > 0;
 
   const teamId = current?.teamId;
 
@@ -118,10 +138,12 @@ export function SuppliersPage() {
   const query = useSuppliers({
     teamId,
     q: term,
-    channelType,
-    sort,
-    ranges: canManage ? ranges : undefined,
-    warehouseId: canManage ? warehouseId : undefined,
+    channelType: archived ? Marketplace.UNSPECIFIED : channelType,
+    sort: archived ? null : sort,
+    ranges: canManage && !archived ? ranges : undefined,
+    warehouseId: canManage && !archived ? warehouseId : undefined,
+    // The archive reads the archived ones; the live list sends no status, as it always has.
+    status: archived ? SupplierStatus.ARCHIVED : undefined,
     page,
     pageSize,
   });
@@ -183,25 +205,54 @@ export function SuppliersPage() {
   //   │ ─────────────────────── │
   //   │ 🗑 Hapus                 │
   //   └─────────────────────────┘
+  //
+  // ARSIP: a live row's risky end gains Arsipkan (red, before Hapus — Produk's), and it confirms; an archived row's menu is
+  // Keluarkan dari Arsip (no confirm — a toast) then Hapus:
+  //
+  //   live:  ✎ Ubah · ── · 🗃 Arsipkan · 🗑 Hapus          archived:  ↺ Keluarkan dari Arsip · ── · 🗑 Hapus
   function menuItems(supplier: ManagedSupplier): RowMenuItem[] {
-    if (!mayWrite) return [];
+    if (!mayWrite || teamId === undefined) return [];
+
+    const remove: RowMenuItem = {
+      id: "delete",
+      label: t("suppliers.delete"),
+      icon: Trash2,
+      testId: `delete-supplier-${supplier.id}`,
+      danger: true,
+      onSelect: () => setDeleting(supplier),
+    };
+
+    if (archived) {
+      return [
+        {
+          id: "unarchive",
+          label: t("suppliers.archive.unarchiveAction"),
+          icon: RotateCcw,
+          testId: `unarchive-supplier-${supplier.id}`,
+          onSelect: () => void archive.unarchive(supplier, teamId),
+        },
+        remove,
+      ];
+    }
 
     return [
       { id: "edit", label: t("suppliers.editAction"), icon: Pencil, testId: `edit-supplier-${supplier.id}`, onSelect: () => setEditing(supplier) },
       {
-        id: "delete",
-        label: t("suppliers.delete"),
-        icon: Trash2,
-        testId: `delete-supplier-${supplier.id}`,
+        id: "archive",
+        label: t("suppliers.archive.action"),
+        icon: Archive,
+        testId: `archive-supplier-${supplier.id}`,
         danger: true,
-        onSelect: () => setDeleting(supplier),
+        onSelect: () => archive.askArchive(supplier, teamId),
       },
+      remove,
     ];
   }
 
   const menuTitle = (supplier: ManagedSupplier) => t("suppliers.rowMenuTitle", { name: supplier.name });
 
   const open = (supplier: ManagedSupplier) => navigate(`/inventories/suppliers/${supplier.id}`);
+  const openArchive = () => navigate(SUPPLIERS_ARCHIVE_PATH);
 
   // Every filter back to its start — the strip's Clear and a no-match hint's, one function.
   const clearFilters = () =>
@@ -225,6 +276,9 @@ export function SuppliersPage() {
             </Button>}
           testId="suppliers-none-match"
         />
+      ) : archived ? (
+        // Nothing archived — nothing to do here, so no action.
+        <EmptyHint icon={Archive} title={t("suppliers.archive.empty")} testId="suppliers-archive-empty" />
       ) : (
         <EmptyHint
           icon={Factory}
@@ -293,14 +347,19 @@ export function SuppliersPage() {
           <Table.Row>
             {/* THE SORT IS IN THE HEADING (`a-table-sorts-from-its-headings`) — the one the contract can order by, A to
                 Z first. Its stores and contact would mean nothing in order. */}
-            <SortableHeader
-              column="name"
-              label={t("suppliers.table.supplier")}
-              sort={sort}
-              onSortChange={sortBy}
-              firstDir="asc"
-              testId="supplier-sort-name"
-            />
+            {archived ? (
+              // The archive is not sorted — the newest archived first, as the server answers (picture 32).
+              <Table.ColumnHeader>{t("suppliers.table.supplier")}</Table.ColumnHeader>
+            ) : (
+              <SortableHeader
+                column="name"
+                label={t("suppliers.table.supplier")}
+                sort={sort}
+                onSortChange={sortBy}
+                firstDir="asc"
+                testId="supplier-sort-name"
+              />
+            )}
             {/* The contact right of the supplier (owner: *"kontak di kanan pemasok"*, `the-contact-sits-right-of-the-supplier`)
                 — who to call, read with the name, before its stores and figures. */}
             <Table.ColumnHeader>{t("suppliers.table.contact")}</Table.ColumnHeader>
@@ -347,20 +406,53 @@ export function SuppliersPage() {
 
   return (
     // The page arrives — a fade and a short rise (`motion-is-small-quick-and-shared`).
-    <Stack gap="section" animationStyle="enter" data-testid="suppliers-page">
+    <Stack gap="section" animationStyle="enter" data-testid={archived ? "suppliers-archive-page" : "suppliers-page"}>
+      {/* The archive's way back, above its title — as Produk's archive has it. */}
+      {archived && (
+        <Button size="xs" variant="ghost" alignSelf="flex-start" data-testid="suppliers-archive-back" onClick={() => navigate("/inventories/suppliers")}>
+          <Icon as={ArrowLeft} boxSize="4" />
+          {t("supplierChannel.detail.back")}
+        </Button>
+      )}
+
       <Flex align="start" gap="card" wrap={isMobile ? "nowrap" : "wrap"}>
         {/* The title block takes a basis, so New Supplier wraps under it rather than squeezing it — on a desktop. On a
             phone New Supplier is its ＋ alone, on the title's row (a-phone-header-action-is-an-icon). */}
         <Stack gap="1" flex="1 1 16rem" minW="0">
           <HStack gap="card" wrap="wrap">
-            <Heading size="md">{t("suppliers.title")}</Heading>
+            <Heading size="md">{archived ? t("suppliers.archive.title") : t("suppliers.title")}</Heading>
             <Badge colorPalette="brand">{current.teamName || `Team #${current.teamId}`}</Badge>
           </HStack>
           <Text color="fg.muted" fontSize="sm">
-            {t("suppliers.lead")}
+            {archived ? t("suppliers.archive.lead") : t("suppliers.lead")}
           </Text>
         </Stack>
-        {mayWrite && <SupplierFormDialog compact={isMobile} />}
+        {/* Arsip, then Tambah Pemasok — Produk's header: labelled on a desktop, their icons alone on a phone. Arsip is a
+            read, for every role of a selling team; the archive has no action of its own. */}
+        {!archived && (
+          <HStack gap="1.5" flexShrink={0}>
+            {canManage &&
+              (isMobile ? (
+                <IconButton
+                  size="sm"
+                  variant="outline"
+                  colorPalette="gray"
+                  aria-label={t("suppliers.archive.open")}
+                  title={t("suppliers.archive.open")}
+                  data-testid="open-archived-suppliers"
+                  onClick={openArchive}
+                >
+                  <Icon as={Archive} boxSize="4" />
+                </IconButton>
+              ) : (
+                <Button size="xs" variant="outline" data-testid="open-archived-suppliers" onClick={openArchive}>
+                  <Icon as={Archive} boxSize="4" />
+                  {t("suppliers.archive.open")}
+                </Button>
+              ))}
+            {mayWrite && <SupplierFormDialog compact={isMobile} />}
+          </HStack>
+        )}
       </Flex>
 
       {!canManage && (
@@ -387,24 +479,28 @@ export function SuppliersPage() {
         {/* THE WAREHOUSE, FIRST AFTER THE SEARCH — where Discover's sits, left of its team (owner: *"di suppliers juga
             sama"*, `the-warehouse-filters-before-the-team`); this list has no team picker, since it is one team's. A
             selling team's only. A pick is a new question, so it starts again at page one. */}
-        {canManage && <SupplierWarehouseFilter value={warehouseId} onChange={(id) => refilter(() => setWarehouseId(id))} />}
+        {canManage && !archived && (
+          <SupplierWarehouseFilter value={warehouseId} onChange={(id) => refilter(() => setWarehouseId(id))} />
+        )}
 
         {/* "Which of ours sell on Shopee?" — seven types, static, a plain list. Empty = any type; its × clears it
             (every-filter-clears-from-its-own-x). */}
-        <FilterField w="15rem" testId="suppliers-type-filter">
-          <MarketplaceSelect
-            clearable
-            value={channelType}
-            placeholder={t("suppliers.typeAll")}
-            onChange={(m) => refilter(() => setChannelType(m))}
-          />
-        </FilterField>
+        {!archived && (
+          <FilterField w="15rem" testId="suppliers-type-filter">
+            <MarketplaceSelect
+              clearable
+              value={channelType}
+              placeholder={t("suppliers.typeAll")}
+              onChange={(m) => refilter(() => setChannelType(m))}
+            />
+          </FilterField>
+        )}
 
         {/* Terjual and Siap as range pills, a panel each (`the-figure-filters-are-two-panels`) — a selling team's only: a
             warehouse team has no figures to narrow by. On a phone each stands in the sheet as a label over its pills. */}
-        {canManage && <SupplierRangeFilters value={ranges} onChange={(next) => refilter(() => setRanges(next))} />}
+        {canManage && !archived && <SupplierRangeFilters value={ranges} onChange={(next) => refilter(() => setRanges(next))} />}
 
-        {isMobile && (
+        {isMobile && !archived && (
           <FilterField testId="suppliers-sort-field">
             <SupplierSortSelect value={sort} onChange={sortBy} />
           </FilterField>
@@ -456,6 +552,9 @@ export function SuppliersPage() {
           onConfirm={() => remove(deleting)}
         />
       )}
+
+      {/* ARSIPKAN confirms (no team named — the team's own list); Keluarkan dari Arsip does not. Opened from a row's menu. */}
+      {archive.dialog}
 
       {/* One edit dialog, driven by the row's Edit action. Keyed so it re-initialises per supplier. */}
       {editing && (

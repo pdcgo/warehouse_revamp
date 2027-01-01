@@ -11,7 +11,7 @@ import { heldHere, warehouseProductSearchScenario } from "../../../.storybook/wa
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { userEvent } from "../../lib/userEventStory";
 import { nextFrame } from "../chrome/rowMenuStory";
-import { fillIn } from "../inputs/fillInStory";
+import { searchFor } from "../pickers/serverSearchStory";
 import { ProductSelect, type PickedProduct, description } from "./ProductSelect";
 
 const meta = {
@@ -34,18 +34,20 @@ export const CrossTeamDiscovery: Story = { args: { scope: "all" } };
 
 export const Disabled: Story = { args: { disabled: true } };
 
-// ONE LETTER IS A SEARCH (a-product-picker-needs-no-two-letters) — no two-letter minimum: "k" finds Kopi. (With NOTHING
-// typed it lists the first page — below.)
+// ONE LETTER IS A SEARCH (a-product-picker-needs-no-two-letters) — no two-letter minimum: "o" narrows the list to Kopi
+// alone. (With NOTHING typed it lists the first page — below.) The letter is one the first page does not hold all through:
+// team 11's two products both hold a "k" (SKU-…), so the answer to "k" read the same as the first page — the story could
+// not tell the search had run, and read "No products found" while the answer was on its way.
 export const OneLetterSearches: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const input = canvas.getByRole("combobox");
 
     await userEvent.click(input);
-    await userEvent.type(input, "k");
+    await searchFor(input, "o");
 
-    const option = await screen.findByTestId(`product-select-option-${products[0]!.productCode}`);
-    await waitFor(() => expect(option).toBeVisible());
+    await expect(screen.getAllByRole("option")).toHaveLength(1);
+    await waitFor(() => expect(screen.getByTestId(`product-select-option-${products[0]!.productCode}`)).toBeVisible());
     await expect(screen.queryByTestId("product-select-none")).toBeNull();
   },
 };
@@ -54,16 +56,15 @@ export const SearchesByNameOrProductCode: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const input = canvas.getByRole("combobox");
+    const option = () => screen.getByTestId(`product-select-option-${products[0]!.productCode}`);
 
     await userEvent.click(input);
-    await userEvent.type(input, "kopi");
-
-    const option = await screen.findByTestId(`product-select-option-${products[0]!.productCode}`);
-    await waitFor(() => expect(option).toBeVisible());
+    await searchFor(input, "kopi");
+    await waitFor(() => expect(option()).toBeVisible());
 
     // Each option reads "sku" over "name", so two similarly-named variants stay distinguishable.
-    await expect(option).toHaveTextContent(products[0]!.productCode);
-    await expect(option).toHaveTextContent(products[0]!.name);
+    await expect(option()).toHaveTextContent(products[0]!.productCode);
+    await expect(option()).toHaveTextContent(products[0]!.name);
   },
 };
 
@@ -88,10 +89,9 @@ export const AllScopeFindsOtherTeamsProducts: Story = {
     const input = canvas.getByRole("combobox");
 
     await userEvent.click(input);
-    await userEvent.type(input, "gula");
+    await searchFor(input, "gula");
 
-    const option = await screen.findByTestId(`product-select-option-${products[2]!.productCode}`);
-    await waitFor(() => expect(option).toBeVisible());
+    await waitFor(() => expect(screen.getByTestId(`product-select-option-${products[2]!.productCode}`)).toBeVisible());
   },
 };
 
@@ -103,13 +103,13 @@ export const EmitsTheSnapshotNotJustAnId: Story = {
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
     const input = canvas.getByRole("combobox");
+    const option = () => screen.getByTestId(`product-select-option-${products[1]!.productCode}`);
 
     await userEvent.click(input);
-    await userEvent.type(input, "teh");
+    await searchFor(input, "teh");
 
-    const option = await screen.findByTestId(`product-select-option-${products[1]!.productCode}`);
-    await waitFor(() => expect(option).toBeVisible());
-    await userEvent.click(option);
+    await waitFor(() => expect(option()).toBeVisible());
+    await userEvent.click(option());
 
     await expect(args.onChange).toHaveBeenCalledWith({
       id: products[1]!.id,
@@ -135,13 +135,13 @@ export const Interactive: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const input = canvas.getByRole("combobox");
+    const option = () => screen.getByTestId(`product-select-option-${products[0]!.productCode}`);
 
     await userEvent.click(input);
-    await userEvent.type(input, "kopi");
+    await searchFor(input, "kopi");
 
-    const option = await screen.findByTestId(`product-select-option-${products[0]!.productCode}`);
-    await waitFor(() => expect(option).toBeVisible());
-    await userEvent.click(option);
+    await waitFor(() => expect(option()).toBeVisible());
+    await userEvent.click(option());
 
     await waitFor(() => expect(canvas.getByTestId("picked")).toHaveTextContent(products[0]!.name));
 
@@ -175,13 +175,13 @@ export const TheClearEmptiesIt: Story = {
     const canvas = within(canvasElement);
     const input = canvas.getByRole("combobox");
     const clear = canvas.getByTestId("product-select-clear");
+    const option = () => screen.getByTestId(`product-select-option-${products[0]!.productCode}`);
     await expect(clear).not.toBeVisible();
 
     await userEvent.click(input);
-    await userEvent.type(input, "kopi", { delay: 20 });
-    const option = await screen.findByTestId(`product-select-option-${products[0]!.productCode}`);
-    await waitFor(() => expect(option).toBeVisible());
-    await userEvent.click(option);
+    await searchFor(input, "kopi");
+    await waitFor(() => expect(option()).toBeVisible());
+    await userEvent.click(option());
     await waitFor(() => expect(canvas.getByTestId("picked")).toHaveTextContent(products[0]!.name));
     await waitFor(() => expect(clear).toBeVisible());
 
@@ -217,11 +217,11 @@ export const InsideADialog: Story = {
 
     const input = within(dialog).getByRole("combobox");
     await userEvent.click(input);
-    await userEvent.type(input, "kopi", { delay: 20 });
     // The option is INSIDE the dialog, not portalled out of it.
-    const option = await within(dialog).findByTestId(`product-select-option-${products[0]!.productCode}`);
-    await waitFor(() => expect(option).toBeVisible());
-    await userEvent.click(option);
+    await searchFor(input, "kopi", () => within(dialog).getAllByRole("option"));
+    const option = () => within(dialog).getByTestId(`product-select-option-${products[0]!.productCode}`);
+    await waitFor(() => expect(option()).toBeVisible());
+    await userEvent.click(option());
     await waitFor(() => expect(args.onChange).toHaveBeenCalled());
   },
 };
@@ -243,10 +243,10 @@ export const AReopenedPickerShowsTheList: Story = {
     await waitFor(() => expect(screen.getAllByRole("option").length).toBeGreaterThan(1), { timeout: 4000 });
     const browsed = screen.getAllByRole("option").length;
 
-    await userEvent.type(input, "kopi", { delay: 30 });
-    const option = await screen.findByTestId(`product-select-option-${products[0]!.productCode}`);
-    await waitFor(() => expect(option).toBeVisible());
-    await userEvent.click(option);
+    await searchFor(input, "kopi");
+    const option = () => screen.getByTestId(`product-select-option-${products[0]!.productCode}`);
+    await waitFor(() => expect(option()).toBeVisible());
+    await userEvent.click(option());
     await waitFor(() => expect(input).toHaveValue(`${products[0]!.productCode} — ${products[0]!.name}`));
 
     await userEvent.click(input);
@@ -269,12 +269,12 @@ export const WarehouseScope: Story = {
     const input = canvas.getByRole("combobox");
 
     await userEvent.click(input);
-    await userEvent.type(input, "gula", { delay: 20 });
+    await searchFor(input, "gula");
 
     // Each option names its OWNER — a warehouse holds several teams' goods, and two teams' same-named products are two.
-    const option = await screen.findByTestId(`product-select-option-${products[2]!.productCode}`);
-    await waitFor(() => expect(option).toBeVisible());
-    await expect(option).toHaveTextContent("Gula Pasir 1kg · Toko Kenanga");
+    const option = () => screen.getByTestId(`product-select-option-${products[2]!.productCode}`);
+    await waitFor(() => expect(option()).toBeVisible());
+    await expect(option()).toHaveTextContent("Gula Pasir 1kg · Toko Kenanga");
   },
 };
 
@@ -325,12 +325,11 @@ export const WarehouseScopeNeverOffersWhatWasNeverHere: Story = {
     const input = canvas.getByRole("combobox");
 
     await userEvent.click(input);
-    await userEvent.type(input, "gula", { delay: 20 });
+    await searchFor(input, "gula");
 
-    // The held one arrives — so the answer is in — and it is the only one.
-    const option = await screen.findByTestId(`product-select-option-${products[2]!.productCode}`);
-    await waitFor(() => expect(option).toBeVisible());
-    await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(1));
+    // The answer is in — every option names the word — and the held one is the only one.
+    await expect(screen.getAllByRole("option")).toHaveLength(1);
+    await waitFor(() => expect(screen.getByTestId(`product-select-option-${products[2]!.productCode}`)).toBeVisible());
     await expect(screen.queryByTestId("product-select-option-SL-03-ANG-005")).toBeNull();
     await expect(screen.queryByTestId("product-select-option-SL-03-ANG-006")).toBeNull();
   },
@@ -345,12 +344,11 @@ export const WarehouseScopeFindsWhatIsHeldAtZero: Story = {
     const input = canvas.getByRole("combobox");
 
     await userEvent.click(input);
-    await userEvent.type(input, "karton", { delay: 20 });
+    await searchFor(input, "karton");
 
-    const minyak = await screen.findByTestId("product-select-option-SL-03-ANG-002");
-    await waitFor(() => expect(minyak).toBeVisible());
-    await expect(screen.getByTestId("product-select-option-SL-03-ANG-004")).toBeVisible();
-    await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(2));
+    await expect(screen.getAllByRole("option")).toHaveLength(2);
+    await waitFor(() => expect(screen.getByTestId("product-select-option-SL-03-ANG-002")).toBeVisible());
+    await waitFor(() => expect(screen.getByTestId("product-select-option-SL-03-ANG-004")).toBeVisible());
     // Gula Merah's carton is in the catalogue, never here.
     await expect(screen.queryByTestId("product-select-option-SL-03-ANG-006")).toBeNull();
   },
@@ -366,10 +364,9 @@ export const WarehouseScopeOffersAnArchivedProductHeldHere: Story = {
     const input = canvas.getByRole("combobox");
 
     await userEvent.click(input);
-    await userEvent.type(input, "minyak goreng sawit 2l", { delay: 20 });
+    await searchFor(input, "minyak goreng sawit 2l");
 
-    const old = await screen.findByTestId("product-select-option-SL-03-ANG-001-L");
-    await waitFor(() => expect(old).toBeVisible());
+    await waitFor(() => expect(screen.getByTestId("product-select-option-SL-03-ANG-001-L")).toBeVisible());
     await expect(screen.getByTestId("product-select-archived-SL-03-ANG-001-L")).toHaveTextContent("Archived");
     await expect(screen.queryByTestId("product-select-archived-SL-03-ANG-001")).toBeNull();
   },
@@ -385,12 +382,12 @@ export const AnOptionShowsItsPicture: Story = {
     const input = canvas.getByRole("combobox");
 
     await userEvent.click(input);
-    await userEvent.type(input, "beras", { delay: 20 });
+    await searchFor(input, "beras");
 
-    const option = await screen.findByTestId(`product-select-option-${products[3]!.productCode}`);
-    await waitFor(() => expect(option).toBeVisible());
+    const option = () => screen.getByTestId(`product-select-option-${products[3]!.productCode}`);
+    await waitFor(() => expect(option()).toBeVisible());
     await waitFor(() =>
-      expect(within(option).getByTestId(`product-select-image-${products[3]!.productCode}`)).toHaveAttribute(
+      expect(within(option()).getByTestId(`product-select-image-${products[3]!.productCode}`)).toHaveAttribute(
         "src",
         expect.stringMatching(/^data:image/),
       ),
@@ -406,11 +403,11 @@ export const WarehouseScopeEmitsTheSnapshot: Story = {
     const input = canvas.getByRole("combobox");
 
     await userEvent.click(input);
-    await userEvent.type(input, "beras", { delay: 20 });
+    await searchFor(input, "beras");
 
-    const option = await screen.findByTestId(`product-select-option-${products[3]!.productCode}`);
-    await waitFor(() => expect(option).toBeVisible());
-    await userEvent.click(option);
+    const option = () => screen.getByTestId(`product-select-option-${products[3]!.productCode}`);
+    await waitFor(() => expect(option()).toBeVisible());
+    await userEvent.click(option());
 
     await expect(args.onChange).toHaveBeenCalledWith({
       id: products[3]!.id,
@@ -454,10 +451,12 @@ export const OnAPhoneADrawer: Story = {
     await waitFor(() => expect(sheet).toBeVisible());
     await expect(sheet).toHaveTextContent("Product");
     const wanted = products[0]!;
-    await fillIn(within(sheet).getByTestId("product-select-search"), wanted.productCode);
-    const option = await within(sheet).findByTestId(`product-select-option-${wanted.productCode}`, {}, { timeout: 4000 });
-    await expect(option).toHaveTextContent(wanted.name);
-    await userEvent.click(option);
+    // The drawer's rows are buttons, read afresh: its search's answer draws them again (a spinner in between).
+    const rows = () => within(sheet).getAllByTestId(/^product-select-option-/);
+    const option = () => within(sheet).getByTestId(`product-select-option-${wanted.productCode}`);
+    await searchFor(within(sheet).getByTestId("product-select-search"), wanted.productCode, rows);
+    await waitFor(() => expect(option()).toHaveTextContent(wanted.name));
+    await userEvent.click(option());
 
     await expect(args.onChange).toHaveBeenCalledWith({ id: wanted.id, productCode: wanted.productCode, name: wanted.name });
     await nextFrame();

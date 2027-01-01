@@ -469,10 +469,16 @@ test.describe("custom shipments — a sample, Gudang bayar", () => {
     await expect(line).toHaveAttribute("data-need", String(SENT));
     await expect(line).toHaveAttribute("data-have", "0");
     for (let n = 0; n < SENT; n += 1) {
-      await wh.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-      await wh.keyboard.type(g.productCode);
-      await wh.keyboard.press("Enter");
-      await expect(line).toHaveAttribute("data-have", String(n + 1));
+      // A scan is a burst under 100 ms a key (useScannerEvents' SCAN_GAP_MS): a loaded machine can break one (the
+      // 12-31 gate full run: Scanned stayed 0), so a unit the count did not take is scanned again — as shared/order_ground.ts
+      // walks it (one past the need is refused and counts nothing).
+      await expect(async () => {
+        if ((await line.getAttribute("data-have")) === String(n + 1)) return;
+        await wh.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+        await wh.keyboard.type(g.productCode);
+        await wh.keyboard.press("Enter");
+        await expect(line).toHaveAttribute("data-have", String(n + 1), { timeout: 2_000 });
+      }).toPass({ timeout: 20_000 });
     }
     await expect(line).toHaveAttribute("data-exact", "true");
     await expect(pickRow).toHaveAttribute("data-fulfilled", "true");

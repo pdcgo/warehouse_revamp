@@ -6,7 +6,9 @@ import { asAdminTeam, asPlatformOnly, asRole } from "../../../.storybook/session
 import { addBatchForStory } from "../../../.storybook/batchStub";
 import { emptyBatchForStory, seedCorrectionForStory } from "../../../.storybook/batchPriceStub";
 import { batchPriceScenario } from "../../../.storybook/batchPriceScenario";
+import { layerHasTheFocus } from "../../components/chrome/layerStory";
 import { toastSays } from "../../components/feedback/toastStory";
+import { fillIn } from "../../components/inputs/fillInStory";
 import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
 import { userEvent } from "../../lib/userEventStory";
 import { BatchDetailPage } from "../../pages/batch-detail";
@@ -475,9 +477,18 @@ export const OnAPhoneTheFormIsASheet: Story = {
     await expect(section.getByTestId("pd-batch-correct-7001")).toBeVisible();
 
     const form = await openForm(section, 7001n);
-    await expect(screen.getByTestId("correct-price-sheet")).toBeVisible();
-    await typePrice(form, "44500");
-    await userEvent.type(form.getByTestId("correct-price-reason"), "Di nota Rp 44.500");
+    const sheet = screen.getByTestId("correct-price-sheet");
+    await expect(sheet).toBeVisible();
+    // The sheet's focus trap moves the focus to Cancel (its initialFocusEl) a frame after it opens, wherever the focus
+    // is: typed before that frame, the price or the reason lost its keys to Cancel (#588, the late-frame probe). So the
+    // focus is in first, then each field takes its text in one go and is read back.
+    await layerHasTheFocus(sheet);
+    const price = form.getByTestId("correct-price-new");
+    await fillIn(price, "44500");
+    await waitFor(() => expect(price).toHaveValue("44.500"));
+    const reason = form.getByTestId("correct-price-reason");
+    await fillIn(reason, "Di nota Rp 44.500");
+    await waitFor(() => expect(reason).toHaveValue("Di nota Rp 44.500"));
     await expect(form.getByTestId("correct-price-effect-delta")).toHaveTextContent("−Rp 36.000");
 
     const cancel = screen.getByTestId("correct-price-cancel").getBoundingClientRect();

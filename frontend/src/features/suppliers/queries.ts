@@ -3,7 +3,8 @@ import { supplierChannelClient, supplierClient } from "../../api/clients";
 import { key, listQuery, referenceQuery } from "../../api/queryClient";
 import type { SortState } from "../../components/chrome/SortableHeader";
 import { CommonSortType } from "../../gen/warehouse/common/v1/list_pb";
-import { SupplierListScope, SupplierRowSort } from "../../gen/warehouse/supplier/v1/supplier_pb";
+import { SupplierListScope, SupplierRowSort, SupplierStatus } from "../../gen/warehouse/supplier/v1/supplier_pb";
+import { SupplierChannelStatus } from "../../gen/warehouse/supplier/v1/supplier_channel_pb";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
 import {
   type ChannelFields,
@@ -63,6 +64,11 @@ export function useSuppliers(args: {
    * (`the-warehouse-filter-narrows-only-the-rows`). `0n` / absent = any warehouse.
    */
   warehouseId?: bigint;
+  /**
+   * The archive (a-supplier-and-its-store-can-be-archived): `ARCHIVED` is the *Arsip Pemasok* page; unset (or
+   * `UNSPECIFIED`) is the live list — nothing is sent, so the request is the one every picker already sends.
+   */
+  status?: SupplierStatus;
   page: number;
   pageSize: number;
 }) {
@@ -71,6 +77,9 @@ export function useSuppliers(args: {
   const sort = args.sort ?? null;
   const ranges = args.ranges ?? NO_FIGURE_RANGES;
   const warehouseId = args.warehouseId ?? 0n;
+  // Only an asked-for status rides along — the live list's key and request stay exactly what they were.
+  const status = args.status ?? SupplierStatus.UNSPECIFIED;
+  const statusPart = status === SupplierStatus.UNSPECIFIED ? {} : { status };
 
   return useQuery({
     // A search, a filter, a sort and a page refine the same question, so the previous rows stay up while it runs
@@ -83,6 +92,7 @@ export function useSuppliers(args: {
       sold: ranges.sold,
       ready: ranges.ready,
       warehouse: warehouseId.toString(),
+      ...statusPart,
       page,
       pageSize,
     }),
@@ -97,6 +107,7 @@ export function useSuppliers(args: {
           sold: figureBand("sold", ranges.sold),
           ready: figureBand("ready", ranges.ready),
           warehouseId,
+          ...statusPart,
         },
         sort: sort
           ? {
@@ -254,11 +265,18 @@ export function useSupplierChannelPage(args: {
   channelType: Marketplace;
   /** The page's Gudang terkait chip — only the stores whose goods were received there; 0n = every warehouse. */
   warehouseId?: bigint;
+  /**
+   * `ARCHIVED` is the Toko tab's fold *Toko pemasok di arsip (n)* (a-supplier-and-its-store-can-be-archived); unset is
+   * the live stores — nothing is sent, as every store picker sends nothing.
+   */
+  status?: SupplierChannelStatus;
   page: number;
   pageSize: number;
 }) {
   const { teamId, supplierId, q, channelType, page, pageSize } = args;
   const warehouseId = args.warehouseId ?? 0n;
+  const status = args.status ?? SupplierChannelStatus.UNSPECIFIED;
+  const statusPart = status === SupplierChannelStatus.UNSPECIFIED ? {} : { status };
 
   return useQuery({
     // A search, a type and a page refine the same question (HARD RULE 10) — the browser keeps the rows up
@@ -270,6 +288,7 @@ export function useSupplierChannelPage(args: {
       q,
       channelType,
       warehouseId: warehouseId.toString(),
+      ...statusPart,
       page,
       pageSize,
     }),
@@ -277,7 +296,7 @@ export function useSupplierChannelPage(args: {
     queryFn: async () => {
       const res = await supplierChannelClient.supplierChannelList({
         teamId: teamId!,
-        filter: { supplierId, q, channelType, warehouseId },
+        filter: { supplierId, q, channelType, warehouseId, ...statusPart },
         dataRequest: supplierChannelRowData(),
         page: { page, limit: pageSize },
       });
@@ -385,6 +404,54 @@ export function useDeleteSupplierChannel() {
   return useMutation({
     mutationFn: (vars: { teamId: bigint; channelId: bigint }) =>
       supplierChannelClient.supplierChannelDelete(vars),
+    onSuccess: () => invalidate(),
+  });
+}
+
+// ── The archive (a-supplier-and-its-store-can-be-archived) ─────────────────────────────────────────
+//
+// Four writes, each scoped by `teamId` = the team that KEEPS the supplier — the selling team's own pages pass their own
+// team; the admin team's page (the-admin-team-manages-every-teams-suppliers) passes the supplier's team, never its own,
+// and the server lets its two roles through on a selling team's scope only. They invalidate as the deletes do: the whole
+// `suppliers` prefix — the live list, the archive, the page, its Toko tab and its fold, and every picker (an archived
+// supplier or store leaves them all; useSupplierOptions and the restock popup's reads sit under the same prefix).
+
+/** *Arsipkan* — out of the live list, Discover and every picker, with its stores; under *Arsip Pemasok*. */
+export function useArchiveSupplier() {
+  const invalidate = useInvalidateSuppliers();
+
+  return useMutation({
+    mutationFn: (vars: { teamId: bigint; supplierId: bigint }) => supplierClient.supplierArchive(vars),
+    onSuccess: () => invalidate(),
+  });
+}
+
+/** *Keluarkan dari Arsip* — back in the lists with exactly the stores that were live. A live one answers NotFound. */
+export function useUnarchiveSupplier() {
+  const invalidate = useInvalidateSuppliers();
+
+  return useMutation({
+    mutationFn: (vars: { teamId: bigint; supplierId: bigint }) => supplierClient.supplierUnarchive(vars),
+    onSuccess: () => invalidate(),
+  });
+}
+
+/** A store's *Arsipkan* — out of the store pickers and the Toko tab's live list, into its fold. */
+export function useArchiveSupplierChannel() {
+  const invalidate = useInvalidateSuppliers();
+
+  return useMutation({
+    mutationFn: (vars: { teamId: bigint; channelId: bigint }) => supplierChannelClient.supplierChannelArchive(vars),
+    onSuccess: () => invalidate(),
+  });
+}
+
+/** A store's *Keluarkan dari Arsip* — back among the live stores. A live one answers NotFound. */
+export function useUnarchiveSupplierChannel() {
+  const invalidate = useInvalidateSuppliers();
+
+  return useMutation({
+    mutationFn: (vars: { teamId: bigint; channelId: bigint }) => supplierChannelClient.supplierChannelUnarchive(vars),
     onSuccess: () => invalidate(),
   });
 }

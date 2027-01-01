@@ -1,23 +1,27 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
-import { Button, Flex, Heading, Icon, Stack, Tabs, Text } from "@chakra-ui/react";
-import { ArrowLeft } from "lucide-react";
+import { Heading, Stack, Tabs, Text } from "@chakra-ui/react";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { rpcError } from "../../api/clients";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { canWrite, useTeam } from "../../features/team/TeamContext";
 import { useSupplier, useSupplierChannels } from "../../features/suppliers/queries";
-import { ChannelsPanel } from "./components/ChannelsPanel";
+import { SupplierStoresPanel } from "../../features/suppliers/SupplierStores";
 import { ProductBrowser } from "../../features/suppliers/ProductBrowser";
 import { SupplierStatistics } from "../../features/suppliers/SupplierStatistics";
-import { useIsMobile } from "../../layouts/shell";
 import { usePageTitle } from "../../layouts/PageTitleProvider";
 import { SupplierMeta } from "../../features/suppliers/SupplierMeta";
-import { SupplierHeaderActions } from "./components/SupplierHeaderActions";
+import { SupplierBackButton, SupplierPageHeader } from "../../features/suppliers/SupplierPageHeader";
+import { SupplierFormDialog } from "../../features/suppliers/SupplierFormDialog";
 import { RelatedWarehouses } from "../../features/suppliers/RelatedWarehouses";
 import { useSupplierWarehouses } from "../../features/suppliers/goods";
 import { idCodec, useUrlState } from "../../lib/urlState";
 import { canManageSuppliers } from "../../lib/roles";
+
+// My Supplier and its archive (the-archive-is-a-page-of-its-own) — where Back and a delete land.
+export const MY_SUPPLIERS_PATH = "/inventories/suppliers";
+export const MY_SUPPLIERS_ARCHIVE_PATH = "/inventories/suppliers/archived";
 
 function parseSupplierId(raw: string | undefined): bigint {
   if (!raw) return 0n;
@@ -55,12 +59,17 @@ function parseSupplierId(raw: string | undefined): bigint {
 // teams), so this page does not assume the supplier is ours: the store actions are offered only when the current team
 // keeps it, and only to a role that writes suppliers (canManageSuppliers, #160) — another team's, reached by a typed
 // URL, reads like the discover detail, and so does ours for the CS.
+//
+// ARCHIVED (a-supplier-and-its-store-can-be-archived; #568's accepted pictures 27 and 30): SupplierDetail reads an
+// archived supplier too. Its page says so — a *Diarsipkan* badge by the name and a line under it — offers Keluarkan dari
+// Arsip · Hapus (no Ubah, no Arsipkan), and its Back returns to the archive; its Toko tab is unchanged. A live one's
+// header is Ubah · Arsipkan · Hapus. The header and the Toko tab are the shared parts (features/suppliers) the admin
+// team's page draws too; here every write is scoped by the current team, which is the team that keeps it.
 export function SupplierDetailPage() {
   const { supplierId } = useParams();
   const navigate = useNavigate();
   const { current } = useTeam();
   const { t } = useTranslation();
-  const isMobile = useIsMobile();
 
   const id = parseSupplierId(supplierId);
   const teamId = current?.teamId;
@@ -72,6 +81,7 @@ export function SupplierDetailPage() {
   // Two queries, not one. They failed independently before — a channel-list error did not blank the
   // supplier — and folding them together would let one request's failure hide the other's result.
   const supplierQuery = useSupplier({ teamId, supplierId: id });
+  const [editing, setEditing] = useState(false);
   const channelsQuery = useSupplierChannels({ teamId, supplierId: id });
   // Gudang terkait — where this supplier's goods were received, and what they did there (every team's).
   const warehouses = useSupplierWarehouses(current?.teamType === TeamType.WAREHOUSE ? undefined : teamId, id);
@@ -108,17 +118,14 @@ export function SupplierDetailPage() {
     supplier !== null &&
     supplier.teamId === current.teamId;
 
+  // Back to the list — or to the archive, for an archived supplier (the-archive-is-a-page-of-its-own).
   const back = (
-    <Button
-      size="xs"
-      variant="ghost"
-      alignSelf="flex-start"
-      data-testid="supplier-detail-back"
-      onClick={() => navigate("/inventories/suppliers")}
-    >
-      <Icon as={ArrowLeft} boxSize="4" />
-      {t("supplierChannel.detail.back")}
-    </Button>
+    <SupplierBackButton
+      archived={supplier?.archived ?? false}
+      listPath={MY_SUPPLIERS_PATH}
+      archivePath={MY_SUPPLIERS_ARCHIVE_PATH}
+      testId="supplier-detail-back"
+    />
   );
 
   if (!current || teamId === undefined) {
@@ -154,16 +161,18 @@ export function SupplierDetailPage() {
       {back}
 
       {/* THE NAME AND ITS ACTIONS — one row; on a phone it stays one row, the actions in ⋯ (`the-phone-header-is-one-row`).
-          Who the supplier is sits right under it, in words (`the-supplier-is-described-under-its-name`). */}
-      <Stack gap="1.5">
-        <Flex align="center" gap="card" wrap={isMobile ? "nowrap" : "wrap"}>
-          <Heading size="md" flex="1 1 16rem" minW="0" truncate={isMobile} data-testid="supplier-detail-name">
-            {supplier.name}
-          </Heading>
-          {canManage && <SupplierHeaderActions teamId={teamId} supplier={supplier} folded={isMobile} />}
-        </Flex>
+          Who the supplier is sits right under it, in words (`the-supplier-is-described-under-its-name`). An archived one
+          says so first. Hapus goes back to where the supplier was listed — the archive or the list. */}
+      <SupplierPageHeader
+        teamId={teamId}
+        supplier={supplier}
+        canManage={canManage}
+        onEdit={() => setEditing(true)}
+        onDeleted={(wasArchived) => navigate(wasArchived ? MY_SUPPLIERS_ARCHIVE_PATH : MY_SUPPLIERS_PATH)}
+      >
         <SupplierMeta supplier={supplier} />
-      </Stack>
+      </SupplierPageHeader>
+      {editing && <SupplierFormDialog supplier={supplier} open onOpenChange={(open) => !open && setEditing(false)} />}
 
       {/* GUDANG TERKAIT — the warehouses its restocks were received at, and the page's scope: a chip picked narrows every
           tab (`a-supplier-page-is-scoped-by-its-warehouses`). Over the tabs, since a tab cannot narrow the tabs beside it.
@@ -195,9 +204,10 @@ export function SupplierDetailPage() {
         </Tabs.List>
 
         <Tabs.Content value="channels" animationStyle="swap">
-          <ChannelsPanel
+          <SupplierStoresPanel
             teamId={teamId}
             supplierId={supplier.id}
+            supplierName={supplier.name}
             canManage={canManage}
             warehouseId={warehouseId}
             onClearWarehouse={showEveryWarehouse}

@@ -3,6 +3,8 @@ import { expect, screen, waitFor, within } from "storybook/test";
 
 import { expectedBalance } from "../../../../.storybook/financialAccountFixtures";
 import { FinancialAccountProvider } from "../../../gen/warehouse/financial_account/v1/financial_account_pb";
+import { pickOption } from "../../../components/chrome/layerStory";
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { userEvent } from "../../../lib/userEventStory";
 import { ACCOUNT_DETAIL_META, AtUnknown, BCA_GAJI, BCA_OPS, UNKNOWN, firstRow, loaded, rp } from "./kit";
 
@@ -24,6 +26,17 @@ async function openSetAccount(canvas: ReturnType<typeof within>) {
   await waitFor(() => expect(item).toBeVisible());
   await expect(item).toHaveTextContent("Set Account");
   await userEvent.click(item);
+}
+
+/**
+ * The account number in one go, read back. Its stories pick the provider first with `pickOption`, which returns once the
+ * shut list has handed the focus back to its trigger: picked with a bare click and typed key by key at once, the keys
+ * after that frame went to the provider ("7778" kept of 7778889990 — #588, the late-frame probe).
+ */
+async function giveNumber(digits: string) {
+  const number = screen.getByTestId("identify-number");
+  await fillIn(number, digits);
+  await waitFor(() => expect(number).toHaveValue(digits));
 }
 
 // a-shop-with-no-account-gets-an-unknown-one: the page says how it came to be, offers Set account in its menu
@@ -56,8 +69,8 @@ export const FillInTheUnknownAccount: Story = {
     await userEvent.click(provider);
     const bca = await screen.findByTestId("identify-provider-option-2");
     await waitFor(() => expect(bca).toBeVisible());
-    await userEvent.click(bca);
-    await userEvent.type(screen.getByTestId("identify-number"), "7778889990", { delay: 20 });
+    await pickOption(provider, bca);
+    await giveNumber("7778889990");
     await userEvent.type(screen.getByTestId("identify-name"), "BCA TikTok", { delay: 20 });
     await userEvent.click(screen.getByTestId("identify-save"));
 
@@ -84,10 +97,10 @@ export const FillInAsABankOutsideTheList: Story = {
     await waitFor(() => expect(other).toBeVisible());
     const banks = screen.getAllByTestId(/^identify-provider-option-/).map((o) => o.textContent?.trim());
     await expect(banks).toEqual(["BCA", "BNI", "Jago", "Other bank"]);
-    await userEvent.click(other);
+    await pickOption(provider, other);
 
     await expect(screen.getByTestId("identify-name")).toHaveAttribute("placeholder", "e.g. Mandiri TikTok");
-    await userEvent.type(screen.getByTestId("identify-number"), "1370000098", { delay: 20 });
+    await giveNumber("1370000098");
     await userEvent.type(screen.getByTestId("identify-name"), "Mandiri TikTok", { delay: 20 });
     await userEvent.click(screen.getByTestId("identify-save"));
 
@@ -110,8 +123,8 @@ export const FillingInARecordedNumberIsRefused: Story = {
     await userEvent.click(provider);
     const bca = await screen.findByTestId("identify-provider-option-2");
     await waitFor(() => expect(bca).toBeVisible());
-    await userEvent.click(bca);
-    await userEvent.type(screen.getByTestId("identify-number"), BCA_GAJI.accountNumber, { delay: 20 });
+    await pickOption(provider, bca);
+    await giveNumber(BCA_GAJI.accountNumber);
     await userEvent.type(screen.getByTestId("identify-name"), "BCA TikTok", { delay: 20 });
     await userEvent.click(screen.getByTestId("identify-save"));
 

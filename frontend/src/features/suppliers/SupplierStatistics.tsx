@@ -46,6 +46,16 @@ export interface SupplierStatisticsProps {
    * none, is every warehouse — their sum, the figures the tab read before.
    */
   warehouseId?: bigint;
+  /**
+   * The reads' scope — absent = the current team. The admin team's supplier page passes the team that KEEPS the supplier:
+   * the admin team's own id is refused on one supplier's reads (the-admin-team-manages-every-teams-suppliers, *the server*).
+   */
+  teamId?: bigint;
+  /**
+   * The tab's Export may be offered (default yes). The admin team's supplier page passes false when the CURRENT team is
+   * the admin team: SupplierFigureExport stores a file, so the server refuses it to the admin team.
+   */
+  exportable?: boolean;
 }
 
 type StatisticsView = "time" | "product";
@@ -71,7 +81,7 @@ type StatisticsView = "time" | "product";
 //
 // UNDER A WAREHOUSE CHIP the page hands in (the-supplier-reports-carry-the-warehouse) every read carries it: a restock
 // counts at the warehouse it was received at, a sale at the warehouse it was taken from, at the same line prices.
-export function SupplierStatistics({ supplierId, warehouseId = 0n }: SupplierStatisticsProps) {
+export function SupplierStatistics({ supplierId, warehouseId = 0n, teamId: scopeTeamId, exportable = true }: SupplierStatisticsProps) {
   const isMobile = useIsMobile();
   const { current } = useTeam();
   const { t } = useTranslation();
@@ -123,7 +133,7 @@ export function SupplierStatistics({ supplierId, warehouseId = 0n }: SupplierSta
   const tooLong = span > MAX_PERIOD_DAYS;
   const valid = from !== "" && to !== "" && from <= to && !tooLong;
 
-  const teamId = current?.teamId;
+  const teamId = scopeTeamId ?? current?.teamId;
 
   // The headline is read on BOTH views — the whole window, whichever way it is cut — and keyed without either page.
   const headline = useSupplierHeadline({ teamId, supplierId, from, to, valid, restockTeamId, warehouseId });
@@ -156,7 +166,7 @@ export function SupplierStatistics({ supplierId, warehouseId = 0n }: SupplierSta
   // Produk — over the same window and team, every page. It stores a file, so a monitored team's reader has no Export.
   const writable = useCanWrite();
   const exporter = useStatisticsExport(teamId);
-  const exportButton = writable ? (
+  const exportButton = writable && exportable ? (
     <SupplierTabExport
       testId="statistics-export"
       disabled={!valid}

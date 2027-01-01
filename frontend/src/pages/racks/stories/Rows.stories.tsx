@@ -5,8 +5,10 @@ import { rackRow } from "../../../../.storybook/rackStub";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { userEvent } from "../../../lib/userEventStory";
-import { RACKS_META, typeInto } from "./kit";
+import { RACKS_META } from "./kit";
 import { dialogGivesTheFocusBack, openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { layerHasTheFocus } from "../../../components/chrome/layerStory";
+import { fillIn } from "../../../components/inputs/fillInStory";
 import { holdForActs } from "../../../lib/holdStory";
 
 // RACKS — a row — it opens the rack; its Edit and Delete, in the row's menu (a-rows-crucial-actions-sit-at-its-right-the-
@@ -60,7 +62,13 @@ export const EditRack: Story = {
 
     const menu = await openRowSheet(within(canvas.getByTestId("rack-row-B-02-1")).getByTestId("rack-actions-B-02-1"), "rack-row-menu-B-02-1");
     await pickRowMenuItem(menu, "edit-rack-B-02-1");
-    await typeInto(await screen.findByTestId("rack-name"), "Aisle B cadangan");
+    // The form's focus trap moves the focus to the code (its initialFocusEl) a frame after it opens, wherever the focus
+    // is: the name, typed before that frame, lost its keys to the code ("Aisle" kept — #588, the late-frame probe). So
+    // the focus is in first, then the name is given in one go and read back.
+    const name = await screen.findByTestId("rack-name");
+    await layerHasTheFocus(name);
+    await fillIn(name, "Aisle B cadangan");
+    await waitFor(() => expect(name).toHaveValue("Aisle B cadangan"));
     await userEvent.click(screen.getByTestId("submit-rack"));
 
     await waitFor(() => expect(canvas.getByTestId("rack-row-B-02-1")).toHaveTextContent("Aisle B cadangan"));

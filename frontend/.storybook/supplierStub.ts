@@ -9,6 +9,12 @@
 //                                               list, still returned by SupplierByIds with `deleted: true`. Its
 //                                               stores are NOT marked — they hide with it.
 //   a-store-delete-is-soft-too                  SupplierChannelDelete marks the store: gone from every list.
+//   a-supplier-and-its-store-can-be-archived    Archive / Unarchive set each row's OWN flag: an archived supplier
+//                                               is out of SupplierList unless it asks for ARCHIVED, still read by
+//                                               SupplierDetail; an archived store is out of the live store list
+//                                               and the CHANNELS slice, in SupplierChannelList's ARCHIVED. Unarchive
+//                                               answers NotFound on a live row. What each write was sent is kept
+//                                               (supplierArchiveCalls) — a story pins the scope team.
 //
 // And the lists' shapes: SupplierList's OWN / EVERY_TEAM / OTHER_TEAMS scope, its `q` over the supplier's name, address and
 // contact and its live stores' names, its channel-type filter and its CHANNELS slice; SupplierChannelList's `q`
@@ -25,8 +31,14 @@ import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
 import { Marketplace } from "../src/gen/warehouse/marketplace/v1/marketplace_pb";
 import { supplierRefusal } from "./refusalStub";
 import { goodsTotalsOf, inBand, receivedAt, recordSupplierListBands, storeReceivedAt } from "./supplierGoodsStub";
-import { SupplierListDataType, SupplierListScope, SupplierRowSort, SupplierService } from "../src/gen/warehouse/supplier/v1/supplier_pb";
-import { type SupplierProduct, SupplierChannelService } from "../src/gen/warehouse/supplier/v1/supplier_channel_pb";
+import {
+  SupplierListDataType,
+  SupplierListScope,
+  SupplierRowSort,
+  SupplierService,
+  SupplierStatus,
+} from "../src/gen/warehouse/supplier/v1/supplier_pb";
+import { type SupplierProduct, SupplierChannelService, SupplierChannelStatus } from "../src/gen/warehouse/supplier/v1/supplier_channel_pb";
 import { getOption } from "@bufbuild/protobuf";
 import { SupplierAnalyticService, SupplierMetricSchema } from "../src/gen/warehouse/supplier/v1/supplier_analytic_pb";
 import { type FilterItem, GroupType, SortType, metric_sort } from "../src/gen/warehouse/analytic_base/v1/analytic_pb";
@@ -44,11 +56,31 @@ let suppliers: SupplierFixture[] = [];
 let channels: ChannelFixture[] = [];
 let supplierProducts: SupplierProductFixture[] = [];
 
+/** One archive write as the stub received it — which RPC, the scope team it was sent with, and the row. */
+export interface SupplierArchiveCall {
+  rpc: "supplierArchive" | "supplierUnarchive" | "supplierChannelArchive" | "supplierChannelUnarchive";
+  teamId: bigint;
+  id: bigint;
+}
+
+/** Every archive write since the last reset, in order — a story pins the team each was scoped to. */
+export const supplierArchiveCalls: SupplierArchiveCall[] = [];
+
 export function resetSupplierStub() {
   suppliers = supplierFixtures.map((s) => ({ ...s }));
   channels = channelFixtures.map((c) => ({ ...c }));
   supplierProducts = supplierProductFixtures.map((l) => ({ ...l }));
+  supplierArchiveCalls.length = 0;
   resetSupplierExportScenario();
+}
+
+/**
+ * A STORY'S SETUP: these suppliers and stores ARCHIVED (a-supplier-and-its-store-can-be-archived) — each its own flag.
+ * Call it from a story's `beforeEach`; preview.tsx's reset brings them back live for the next story.
+ */
+export function archiveForStory(ids: { suppliers?: bigint[]; channels?: bigint[] }) {
+  for (const s of suppliers) if (ids.suppliers?.includes(s.id)) s.archived = true;
+  for (const c of channels) if (ids.channels?.includes(c.id)) c.archived = true;
 }
 
 resetSupplierStub();
@@ -100,7 +132,9 @@ function pageOf<R>(rows: R[], page: PageReq) {
   };
 }
 
-const liveStoresOf = (supplierId: bigint) => channels.filter((c) => c.supplierId === supplierId && !c.deleted);
+// Not deleted and not archived — the store pickers' set, the Toko tab's live list, the CHANNELS slice and the list's
+// store search and type filter (an archived store leaves them all, also on an archived supplier's row).
+const liveStoresOf = (supplierId: bigint) => channels.filter((c) => c.supplierId === supplierId && !c.deleted && !c.archived);
 
 // Any team's LIVE supplier — what every read but SupplierByIds answers for.
 function live(supplierId: bigint): SupplierFixture {
@@ -165,10 +199,13 @@ export const supplierService: Partial<ServiceImpl<typeof SupplierService>> = {
     // team's; only the rows narrow, the bands above still test the whole figures (the-warehouse-filter-narrows-only-the-rows).
     const warehouseId = req.filter?.warehouseId ?? 0n;
     recordSupplierListBands(sold, ready, warehouseId);
+    // The archive (a-supplier-and-its-store-can-be-archived): unset reads the live ones, ARCHIVED the archived ones.
+    const archived = req.filter?.status === SupplierStatus.ARCHIVED;
 
     const found = newestFirst(
       suppliers
         .filter((s) => !s.deleted && inScope(s.teamId))
+        .filter((s) => (s.archived ?? false) === archived)
         .filter((s) => ownerTeamId === 0n || s.teamId === ownerTeamId)
         .filter((s) => channelType === Marketplace.UNSPECIFIED || liveStoresOf(s.id).some((c) => c.channelType === channelType))
         .filter((s) => matches(q, s.name, s.address, s.contact, ...liveStoresOf(s.id).map((c) => c.name)))
@@ -270,6 +307,29 @@ export const supplierService: Partial<ServiceImpl<typeof SupplierService>> = {
 
     return {};
   },
+
+  // Arsipkan — the row's own flag; one already archived answers as archived again. Its stores are left as they are.
+  supplierArchive: (req) => {
+    supplierArchiveCalls.push({ rpc: "supplierArchive", teamId: req.teamId, id: req.supplierId });
+    const row = inTeam(req.teamId, req.supplierId);
+    const next: SupplierFixture = { ...row, archived: true };
+    suppliers = suppliers.map((s) => (s.id === row.id ? next : s));
+
+    return { supplier: next };
+  },
+
+  // Keluarkan dari Arsip — an archived one only; a live one answers NotFound (nothing to bring back).
+  supplierUnarchive: (req) => {
+    supplierArchiveCalls.push({ rpc: "supplierUnarchive", teamId: req.teamId, id: req.supplierId });
+    const row = inTeam(req.teamId, req.supplierId);
+    if (!row.archived) {
+      throw supplierRefusal("supplier not found", Code.NotFound, { case: "supplierNotFound", value: {} });
+    }
+    const next: SupplierFixture = { ...row, archived: false };
+    suppliers = suppliers.map((s) => (s.id === row.id ? next : s));
+
+    return { supplier: next };
+  },
 };
 
 // ── SupplierChannelService ──────────────────────────────────────────────────────────────────────
@@ -280,15 +340,22 @@ export const supplierService: Partial<ServiceImpl<typeof SupplierService>> = {
  * The list and its export.
  */
 function storeRows(
-  filter: { supplierId: bigint; q: string; channelType: Marketplace; warehouseId: bigint } | undefined,
+  filter:
+    | { supplierId: bigint; q: string; channelType: Marketplace; warehouseId: bigint; status?: SupplierChannelStatus }
+    | undefined,
 ): ChannelFixture[] {
   const supplier = live(filter?.supplierId ?? 0n);
   const q = (filter?.q ?? "").trim().toLowerCase();
   const channelType = filter?.channelType ?? Marketplace.UNSPECIFIED;
   const warehouseId = filter?.warehouseId ?? 0n;
+  // The fold *Toko pemasok di arsip (n)* asks for ARCHIVED; unset is the live stores.
+  const rows =
+    filter?.status === SupplierChannelStatus.ARCHIVED
+      ? channels.filter((c) => c.supplierId === supplier.id && !c.deleted && c.archived)
+      : liveStoresOf(supplier.id);
 
   return newestFirst(
-    liveStoresOf(supplier.id)
+    rows
       .filter((c) => channelType === Marketplace.UNSPECIFIED || c.channelType === channelType)
       .filter((c) => matches(q, c.name, c.uri, c.description))
       .filter((c) => warehouseId === 0n || storeReceivedAt(supplier.id, c.id, warehouseId)),
@@ -494,6 +561,29 @@ export const supplierChannelService: Partial<ServiceImpl<typeof SupplierChannelS
     channels = channels.map((c) => (c.id === row.id ? { ...c, deleted: true } : c));
 
     return {};
+  },
+
+  // A store's Arsipkan — its own flag (its supplier may be archived too); one already archived answers archived again.
+  supplierChannelArchive: (req) => {
+    supplierArchiveCalls.push({ rpc: "supplierChannelArchive", teamId: req.teamId, id: req.channelId });
+    const row = channelInTeam(req.teamId, req.channelId);
+    const next: ChannelFixture = { ...row, archived: true };
+    channels = channels.map((c) => (c.id === row.id ? next : c));
+
+    return { channel: wireChannel(next) };
+  },
+
+  // A store's Keluarkan dari Arsip — an archived one only; a live one answers NotFound.
+  supplierChannelUnarchive: (req) => {
+    supplierArchiveCalls.push({ rpc: "supplierChannelUnarchive", teamId: req.teamId, id: req.channelId });
+    const row = channelInTeam(req.teamId, req.channelId);
+    if (!row.archived) {
+      throw supplierRefusal("channel not found", Code.NotFound, { case: "channelNotFound", value: {} });
+    }
+    const next: ChannelFixture = { ...row, archived: false };
+    channels = channels.map((c) => (c.id === row.id ? next : c));
+
+    return { channel: wireChannel(next) };
   },
 };
 

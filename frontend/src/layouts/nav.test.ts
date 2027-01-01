@@ -1,4 +1,4 @@
-import { FileChartColumn, Receipt } from "lucide-react";
+import { Factory, FileChartColumn, Receipt } from "lucide-react";
 import { describe, expect, it } from "vitest";
 
 import { Role } from "../gen/warehouse/role_base/v1/role_pb";
@@ -155,6 +155,8 @@ describe("a selling team's menu", () => {
     expect(activeRoute(menu, "/orders/41")).toBe("/orders");
     expect(activeRoute(menu, "/inventories/transfer/3101")).toBe("/inventories/transfer");
     expect(activeRoute(menu, "/inventories/suppliers/31")).toBe("/inventories/suppliers");
+    // My Supplier's archive keeps *Pemasok Saya* lit (a-supplier-and-its-store-can-be-archived).
+    expect(activeRoute(menu, "/inventories/suppliers/archived")).toBe("/inventories/suppliers");
     expect(activeRoute(menu, "/inventories/suppliers/discover/7")).toBe("/inventories/suppliers/discover");
   });
 
@@ -288,6 +290,8 @@ describe("the root team's own accounts and Biaya", () => {
       // The root team's Produk (#179, the-root-team-picks-a-selling-team-to-manage-its-products) — pinned below.
       "/products",
       "/inventory",
+      // The admin team's Pemasok (the-admin-team-manages-every-teams-suppliers) — pinned below.
+      "/admin-suppliers",
     ]);
     expect(bottomBarFor(TeamType.ROOT, Role.ROOT).map((item) => item.to)).toEqual(["/", "/teams", "/inventory"]);
   });
@@ -359,8 +363,8 @@ const operationsOf = (teamType: TeamType, role: Role) =>
 
 describe("the root team's Produk", () => {
   it("sits directly above Inventory for Root and the Administrator", () => {
-    expect(operationsOf(TeamType.ROOT, Role.ROOT)).toEqual(["/teams", "/categories", "/shipping", "/products", "/inventory"]);
-    expect(operationsOf(TeamType.ROOT, Role.ADMINISTRATOR)).toEqual(["/teams", "/categories", "/products", "/inventory"]);
+    expect(operationsOf(TeamType.ROOT, Role.ROOT)).toEqual(["/teams", "/categories", "/shipping", "/products", "/inventory", "/admin-suppliers"]);
+    expect(operationsOf(TeamType.ROOT, Role.ADMINISTRATOR)).toEqual(["/teams", "/categories", "/products", "/inventory", "/admin-suppliers"]);
   });
 
   it("is the flat Products item, lit on every screen of the scope", () => {
@@ -384,7 +388,7 @@ describe("the root team's Produk", () => {
     ["the admin team's Admin", TeamType.ADMIN, Role.ADMIN_ADMINISTRATOR],
   ])("is not offered to %s — the admin team is unchanged", (_who, teamType, role) => {
     expect(routesOf(teamType, role)).not.toContain("/products");
-    expect(operationsOf(teamType, role)).toEqual(["/teams", "/categories", "/inventory"]);
+    expect(operationsOf(teamType, role)).toEqual(["/teams", "/categories", "/inventory", "/admin-suppliers"]);
   });
 
   it.each([
@@ -523,5 +527,63 @@ describe("the Laporan Keuangan line", () => {
     for (const [, teamType, role] of managers) {
       expect(bottomBarFor(teamType, role).map((item) => item.to)).not.toContain("/financial-report");
     }
+  });
+});
+
+// THE ADMIN TEAM'S PEMASOK (the-admin-team-manages-every-teams-suppliers; the-admin-team-suppliers-prototype-is-accepted,
+// pictures 01, 03 and 19): a flat line right after Inventaris for whoever managesEveryTeamsSuppliers — the admin team's
+// Owner and Admin, the root team's Root and Administrator — lit on its archive and on a supplier's page; never a tab.
+describe("the admin team's Pemasok line", () => {
+  const managers = [
+    ["the admin team's Owner", TeamType.ADMIN, Role.ADMIN_OWNER],
+    ["the admin team's Admin", TeamType.ADMIN, Role.ADMIN_ADMINISTRATOR],
+    ["Root", TeamType.ROOT, Role.ROOT],
+    ["the Administrator", TeamType.ROOT, Role.ADMINISTRATOR],
+  ] as const;
+
+  it.each(managers)("sits right after Inventaris for %s", (_who, teamType, role) => {
+    const operations = operationsOf(teamType, role);
+    const line = flattenMenu(menuFor(teamType, role)).find((item) => item.to === "/admin-suppliers");
+
+    expect(operations.indexOf("/admin-suppliers")).toBe(operations.indexOf("/inventory") + 1);
+    expect(operations.at(-1)).toBe("/admin-suppliers");
+    expect(line?.label).toBe("nav.suppliers");
+    expect(line?.icon).toBe(Factory);
+  });
+
+  it.each(managers)("keeps the bottom bar as it was for %s — the line is in the More sheet", (_who, teamType, role) => {
+    expect(bottomBarFor(teamType, role).map((item) => item.to)).toEqual(["/", "/teams", "/inventory"]);
+  });
+
+  it.each(managers)("is lit on the list, its archive and a supplier's page for %s", (_who, teamType, role) => {
+    const menu = menuFor(teamType, role);
+    for (const path of ["/admin-suppliers", "/admin-suppliers/archived", "/admin-suppliers/31"]) {
+      expect(activeRoute(menu, path)).toBe("/admin-suppliers");
+    }
+  });
+
+  it.each([
+    ["a selling team's Owner", TeamType.SELLING, Role.SELLING_OWNER],
+    ["a selling team's Admin", TeamType.SELLING, Role.SELLING_ADMIN],
+    ["a selling team's CS", TeamType.SELLING, Role.SELLING_CS],
+    ["a warehouse's Owner", TeamType.WAREHOUSE, Role.WAREHOUSE_OWNER],
+    ["a warehouse's Admin", TeamType.WAREHOUSE, Role.WAREHOUSE_ADMIN],
+    ["a warehouse's staff", TeamType.WAREHOUSE, Role.WAREHOUSE_STAFF],
+    ["Root inside a selling team", TeamType.SELLING, Role.ROOT],
+    ["the root team's System role", TeamType.ROOT, Role.SYSTEM],
+    ["the root team, no role", TeamType.ROOT, Role.UNSPECIFIED],
+    ["the admin team's System role", TeamType.ADMIN, Role.SYSTEM],
+    ["the admin team, no role", TeamType.ADMIN, Role.UNSPECIFIED],
+    ["a selling role in the admin team", TeamType.ADMIN, Role.SELLING_OWNER],
+  ])("is not offered to %s", (_who, teamType, role) => {
+    expect(routesOf(teamType, role)).not.toContain("/admin-suppliers");
+  });
+
+  it("leaves a selling team's own Pemasok group as it was", () => {
+    expect(groupOf(TeamType.SELLING, Role.SELLING_OWNER, "nav.suppliers")).toEqual([
+      "/inventories/suppliers",
+      "/inventories/suppliers/discover",
+      "/inventories/suppliers/report",
+    ]);
   });
 });

@@ -35,22 +35,27 @@ export const Default: Story = {
   },
 };
 
-// A PHONE KEEPS THE HEADER ONE ROW (the-phone-header-is-one-row) — the name and Ubah and Hapus as their ICONS, two so no
-// ⋯ (a-phone-header-action-is-an-icon); the line of who the supplier is under it.
+// A PHONE KEEPS THE HEADER ONE ROW (the-phone-header-is-one-row) — the name, and its three actions — Ubah, Arsipkan,
+// Hapus (a-supplier-and-its-store-can-be-archived) — behind ONE ⋯ on its row: past two a phone folds them
+// (a-phone-header-action-is-an-icon). Until the archive there were two, drawn as their icons.
 export const Mobile: Story = {
   name: "Mobile",
   globals: { viewport: { value: "mobile2" } },
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
 
-    await expect(canvas.queryByTestId("supplier-detail-menu")).toBeNull();
-    const edit = canvas.getByRole("button", { name: "Edit" });
-    await expect(edit).toHaveAttribute("data-testid", "supplier-detail-edit");
-    await expect(edit).not.toHaveTextContent("Edit");
+    const dots = await canvas.findByTestId("supplier-detail-menu");
+    await expect(canvas.queryByTestId("supplier-detail-edit")).toBeNull();
     const name = canvas.getByTestId("supplier-detail-name").getBoundingClientRect();
-    await expect(edit.getBoundingClientRect().top).toBeLessThan(name.bottom);
+    await expect(dots.getBoundingClientRect().top).toBeLessThan(name.bottom);
 
-    await userEvent.click(canvas.getByTestId("supplier-detail-delete"));
+    await userEvent.click(dots);
+    const edit = await screen.findByTestId("supplier-detail-edit");
+    await waitFor(() => expect(edit).toBeVisible());
+    const lines = Array.from(edit.parentElement!.querySelectorAll("[data-testid^='supplier-detail-']")).map((el) => el.getAttribute("data-testid"));
+    await expect(lines).toEqual(["supplier-detail-edit", "supplier-detail-archive", "supplier-detail-delete"]);
+
+    await userEvent.click(screen.getByTestId("supplier-detail-delete"));
     await waitFor(() => expect(screen.getByRole("alertdialog")).toBeVisible());
   },
 };

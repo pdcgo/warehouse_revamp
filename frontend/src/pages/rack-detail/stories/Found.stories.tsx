@@ -5,10 +5,12 @@ import { reportScenario } from "../../../../.storybook/foundRequestStub";
 import { asTeam } from "../../../../.storybook/pageStory";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { toastSays } from "../../../components/feedback/toastStory";
+import { comboboxListTakesAClick, comboboxPickSettled } from "../../../components/chrome/layerStory";
 import { fillIn } from "../../../components/inputs/fillInStory";
+import { typeNumber } from "../../../components/inputs/numberInputStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { userEvent } from "../../../lib/userEventStory";
-import { At41, RACK_DETAIL_META, type } from "./kit";
+import { At41, RACK_DETAIL_META } from "./kit";
 
 // RACK DETAIL — Report Found from the shelf (staff-may-report-a-found): staff and the Owner, and only what this warehouse
 // has held. The page's stories are grouped by the part of the screen they are about
@@ -37,7 +39,14 @@ async function pickProduct(query: string, productCode: string) {
     expect(within(dialog).getAllByRole("option").filter((o) => !o.textContent?.toLowerCase().includes(query))).toEqual([]),
   );
   await waitFor(() => expect(within(dialog).getByTestId(`product-select-option-${productCode}`)).toBeVisible());
-  await userEvent.click(within(dialog).getByTestId(`product-select-option-${productCode}`));
+  // Picked once the list takes the click, then until the pick has settled: zag refocuses the product's search a frame
+  // after the pick, and the count and the note typed before then lost their keys to it (the note sent empty — #588, the
+  // late-frame probe).
+  const option = within(dialog).getByTestId(`product-select-option-${productCode}`);
+  const list = option.closest<HTMLElement>('[data-scope="combobox"][data-part="content"]')!;
+  await comboboxListTakesAClick(list);
+  await userEvent.click(option);
+  await comboboxPickSettled(list);
 }
 
 // REPORT FOUND (staff-may-report-a-found): staff report units found on THIS shelf — the rack is set, they pick the
@@ -68,8 +77,10 @@ export const StaffReportFoundHere: Story = {
     await expect(within(dialog).getByTestId("report-found-note").tagName).toBe("TEXTAREA");
 
     await pickProduct("beras", "SKU-BERAS-5K");
-    await type(amount, "2");
-    await userEvent.type(within(dialog).getByTestId("report-found-note"), "Behind the scale", { delay: 20 });
+    await typeNumber(amount, "2");
+    const note = within(dialog).getByTestId("report-found-note");
+    await fillIn(note, "Behind the scale");
+    await waitFor(() => expect(note).toHaveValue("Behind the scale"));
     await userEvent.click(within(dialog).getByTestId("report-found-submit"));
 
     await toastSays("2 × SKU-BERAS-5K sent for approval");

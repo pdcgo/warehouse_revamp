@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, waitFor, within } from "storybook/test";
 
+import { escapeFrom } from "../../../components/chrome/layerStory";
+import { nextFrame } from "../../../components/chrome/rowMenuStory";
 import { userEvent } from "../../../lib/userEventStory";
 import { LIST_META, loaded } from "./kit";
 
@@ -110,14 +112,18 @@ export const TheTagCellOpensUbahTag: Story = {
     const popup = await screen.findByTestId(`custom-shipment-list-tag-popover-${id}`);
     await waitFor(() => expect(popup).toBeVisible());
     await expect(canvas.queryByTestId("custom-shipment-warehouse-page")).toBeNull();
-    await userEvent.keyboard("{Escape}");
+    // Esc once the dialog HEARS it (`escapeFrom`): zag arms a dialog's Esc a frame after it opens, and an Esc pressed
+    // before that frame is lost — the dialog stayed open (`data-state="open"`) on a loaded full run (#587). It then
+    // leaves in a frame (zag's presence): that frame first, then the clock.
+    await escapeFrom(popup);
+    await nextFrame();
     await waitFor(() => expect(screen.queryByTestId(`custom-shipment-list-tag-popover-${id}`)).toBeNull());
 
     // A tagged parcel's cell opens it too, and draws no +.
     const tagged = canvas.getByTestId("custom-shipment-list-tags-cell-807");
     await expect(within(tagged).queryByTestId("custom-shipment-list-tags-add-807")).toBeNull();
     await userEvent.click(tagged);
-    await waitFor(async () => expect(await screen.findByTestId("custom-shipment-list-tag-popover-807")).toBeVisible());
+    await waitFor(() => expect(screen.getByTestId("custom-shipment-list-tag-popover-807")).toBeVisible());
   },
 };
 

@@ -6,11 +6,12 @@ import { productPlacesForStory } from "../../../../.storybook/batchStub";
 import { rackShelf, rackStubScenario } from "../../../../.storybook/rackStub";
 import { asRole } from "../../../../.storybook/sessionScenario";
 import { inventoryClient } from "../../../api/clients";
-import { escapeFrom, escapeList } from "../../../components/chrome/layerStory";
+import { comboboxListTakesAClick, comboboxPickSettled, escapeFrom, escapeList } from "../../../components/chrome/layerStory";
+import { typeNumber } from "../../../components/inputs/numberInputStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { holdForActs } from "../../../lib/holdStory";
 import { userEvent } from "../../../lib/userEventStory";
-import { RACK_DETAIL_META, loaded, stock, type } from "./kit";
+import { RACK_DETAIL_META, loaded, stock } from "./kit";
 
 // RACK DETAIL — Adjust Stock on each product row (#364): a broken unit is recorded at a stock count or by a quick change on
 // rack, product and batch detail (broken-is-recorded-by-a-count-or-a-quick-adjust), and the quick change is the Adjust
@@ -151,8 +152,14 @@ export const ADamagedPostLowersTheRow: Story = {
     await userEvent.type(batch, "9", { delay: 30 });
     const option = await screen.findByTestId("adjust-batch-option-9");
     await waitFor(() => expect(option).toBeVisible());
+    // Picked once the list takes the click, then until the pick has settled: zag refocuses the batch's search a frame
+    // after the pick, and a count typed before then went to it (red under the late-frame probe, #588). The count a key
+    // at a time, the box settled.
+    const list = option.closest<HTMLElement>('[data-scope="combobox"][data-part="content"]')!;
+    await comboboxListTakesAClick(list);
     await userEvent.click(option);
-    await type(screen.getByTestId("adjust-amount"), "2");
+    await comboboxPickSettled(list);
+    await typeNumber(screen.getByTestId("adjust-amount"), "2");
     await fillIn(screen.getByTestId("adjust-reason"), "Dropped from the top shelf");
 
     // The preview: A-01-1's 8, Damaged −2, down to 6.

@@ -9,6 +9,7 @@ import { closeShopForStory } from "../../../.storybook/shopStub";
 import { orderClient, teamClient, userClient } from "../../api/clients";
 import { toastSays } from "../../components/feedback/toastStory";
 import { fillIn } from "../../components/inputs/fillInStory";
+import { searchTeamCode } from "../../components/teams/teamSearchStory";
 import { OrderExportView, OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { userEvent } from "../../lib/userEventStory";
@@ -694,8 +695,10 @@ export const TheWarehouseFilterNarrowsTheTable: Story = {
     // TeamSelect portals, so its option is on the screen whether the picker is inline or in the phone's sheet.
     const controls = await filterControls(canvasElement);
     const input = within(controls.getByTestId("orders-warehouse-filter")).getByRole("combobox");
-    await userEvent.type(input, "WH-02", { delay: 40 });
-    const option = await screen.findByTestId("team-select-option-WH-02");
+    // The code in one go, then the list narrowed to Gudang Cabang (searchTeamCode: typed key by key, the box can drop a
+    // key on a loaded PC and match nothing).
+    await searchTeamCode(input, "WH-02");
+    const option = screen.getByTestId("team-select-option-WH-02");
     await waitFor(() => expect(option).toBeVisible());
     await userEvent.click(option);
 

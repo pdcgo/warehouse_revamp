@@ -8,6 +8,7 @@ import { warehouseStockHeldForStory, warehouseStockScenario } from "../../../../
 import { PRODUCT_TAG } from "../../../../.storybook/productTagScenario";
 import { WarehouseStockListDataType } from "../../../gen/warehouse/inventory/v1/inventory_pb";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { searchTeamCode } from "../../../components/teams/teamSearchStory";
 import { formatRupiah } from "../../../lib/money";
 import { userEvent } from "../../../lib/userEventStory";
 import { At, PRODUCTS_META } from "./kit";
@@ -152,9 +153,10 @@ export const PickingAnOwnerNarrows: Story = {
     const canvas = await heldLoaded(canvasElement);
     const field = canvas.getByTestId("inventory-owner-filter");
 
-    // TeamSelect portals, so its option is on the screen.
-    await userEvent.type(within(field).getByRole("combobox"), "SL-02", { delay: 40 });
-    const option = await screen.findByTestId("team-select-option-SL-02");
+    // The code in one go, then the list narrowed to Toko Kenanga (searchTeamCode: typed key by key, the box can drop a
+    // key on a loaded PC and match nothing). TeamSelect portals, so its option is on the screen.
+    await searchTeamCode(within(field).getByRole("combobox"), "SL-02");
+    const option = screen.getByTestId("team-select-option-SL-02");
     await waitFor(() => expect(option).toBeVisible());
     await userEvent.click(option);
 

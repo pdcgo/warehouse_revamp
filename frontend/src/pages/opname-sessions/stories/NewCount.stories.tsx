@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor } from "storybook/test";
 
-import { fillIn } from "../../../components/inputs/fillInStory";
+import { searchFor } from "../../../components/pickers/serverSearchStory";
 import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
 import { userEvent } from "../../../lib/userEventStory";
 import { OPNAME_LIST_META, newCount, nothingActive } from "./kit";
@@ -105,15 +105,15 @@ export const OneProduct: Story = {
 
     const input = await dialog.findByRole("combobox");
     await userEvent.click(input);
-    await fillIn(input, "beras");
-    const option = await dialog.findByTestId("product-select-option-SKU-BERAS-5K");
-    await waitFor(() => expect(option).toBeVisible());
-    await expect(option).toHaveTextContent("Toko Melati");
-    await waitFor(() => expect(dialog.getAllByRole("option")).toHaveLength(1));
+    // The word, then its ANSWER — Beras alone — before any option is read: the picker opens on its first page
+    // (a-product-picker-needs-no-two-letters), which holds Beras too, and the answer draws the list again with new nodes.
+    await searchFor(input, "beras", () => dialog.getAllByRole("option"));
+    const option = () => dialog.getByTestId("product-select-option-SKU-BERAS-5K");
+    await expect(dialog.getAllByRole("option")).toHaveLength(1);
+    await waitFor(() => expect(option()).toBeVisible());
+    await expect(option()).toHaveTextContent("Toko Melati");
     await expect(dialog.queryByTestId("product-select-option-SL-03-ANG-039")).toBeNull();
-    // Read again: the picker opens on its first page (a-product-picker-needs-no-two-letters), and the option found there
-    // is redrawn when the typed answer lands — a click on the old node goes nowhere.
-    await userEvent.click(dialog.getByTestId("product-select-option-SKU-BERAS-5K"));
+    await userEvent.click(option());
 
     await waitFor(() => expect(dialog.getByTestId("opname-new-session-submit")).toBeEnabled());
     await userEvent.click(dialog.getByTestId("opname-new-session-submit"));

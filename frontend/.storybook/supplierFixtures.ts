@@ -19,6 +19,8 @@ export interface SupplierFixture {
   address: string;
   description: string;
   deleted: boolean;
+  /** Archived (a-supplier-and-its-store-can-be-archived) — out of the live lists, under Arsip. Absent = live. */
+  archived?: boolean;
 }
 
 export interface ChannelFixture {
@@ -29,6 +31,8 @@ export interface ChannelFixture {
   uri: string;
   description: string;
   deleted: boolean;
+  /** Archived — the store's own flag, out of the store pickers and the Toko tab's live list. Absent = live. */
+  archived?: boolean;
 }
 
 export const supplierFixtures: SupplierFixture[] = [

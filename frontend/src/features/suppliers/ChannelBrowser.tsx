@@ -81,6 +81,12 @@ export interface ChannelBrowserProps {
   warehouseId?: bigint;
   /** Back to every warehouse — offered when the chip alone leaves no store. The page owns the chip. */
   onClearWarehouse?: () => void;
+  /**
+   * The tab's Export may be offered (default yes). The admin team's supplier page passes false when the CURRENT team is
+   * the admin team: SupplierChannelExport stores a file, so the server refuses it to the admin team
+   * (the-admin-team-manages-every-teams-suppliers, *the three tab exports*). A monitored team's reader has none either way.
+   */
+  exportable?: boolean;
 }
 
 // ChannelBrowser is a supplier's CHANNELS tab — on the manage detail and on the discover detail alike
@@ -117,6 +123,7 @@ export function ChannelBrowser({
   figureMarks = NO_FIGURE_MARKS,
   warehouseId = 0n,
   onClearWarehouse,
+  exportable = true,
 }: ChannelBrowserProps) {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
@@ -162,7 +169,7 @@ export function ChannelBrowser({
   // type, every page. It stores a file, so a monitored team's reader has no Export (the-admin-team-monitors-read-only).
   const writable = useCanWrite();
   const exporter = useStoreExport(teamId);
-  const exportButton = writable ? (
+  const exportButton = writable && exportable ? (
     <SupplierTabExport
       testId="channels-export"
       progress={exporter.progress}

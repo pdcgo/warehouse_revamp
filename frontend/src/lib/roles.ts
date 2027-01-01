@@ -344,6 +344,33 @@ export function canManageSuppliers(role: Role | undefined): boolean {
   }
 }
 
+// managesEveryTeamsSuppliers — who looks after EVERY selling team's suppliers from one list, the *Pemasok* menu line
+// right after Inventaris (the-admin-team-manages-every-teams-suppliers, its *who* row; as
+// the-admin-team-suppliers-prototype-is-accepted drew it):
+//
+//   | team        | role                                   | the line |
+//   | ----------- | -------------------------------------- | -------- |
+//   | the admin   | Admin Team Owner, Admin Team Admin     | yes      |
+//   | the root    | Root, the System Administrator         | yes      |
+//   | anything    | any other role, a selling / warehouse  | no       |
+//
+// The server's exception mirrors it (#569, `admin_team_manages_selling`): the admin team's two roles pass the supplier
+// writes on a SELLING team's scope only; Root and the Administrator pass by their bypass.
+//
+// ⚠ THIS IS UX ONLY. Hiding a button hides nothing — the RPC is still reachable, and the access
+// interceptor is the only real boundary. Never move a check from the backend into here.
+export function managesEveryTeamsSuppliers(teamType: TeamType | undefined, role: Role | undefined): boolean {
+  if (teamType === TeamType.ADMIN) {
+    return role === Role.ADMIN_OWNER || role === Role.ADMIN_ADMINISTRATOR;
+  }
+
+  if (teamType === TeamType.ROOT) {
+    return role === Role.ROOT || role === Role.ADMINISTRATOR;
+  }
+
+  return false;
+}
+
 // canMoveExpenses mirrors ExpenseCreate and ExpenseAdjust (expense.proto): Root, the Administrator, the selling Owner and
 // Admin, and the warehouse Owner and Admin (a-warehouse-records-its-expenses). Customer service and warehouse staff are
 // absent from every expense RPC — a person taking orders or packing them has no reason to see or move the payroll
