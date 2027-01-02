@@ -80,7 +80,7 @@ import { OrderExportView, useOrderExport } from "../../features/orders/useOrderE
 import type { OrderFilters } from "../../features/orders/queries";
 import { summariseOrderStat } from "../../features/orders/stat";
 import { useTeams } from "../../features/teams/queries";
-import { AwbCell, DateAgoCell, DeadlineCell, ShopRefCell } from "../../features/orders/OrderRowCells";
+import { AwbCell, DateAgoCell, DeadlineCell, FoundBuyer, OrderNumber, SellerCell, ShopRefCell } from "../../features/orders/OrderRowCells";
 import { useTypists } from "../../features/orders/typists";
 import { NO_SHOPS, useShopsByIds } from "../../features/shops/queries";
 import { FILLS_PHONE, useIsMobile } from "../../layouts/shell";
@@ -100,7 +100,7 @@ import { useStepMove } from "../../features/picking/useStepMove";
 import { BulkStatusPopup } from "./components/BulkStatusPopup";
 import { TakesCount } from "../../features/picking/MoveBox";
 import { orderRowActs } from "./components/RowActions";
-import { ACTIVE_ROW, FoundBuyer, OrderNumber, OrderPhoneBlock, PlacedCell, SellerCell, StatusCell, rangeRow, rowFacts } from "./components/OrderRow";
+import { ACTIVE_ROW, OrderPhoneBlock, PlacedCell, StatusCell, rangeRow, rowFacts } from "./components/OrderRow";
 import { RowMenu, RowMenuDots } from "../../components/chrome/RowMenu";
 import { StepBackDialog } from "../../features/picking/StepBackDialog";
 import { MoveConfirm } from "../../features/picking/MoveConfirm";
@@ -1073,10 +1073,10 @@ export function PickQueuePage() {
                                     <OrderNumber id={order.id} term={settledSearch} />
                                   </RouterLink>
                                 </Link>
-                                <FoundBuyer order={order} term={settledSearch} />
+                                <FoundBuyer order={order} term={settledSearch} testId={`pick-queue-found-buyer-${order.id}`} />
                               </Table.Cell>
                               <Table.Cell minW="24" maxW="12rem">
-                                <SellerCell orderId={order.id} name={teamName(order.teamId)} code={teamOf(order.teamId)?.teamCode} />
+                                <SellerCell testId={`pick-queue-seller-${order.id}`} codeTestId={`pick-queue-seller-code-${order.id}`} name={teamName(order.teamId)} code={teamOf(order.teamId)?.teamCode} />
                               </Table.Cell>
                               <Table.Cell>
                                 <ShopRefCell shop={facts.shop} orderRefId={order.orderExternalRefId} highlight={settledSearch} />

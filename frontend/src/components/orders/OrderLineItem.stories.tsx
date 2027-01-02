@@ -217,7 +217,7 @@ export const StatusUsesTheSharedBadge: Story = {
     const canvas = within(canvasElement);
 
     await expect(canvas.getByTestId(`order-status-${OrderStatus.PROCESSED}`)).toHaveTextContent(
-      "Processed",
+      "Picking",
     );
   },
 };

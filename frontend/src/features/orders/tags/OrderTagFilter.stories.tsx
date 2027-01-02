@@ -12,7 +12,7 @@ import { OrderTagFilter } from "./OrderTagFilter";
 import type { OrderTag } from "./orderTags";
 
 // The order lists' Tag filter (the-order-tags-prototype-is-accepted) — the orders' one tag list. Its page reads the
-// list and hands it over; picking is pinned by pages/orders/SellerOrderListTags and the pick queue's stories. Here: the
+// list and hands it over; picking is pinned by pages/orders/stories/Tags and the pick queue's stories. Here: the
 // field itself keeps a focus (#398 — it used to draw its field afresh right after every mount, a `key` seeding →
 // ready).
 

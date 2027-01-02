@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { HStack, Table } from "@chakra-ui/react";
+import { Box, Table } from "@chakra-ui/react";
 import { expect, fn, screen, waitFor, within } from "storybook/test";
 
 import { asTeam } from "../../../../.storybook/pageStory";
@@ -7,38 +7,47 @@ import { openRowSheet, pickRowMenuItem, rightClickOpensNothing, rowMenuOrder } f
 import { toaster } from "../../../components/feedback/Toaster";
 import { toastSays } from "../../../components/feedback/toastStory";
 import type { OrderStageId } from "../../../features/orders/stages";
+import { holdForActs } from "../../../lib/holdStory";
+import { useHold } from "../../../lib/useHold";
 import { userEvent } from "../../../lib/userEventStory";
 import { OrderRowMenu } from "./OrderRowActions";
 
-// THE PESANAN ROW ON THE OWNER'S ROW RULE (backlog #208, a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click)
-// — one row of the list, its parts drawn as SellerOrders draws them: the status's ONE button at the right end (a short
-// label, the full name in its tooltip), everything else in the menu of the row's ⋯ (a phone's ⋯ sheet), the destructive
-// acts last, red, after a rule. #11's rows of the per-status table (rowActions.ts) still hold, now in the menu:
+// WHAT A PESANAN ROW OFFERS, all of it behind its ⋯ — no button beside it on any status
+// (an-order-rows-acts-are-all-behind-its-dots) — and, on a phone, behind the card held. One row of the list, its parts drawn
+// as SellerOrders draws them; the destructive acts last, red, after a rule. The per-status table is rowActions.ts:
 //
 //   | story                                   | the rule it pins                                                           |
 //   | --------------------------------------- | -------------------------------------------------------------------------- |
-//   | HandedOverShipsFromItsButton            | Sudah diserahkan → *Kirim* (tooltip *Jadikan Dikirim*), asks first in the   |
-//   |                                         | main tone, moves on yes; the row does not open; the menu holds Jadikan      |
-//   |                                         | Dikirim too, Retur Barang last                                              |
-//   | CompleteAsksFirstAndBatalSendsNothing   | Dikirim → *Selesai* asks first, [Dikirim] → [Selesai]; Batal moves nothing, |
-//   |                                         | the menu's Selesaikan Order asks the same, yes moves it                     |
-//   | AShippedOrderCanBeMarkedAProblem        | Dikirim → *Selesai*; menu: Complete · Mark as Problem · ─ · Return · Lost;  |
-//   |                                         | Mark as Problem asks first, [Dikirim] → [Bermasalah]                       |
-//   | AProblemOrderReturnsOrIsLost            | Bermasalah → NO button; Resolve Dispute · ─ · Return Goods · Mark as Lost; |
-//   |                                         | Resolve Dispute asks first, [Bermasalah] → [Selesai]                       |
+//   | HandedOverShipsFromItsMenu              | Sudah diserahkan → Jadikan Dikirim asks first in the main tone, moves on    |
+//   |                                         | yes; the row does not open; Retur Barang last                               |
+//   | CompleteAsksFirstAndBatalSendsNothing   | Dikirim → Selesaikan Order asks first, [Dikirim] → [Selesai]; Batal moves   |
+//   |                                         | nothing, yes moves it                                                       |
+//   | AShippedOrderCanBeMarkedAProblem        | Dikirim: Complete · Mark as Problem · ─ · Return · Lost; Mark as Problem    |
+//   |                                         | asks first, [Dikirim] → [Bermasalah]                                       |
+//   | AProblemOrderReturnsOrIsLost            | Bermasalah: Resolve Dispute · ─ · Return Goods · Mark as Lost; Resolve      |
+//   |                                         | Dispute asks first, [Bermasalah] → [Selesai]                               |
 //   | MarkAsLostFromAProblemConfirms          | Lost is destructive: confirm first, then the move                          |
 //   | ReturnGoodsFromAProblemConfirms         | Return is destructive: confirm first, then the move                        |
 //   | TheWarehouseEndIsOfferedOnlyTheReturn   | the warehouse reading a problem order may force the return, nothing else   |
 //   | ShippedOffersLost                       | shipped → Mark as Lost, confirmed (every-allowed-move-has-a-button)        |
-//   | CompletedOffersReturn                   | completed → Return Goods, confirmed; no button                             |
-//   | PendingOffersTheResiThenTheCancel       | Menunggu → no button; Edit Resi · ─ · Cancel Order (risky last)            |
-//   | AnEndedOrderOpensNoMenu                 | Lost: no button, no ⋯, and the row still opens the order                    |
+//   | CompletedOffersReturn                   | completed → Return Goods, confirmed                                        |
+//   | PendingOffersTheResiThenTheCancel       | Perlu konfirmasi: Edit Resi · ─ · Cancel Order (risky last)                |
+//   | AnEndedOrderOpensNoMenu                 | Lost: no ⋯, and the row still opens the order                              |
 //   | OnADesktopTheDotsOpenTheSameMenu        | the desktop ⋯ (`order-actions-<id>`) opens the menu under it; a right-click |
 //   |                                         | on the row opens nothing of ours (owner "B")                               |
-//   | OnAPhoneTheDotsOpenTheSameItems         | the phone: the button + a ⋯ opening the same items as a bottom sheet       |
+//   | OnAPhoneAHoldOpensTheSameItems          | the phone: no ⋯; the card held opens the same items as a bottom sheet      |
 //
 // Order 106 is Toko Melati's (12), shipped from Gudang Pusat (11); the stub's OrderStatusChange moves it whatever the
 // stage asked, so each story names the stage the row is keyed on.
+
+/** A phone's card, as SellerOrderPhoneBlock wires it: a tap opens the order, a hold its acts. */
+function HeldCard({ onOpen, onHold }: { onOpen: () => void; onHold?: () => void }) {
+  return (
+    <Box borderWidth="1px" p="4" data-testid="order-row-106" {...useHold(onHold)} onClick={onOpen}>
+      TK-106
+    </Box>
+  );
+}
 
 function OneRow({
   teamId,
@@ -52,27 +61,31 @@ function OneRow({
   /** The row's own click — the order would open. */
   onOpen: () => void;
 }) {
+  const menu = {
+    teamId,
+    order: { id: 106n, orderExternalRefId: "TK-106", teamId: 12n },
+    stage,
+    warehouseId: 11n,
+    shopFixable: false,
+  };
+
+  if (phone) {
+    return (
+      <OrderRowMenu {...menu} phone>
+        {(row) => <HeldCard onOpen={onOpen} onHold={row.onHold} />}
+      </OrderRowMenu>
+    );
+  }
+
   return (
     <Table.Root size="sm">
       <Table.Body>
-        <OrderRowMenu
-          teamId={teamId}
-          order={{ id: 106n, shopId: 0n, orderExternalRefId: "TK-106", teamId: 12n }}
-          stage={stage}
-          warehouseId={11n}
-          shopFixable={false}
-          phone={phone}
-        >
+        <OrderRowMenu {...menu} phone={false}>
           {(row) => (
             <Table.Row data-testid="order-row-106" cursor="pointer" onClick={onOpen}>
               <Table.Cell>TK-106</Table.Cell>
-              <Table.Cell>{row.shopCell("Toko Melati")}</Table.Cell>
-              <Table.Cell textAlign="end">
-                <HStack gap="1" justify="end">
-                  {row.step}
-                  {row.dots}
-                </HStack>
-              </Table.Cell>
+              <Table.Cell>Toko Melati</Table.Cell>
+              <Table.Cell textAlign="end">{row.dots}</Table.Cell>
             </Table.Row>
           )}
         </OrderRowMenu>
@@ -103,34 +116,22 @@ async function openMenu(canvasElement: HTMLElement) {
 /** The items the menu holds, in order — its title first, the rule where it stands. */
 const order = (menu: HTMLElement) => rowMenuOrder(menu);
 
-export const HandedOverShipsFromItsButton: Story = {
-  name: "Sudah diserahkan: the Kirim button, Jadikan Dikirim in the menu too",
+export const HandedOverShipsFromItsMenu: Story = {
+  name: "Sudah diserahkan: Jadikan Dikirim in the menu",
   args: { stage: "shipping" },
   play: async ({ canvasElement, args }) => {
-    const canvas = within(canvasElement);
-    const button = canvas.getByTestId("order-step-106");
-    await expect(button).toHaveTextContent("Ship");
-    await expect(button.querySelector("svg")).not.toBeNull();
+    // No button beside the ⋯.
+    await expect(within(canvasElement).getAllByRole("button")).toEqual([within(canvasElement).getByTestId("order-actions-106")]);
 
-    // The full name is the tooltip.
-    await userEvent.hover(button);
-    const tip = await screen.findByTestId("order-step-106-tip", {}, { timeout: 3000 });
-    await waitFor(() => expect(tip).toBeVisible(), { timeout: 5000 });
-    await expect(tip).toHaveTextContent("Mark as Shipped");
-    await userEvent.unhover(button);
-
-    // The same act is in the menu under its full name; the destructive return after the rule.
     const menu = await openMenu(canvasElement);
     await expect(order(menu)).toEqual([`${MENU}-title`, "order-ship-106", `${MENU}-rule`, "order-returnGoods-106"]);
     await expect(within(menu).getByTestId(`${MENU}-title`)).toHaveTextContent("Order TK-106");
     await expect(within(menu).getByTestId("order-ship-106")).toHaveTextContent("Mark as Shipped");
-    await userEvent.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByTestId(MENU)).toBeNull(), { timeout: 5000 });
 
-    // The button asks first (jadikan-dikirim-and-selesaikan-order-confirm-first): the act's own words, the order, and its
+    // It asks first (jadikan-dikirim-and-selesaikan-order-confirm-first): the act's own words, the order, and its
     // statuses from → to as the seller's badges — in the main tone, not red. It moves on yes and never opens the order;
     // nor did the ⋯.
-    await userEvent.click(canvas.getByTestId("order-step-106"));
+    await pickRowMenuItem(menu, "order-ship-106");
     const ask = await screen.findByTestId("order-move-confirm", {}, { timeout: 3000 });
     await expect(screen.getByRole("alertdialog")).toHaveTextContent("Mark as Shipped");
     await expect(within(ask).getByTestId("order-move-confirm-message")).toHaveTextContent(
@@ -163,13 +164,11 @@ const noToasts = () => {
 };
 
 export const CompleteAsksFirstAndBatalSendsNothing: Story = {
-  name: "Dikirim: Selesai asks first, Batal moves nothing",
+  name: "Dikirim: Selesaikan Order asks first, Batal moves nothing",
   beforeEach: noToasts,
   play: async ({ canvasElement, args }) => {
-    const canvas = within(canvasElement);
-
-    // The row's button: the confirm names [Dikirim] → [Selesai]; Batal closes it and sends nothing.
-    await userEvent.click(canvas.getByTestId("order-step-106"));
+    // The confirm names [Dikirim] → [Selesai]; Batal closes it and sends nothing.
+    await pickRowMenuItem(await openMenu(canvasElement), "order-complete-106");
     const ask = await screen.findByTestId("order-move-confirm", {}, { timeout: 3000 });
     await expect(within(ask).getByTestId("order-move-confirm-message")).toHaveTextContent(
       "Order TK-106 at Shipped will be changed to Completed.",
@@ -179,9 +178,8 @@ export const CompleteAsksFirstAndBatalSendsNothing: Story = {
     await waitFor(() => expect(screen.queryByTestId("order-move-confirm")).toBeNull(), { timeout: 5000 });
     await expect(screen.queryByText("Order moved to Completed")).toBeNull();
 
-    // The menu's Selesaikan Order asks the same; yes moves it.
-    const menu = await openMenu(canvasElement);
-    await pickRowMenuItem(menu, "order-complete-106");
+    // Asked again, yes moves it.
+    await pickRowMenuItem(await openMenu(canvasElement), "order-complete-106");
     await screen.findByTestId("order-move-confirm", {}, { timeout: 3000 });
     await expect(screen.queryByText("Order moved to Completed")).toBeNull();
     await userEvent.click(screen.getByTestId("confirm-action"));
@@ -191,11 +189,9 @@ export const CompleteAsksFirstAndBatalSendsNothing: Story = {
 };
 
 export const AShippedOrderCanBeMarkedAProblem: Story = {
-  name: "Dikirim: the Selesai button, the rest in the menu",
+  name: "Dikirim: what its menu offers",
   beforeEach: noToasts,
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByTestId("order-step-106")).toHaveTextContent("Complete");
-
     const menu = await openMenu(canvasElement);
     await expect(order(menu)).toEqual([
       `${MENU}-title`,
@@ -224,13 +220,10 @@ export const AShippedOrderCanBeMarkedAProblem: Story = {
 };
 
 export const AProblemOrderReturnsOrIsLost: Story = {
-  name: "Bermasalah: no button, three ways out in the menu",
+  name: "Bermasalah: three ways out",
   args: { stage: "problem" },
   beforeEach: noToasts,
   play: async ({ canvasElement }) => {
-    // A dispute ends three ways, none the usual one — no button (owner "A").
-    await expect(within(canvasElement).queryByTestId("order-step-106")).toBeNull();
-
     const menu = await openMenu(canvasElement);
     await expect(order(menu)).toEqual([
       `${MENU}-title`,
@@ -295,7 +288,6 @@ export const TheWarehouseEndIsOfferedOnlyTheReturn: Story = {
   args: { teamId: 11n, stage: "problem" },
   beforeEach: asTeam(11n),
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).queryByTestId("order-step-106")).toBeNull();
     const menu = await openMenu(canvasElement);
 
     await expect(order(menu)).toEqual([`${MENU}-title`, "order-returnGoods-106"]);
@@ -326,7 +318,6 @@ export const ShippedOffersLost: Story = {
 export const CompletedOffersReturn: Story = {
   args: { stage: "completed" },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).queryByTestId("order-step-106")).toBeNull();
     const menu = await openMenu(canvasElement);
     await expect(order(menu)).toEqual([`${MENU}-title`, "order-returnGoods-106"]);
     await pickRowMenuItem(menu, "order-returnGoods-106");
@@ -342,10 +333,9 @@ export const CompletedOffersReturn: Story = {
 };
 
 export const PendingOffersTheResiThenTheCancel: Story = {
-  name: "Menunggu: no button; Edit Resi, then Cancel Order last",
+  name: "Perlu konfirmasi: Edit Resi, then Cancel Order last",
   args: { stage: "pending" },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).queryByTestId("order-step-106")).toBeNull();
     const menu = await openMenu(canvasElement);
 
     await expect(order(menu)).toEqual([`${MENU}-title`, "order-editReceipt-106", `${MENU}-rule`, "order-cancel-106"]);
@@ -355,12 +345,10 @@ export const PendingOffersTheResiThenTheCancel: Story = {
 };
 
 export const AnEndedOrderOpensNoMenu: Story = {
-  name: "Lost: no button, no menu of ours",
+  name: "Lost: no menu of ours",
   args: { stage: "lost" },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.queryByTestId("order-step-106")).toBeNull();
-
     const row = canvas.getByTestId("order-row-106");
     await expect(canvas.queryByTestId("order-actions-106")).toBeNull();
     // A row with no item is handed back untouched — no focus stop, and a right-click opens nothing of ours.
@@ -408,14 +396,14 @@ export const OnADesktopTheDotsOpenTheSameMenu: Story = {
   },
 };
 
-export const OnAPhoneTheDotsOpenTheSameItems: Story = {
-  name: "Phone: the button and a ⋯ opening the same items as a sheet",
+export const OnAPhoneAHoldOpensTheSameItems: Story = {
+  name: "Phone: the card held opens the same items as a sheet",
   args: { phone: true },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId("order-step-106")).toHaveTextContent("Complete");
+    await expect(canvas.queryByTestId("order-actions-106")).toBeNull();
 
-    const sheet = await openRowSheet(canvas.getByTestId("order-actions-106"), MENU);
+    const sheet = await holdForActs(canvas.getByTestId("order-row-106"), MENU);
     await expect(order(sheet)).toEqual([
       `${MENU}-title`,
       "order-complete-106",
@@ -425,7 +413,7 @@ export const OnAPhoneTheDotsOpenTheSameItems: Story = {
       "order-markLost-106",
     ]);
     await expect(within(sheet).getByTestId(`${MENU}-title`)).toHaveTextContent("Order TK-106");
-    // A tap on the ⋯ or in the sheet never opens the order.
+    // The hold, and a tap in the sheet, never open the order.
     await expect(args.onOpen).not.toHaveBeenCalled();
   },
 };

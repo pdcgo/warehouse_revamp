@@ -69,7 +69,7 @@ const STATUS_CODEC = oneOfCodec(TRANSFER_STATUS_TABS.map((item) => item.value));
 //   Transfer Stok                                                                       [+ Transfer Baru]
 //   Stok tim ini yang dipindah antar gudang: …
 //   [⌕ Cari …                                        ] [⌂ Semua gudang ⌄] [📅 Semua tanggal] [↺ Reset]
-//   Semua Status · Dibuat · Selesai Diproses · Dikirim · Tiba · Diterima · Hilang · Dibatalkan        [▥ Statistik ⌄]
+//   Semua · Dibuat · Selesai Diproses · Dikirim · Tiba · Diterima · Hilang · Dibatalkan        [▥ Statistik ⌄]
 //   [Total 12 transfer] [Dibuat 2 transfer] …          ← the Statistik panel, shut on every visit (TransferSummary)
 //   #603  Gudang Pusat → Gudang Cabang  [JNE]    3 produk · 64 pcs  1.250.000  18.000  [Diterima]  10 Nov 08:47  12 Nov 09:10  ⋯
 //         [WH-01]        [WH-02]        JNE77…   SKU… +2 lainnya                       [kurang 2]  oleh Ani      oleh Budi
@@ -532,7 +532,7 @@ export function WarehouseTransferSellingPage() {
         )}
 
         {/* THE STATISTICS, UNDER THE TABS AND SHUT — the restock list's. The tab above decides which strip: the piles on
-            Semua Status, that status's figures on a status. */}
+            Semua, that status's figures on a status. */}
         <Collapsible.Root open={statsOpen} lazyMount unmountOnExit>
           <Collapsible.Content>
             <Stack gap="1.5" pt="card" data-testid="transfer-summary-panel">

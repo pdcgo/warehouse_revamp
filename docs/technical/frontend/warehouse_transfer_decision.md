@@ -22,7 +22,7 @@ statuses are the business record, [inventory/warehouse_transfer.md](../../busine
 | [the-dots-never-repeat-the-rows-button](#the-dots-never-repeat-the-rows-button) | on a desktop the ⋯ holds only what the row's button does not do, and is gone when that is nothing |
 | [terima-transfer-is-the-restocks-accept-page](#terima-transfer-is-the-restocks-accept-page) | Terima counts a transfer in on the restock's own accept page: one body for both, what a transfer has none of left out |
 | [the-transfers-note-is-its-own-section](#the-transfers-note-is-its-own-section) | the team's note leaves Kiriman for a section of its own; on a phone it is an alert over the products |
-| [the-selling-transfer-list-reads-as-the-restock-list](#the-selling-transfer-list-reads-as-the-restock-list) | the selling team's transfer list takes the restock list's shape — 🔄 2026-12-24: its columns are [the-transfer-lists-columns](#the-transfer-lists-columns) |
+| [the-selling-transfer-list-reads-as-the-restock-list](#the-selling-transfer-list-reads-as-the-restock-list) | the selling team's transfer list takes the restock list's shape — 🔄 2026-12-24: its columns are [the-transfer-lists-columns](#the-transfer-lists-columns) — 🔄 2027-01-02: a status tab's statistics copy as bare numbers, [a-status-tabs-figures-copy-as-bare-numbers](context_decision.md#a-status-tabs-figures-copy-as-bare-numbers) |
 | [the-transfer-lists-columns](#the-transfer-lists-columns) | both transfer lists: the route (or the owner and the other warehouse), then the parcel, then the goods, each its own column; a warehouse its name over its code, no icon |
 
 ---

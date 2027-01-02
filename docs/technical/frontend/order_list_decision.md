@@ -9,7 +9,7 @@ each old heading there now points here.
 | decision | what it settles |
 | --- | --- |
 | [status-colours-are-carried-over-verbatim](#status-colours-are-carried-over-verbatim) | every status keeps the hue it had, collisions included — 🔄 2026-12-30: The adjacent pale blues of the building are gone: packed is indigo and the new picked orange — [each-warehouse-step-has-its-own-hue](#each-warehouse-step-has-its-own-hue) |
-| [the-row-shows-total-beli-and-total-mp](#the-row-shows-total-beli-and-total-mp) | two totals: what it cost us, and what the platform paid — it REPLACES an-order-total-is-goods-plus-fulfilment |
+| [the-row-shows-total-beli-and-total-mp](#the-row-shows-total-beli-and-total-mp) | two totals: what it cost us, and what the platform paid — it REPLACES an-order-total-is-goods-plus-fulfilment — 🔄 2027-01-02: the margin left *Total MP* for a column of its own, [the-margin-has-its-own-column](#the-margin-has-its-own-column) |
 | [the-margin-is-mp-minus-total-beli](#the-margin-is-mp-minus-total-beli) | margin and its percentage are both measured against the MARKETPLACE price |
 | [every-date-gets-its-own-column](#every-date-gets-its-own-column) | three dates, three columns — it REPLACES two-dates-and-two-totals-with-ours-leading |
 | [a-filtered-status-shows-its-own-date](#a-filtered-status-shows-its-own-date) | the third date appears only under the tab it answers |
@@ -17,26 +17,36 @@ each old heading there now points here.
 | [the-action-menu-is-a-table-keyed-by-status](#the-action-menu-is-a-table-keyed-by-status) | what you can do to an order, per state, in one place |
 | [a-deadline-is-loud-or-it-is-nothing](#a-deadline-is-loud-or-it-is-nothing) | four urgency bands, and an overdue order tints its whole row |
 | [the-preview-became-the-order-list](#the-preview-became-the-order-list) | a seller's `/orders` IS this screen now — the preview page is gone |
-| [the-summary-follows-the-tab](#the-summary-follows-the-tab) | All Status shows the piles; a status tab shows its own figures as cards; the measure line is gone. The cards fill the row again |
+| [the-summary-follows-the-tab](#the-summary-follows-the-tab) | All Status shows the piles; a status tab shows its own figures as cards; the measure line is gone. The cards fill the row again — 🔄 2027-01-02: a card leads with its transactions and opens its figures, [a-statistics-card-opens-its-figures](#a-statistics-card-opens-its-figures) |
 | [root-reads-every-teams-orders](#root-reads-every-teams-orders) | a request scoped to the root team reads every team's orders: the list, its counts and order detail |
 | [finish-order-on-a-return-waits-for-the-withdrawal](#finish-order-on-a-return-waits-for-the-withdrawal) | a `return` order's menu drops *Selesaikan Order* until settlement can show the withdrawal |
-| [one-tab-per-status](#one-tab-per-status) | one tab per decided status plus All, in the status diagram's order; `return_completed` has its own |
+| [one-tab-per-status](#one-tab-per-status) | one tab per decided status plus All, in the status diagram's order; `return_completed` has its own — 🔄 2027-01-02: the warehouse's five are ONE tab with its own sub tabs, [the-warehouses-steps-are-one-tab](#the-warehouses-steps-are-one-tab); on a phone the statuses are pills, not a row that scrolls |
 | [shipping-is-cyan-and-picked-is-sky](#shipping-is-cyan-and-picked-is-sky) | picked joins processed in sky; shipping, the handover, gets its own cyan — 🔄 2026-12-30: Shipping is teal, packed (the *picked* of this section) indigo, and the new picked orange — [each-warehouse-step-has-its-own-hue](#each-warehouse-step-has-its-own-hue) |
 | [each-warehouse-step-has-its-own-hue](#each-warehouse-step-has-its-own-hue) | the building's four steps are told apart by colour: processed sky, picked orange, packed indigo, shipping teal |
 | [pink-follows-retur-diterima-to-return-completed](#pink-follows-retur-diterima-to-return-completed) | return completed is pink, *Retur Diterima*'s colour; return is red |
-| [the-order-import-moves-statuses-only](#the-order-import-moves-statuses-only) | the order list's Import moves statuses only; payouts and withdrawals come from Settlement Imports |
+| [the-order-import-moves-statuses-only](#the-order-import-moves-statuses-only) | the order list's Import moves statuses only; payouts and withdrawals come from Settlement Imports — 🔄 2027-01-02: the list has no Import now, [the-order-list-has-no-import](#the-order-list-has-no-import) |
 | [the-seller-edits-the-resi-until-handover](#the-seller-edits-the-resi-until-handover) | Edit Resi is the seller's, on pending, processed and picked; it changes the number, the label file, or both; frozen from shipping |
-| [the-seller-list-filters-by-warehouse](#the-seller-list-filters-by-warehouse) | one warehouse narrows the seller list and its tab counts; the warehouse's own list leaves it at any |
+| [the-seller-list-filters-by-warehouse](#the-seller-list-filters-by-warehouse) | one warehouse narrows the seller list and its tab counts; the warehouse's own list leaves it at any — 🔄 2027-01-02: on the strip, before the shop, [the-order-strip-is-search-warehouse-shop-and-person](#the-order-strip-is-search-warehouse-shop-and-person) |
 | [the-date-filter-switches-created-or-platform](#the-date-filter-switches-created-or-platform) | the date filter reads created or the platform date, created by default; the tab counts follow it |
 | [the-urgency-bands-are-6-and-24-hours](#the-urgency-bands-are-6-and-24-hours) | urgent within 6 hours, today within 24 — fixed, the same for every channel |
 | [the-order-list-filters-by-seven-dates](#the-order-list-filters-by-seven-dates) | the date filter can mean Dibuat, Tanggal order, or the first entry into Diproses, Sudah diambil, Sudah diserahkan, Selesai or Retur; all seven reach the server *(since 2026-10-30)* |
 | [the-status-tabs-carry-no-counts](#the-status-tabs-carry-no-counts) | the order list's status tabs carry no counts — how many sit in each status is the statistics' to say |
 | [the-statistics-are-shut-and-read-when-opened](#the-statistics-are-shut-and-read-when-opened) | the statistics open shut on every visit, are read only once opened and then follow the filters; open or shut is page state, never kept. Its button's own row under the tabs is REPLACED by [a-statistics-button-ends-the-tab-row](context_decision.md#a-statistics-button-ends-the-tab-row) |
-| [the-import-is-platform-then-shop-and-file-then-log](#the-import-is-platform-then-shop-and-file-then-log) | the Import dialog is three steps: the marketplace, then the shop and the file together, then the import's log |
-| [an-orders-shop-is-fixed-from-the-list-row](#an-orders-shop-is-fixed-from-the-list-row) | the Pesanan row's Toko cell opens Ubah Toko in a popover (pick, confirm naming both), the row updated in place; same rules as the order page, whose dialog stays; none on the root team's list |
+| [the-import-is-platform-then-shop-and-file-then-log](#the-import-is-platform-then-shop-and-file-then-log) | the Import dialog is three steps: the marketplace, then the shop and the file together, then the import's log — 🔄 2027-01-02: not on the list any more, [the-order-list-has-no-import](#the-order-list-has-no-import) |
+| [an-orders-shop-is-fixed-from-the-list-row](#an-orders-shop-is-fixed-from-the-list-row) | the Pesanan row's Toko cell opens Ubah Toko in a popover (pick, confirm naming both), the row updated in place; same rules as the order page, whose dialog stays; none on the root team's list — 🔄 2027-01-02: from the row's ⋯, in the order page's own dialog, [ubah-toko-is-one-dialog](#ubah-toko-is-one-dialog) |
 | [superseded-an-overdue-row-also-carries-a-red-left-line](#superseded-an-overdue-row-also-carries-a-red-left-line) | ⛔ WITHDRAWN 2026-12-02 (bands on Analytic only; the tint is enough) — ~~an overdue row keeps its red tint and gains a strong red line on its left edge, so it is never read as a rose band~~ |
 | [the-order-tags-prototype-is-accepted](#the-order-tags-prototype-is-accepted) | order tags are accepted as drawn: chips + an any-of Tag filter on both order lists, a Tag box on both order pages and the pick page, admins' Kelola tag pesanan — 🔄 the pick page has no Tag box since 2026-12-01 ([the-pick-page-drops-the-tag-box-the-tags-decision-put-there](warehouse_order_pick_decision.md#the-pick-page-drops-the-tag-box-the-tags-decision-put-there)); 🔄 the warehouse's order page draws Catatan before Tag since 2026-12-01 ([notes-sit-above-tags](warehouse_order_detail_decision.md#notes-sit-above-tags)) |
-| [jadikan-dikirim-and-selesaikan-order-confirm-first](#jadikan-dikirim-and-selesaikan-order-confirm-first) | Jadikan Dikirim and Selesaikan Order ask first — one centred confirm in the main tone naming the order and from → to as badges, on the Pesanan row, its ⋯ and the order page |
+| [jadikan-dikirim-and-selesaikan-order-confirm-first](#jadikan-dikirim-and-selesaikan-order-confirm-first) | Jadikan Dikirim and Selesaikan Order ask first — one centred confirm in the main tone naming the order and from → to as badges, on the Pesanan row, its ⋯ and the order page — 🔄 2027-01-02: the row has no step button; both are in its ⋯ and still ask first, [an-order-rows-acts-are-all-behind-its-dots](#an-order-rows-acts-are-all-behind-its-dots) |
+| [the-warehouses-steps-are-one-tab](#the-warehouses-steps-are-one-tab) | the five statuses the warehouse works through are one tab, **Proses Gudang**, with a row of sub tabs under it; each carries the name the warehouse's own list gives it |
+| [a-statistics-card-opens-its-figures](#a-statistics-card-opens-its-figures) | a statistics card leads with its transactions; a click opens its seven figures as lines, each copied as a bare number, with pills for the statuses inside it |
+| [the-margin-has-its-own-column](#the-margin-has-its-own-column) | *Margin kotor* stands after *Total beli* and *Total MP*, its percentage a badge under it |
+| [an-order-row-opens-the-products-ordered](#an-order-row-opens-the-products-ordered) | a **Unit** column after the parcel: *5 pcs*, which opens what was ordered |
+| [an-order-rows-acts-are-all-behind-its-dots](#an-order-rows-acts-are-all-behind-its-dots) | no *Kirim* or *Selesai* on the row: *Aksi* is the ⋯ alone |
+| [the-order-strip-is-search-warehouse-shop-and-person](#the-order-strip-is-search-warehouse-shop-and-person) | search · Gudang · Toko · Dibuat oleh · dates on the strip; marketplace, tags and the settlement account behind Filter |
+| [an-order-without-settlement-reads-tanpa-settlement](#an-order-without-settlement-reads-tanpa-settlement) | the badge is two words, under the status |
+| [the-order-list-has-no-import](#the-order-list-has-no-import) | *Impor* leaves the order list; its dialog stays in the code until settlement's part in the statuses is settled |
+| [ubah-toko-is-one-dialog](#ubah-toko-is-one-dialog) | the list and the order page open the same *Ubah Toko*: a window on a desktop, a drawer from the bottom on a phone |
+| [a-phone-reads-an-order-as-a-card](#a-phone-reads-an-order-as-a-card) | a tap opens the order, a hold its acts; the statuses are pills on as many rows as they need |
 
 ## status-colours-are-carried-over-verbatim
 
@@ -1011,3 +1021,212 @@ The bands stay rose on every table, these two lists included.
 ✅ **Built 2026-12-04 — backlog #260** (uncommitted): `features/orders/rowActions.ts` marks Jadikan Dikirim and Selesaikan Order `confirms`; `features/orders/useOrderActions.tsx` asks them in the main tone with the sentence `orders.moveConfirm.one` and the seller's badges (`withStatusBadges` in `OrderConfirmList.tsx` now takes a badge); the row and the order page pass the Order ID (`orderRef`). Stories: *OrderRowActions* (*Sudah diserahkan: the Kirim button…* now asks first; new *Dikirim: Selesai asks first, Batal moves nothing*), the order page's *Root team* moves and the list's *Root team: a row's move goes as its team* click the yes.
 
 🔄 *(2026-12-04, owner: *"yes"* — to *"Should Tandai Bermasalah and Selesaikan Sengketa ask for confirmation too?"*)* **Tandai Bermasalah and Selesaikan Sengketa ask first too** — the same main-tone confirm, its sentence *Order … yang statusnya [Dikirim] akan diubah menjadi [Bermasalah]* / *[Bermasalah] → [Selesai]*. So on the selling side every plain move asks before it runs; the row above *⚠ my spec — what does NOT ask* now holds only the destructive acts, which keep their red confirm. Acceptance: given 124 (`e2e`, *mark problem order*) and given 126 (`e2e`, *resolve dispute order*) each gain *needs confirm in frontend*, ⬜ untested. ✅ **Built 2026-12-04 — backlog #262** (uncommitted): `confirms` on Tandai Bermasalah and Selesaikan Sengketa in `features/orders/rowActions.ts`; the *OrderRowActions* stories *Dikirim: the Selesai button…* and *Bermasalah: no button…* now press yes.
+
+---
+
+## the-warehouses-steps-are-one-tab
+
+> Owner, 2027-01-02 — as understood: the statuses that are the warehouse's become one tab, *Proses Gudang*, with its own sub
+> tabs under it — all of them but the cancelled one, named as the warehouse names them.
+
+```
+Semua · Proses Gudang · Dikirim · Selesai · Bermasalah · Hilang · Retur · Retur diterima · Dibatalkan     [Statistik ⌄]
+        ─────────────
+(Semua) (Perlu konfirmasi) (Pengambilan) (Pengemasan) (Selesai dikemas) (Sudah diserahkan)
+```
+
+| | |
+| --- | --- |
+| its *Semua* | the five at once — the list, its pager and *Ekspor* read the same five |
+| the sub tabs | drawn only while *Proses Gudang*, or a step of it, is picked; a step is still a status of its own in the address (`?status=picked`) |
+| the names | the warehouse list's ([the-warehouse-tabs-are-the-processed-steps](warehouse_order_list_decision.md#the-warehouse-tabs-are-the-processed-steps)), on every seller's screen that names a status: *Menunggu* → **Perlu konfirmasi**, *Diproses* → **Pengambilan**, *Batal* → **Dibatalkan** |
+| why | the seller acts on none of the five. They are one question, *has it left yet?*, and five tabs of it pushed the seller's own (Dikirim, Bermasalah, Retur) off the row |
+| Dibatalkan | stays the seller's tab: a cancelled order is not work the warehouse is doing |
+| what it changes | [one-tab-per-status](#one-tab-per-status), which had refused to group any status — because each is a different queue with a different person acting on it. The warehouse's list still has a tab each |
+| pinned by | *Pages/Selling/Orders/List/Tabs* |
+
+## a-statistics-card-opens-its-figures
+
+> Owner, 2027-01-02 — as understood: on *Semua* a card opens a window with its figures; on one status the cards are that
+> status's figures. A table of lines, the same for the total and for a status; the statuses of a card that holds several are
+> pills over it; every value copies without its formatting; a card leads with its transactions, then the items and the value
+> behind their icons.
+
+```
+┌ Total ────────┐ ┌ Proses Gudang ┐ ┌ Dikirim ──────┐        Statistik [Proses Gudang]                 ×
+│ 30 tx         │ │ 12 tx         │ │ 3 tx          │ …      (Semua) (Perlu konfirmasi) (Pengambilan) …
+│ ▣ 44 🧾 Rp 6jt │ │ ▣ 17 🧾 Rp 2jt │ │ ▣ 4 🧾 Rp 1jt  │   →    🛒 Tx                 jumlah pesanan       12 ⧉
+└───────────────┘ └───────────────┘ └───────────────┘        ▣ Item               pcs terjual          17 ⧉
+                                                             …
+                                                             ↗ Margin kotor       31,2% dari …  Rp 640.000 ⧉
+```
+
+| | |
+| --- | --- |
+| the card | transactions in large, *tx* beside them; the pieces and the value under it, each behind its icon; the value short, *Rp 1,6jt* |
+| the lines | Tx · Item · UPT · Nilai transaksi · ATV · Nilai belanja · Margin kotor — what each is, on a quiet line of its own under its name |
+| the pills | *Total* holds every card, *Proses Gudang* its five steps; a card of one status has none |
+| a copied value | [a-status-tabs-figures-copy-as-bare-numbers](context_decision.md#a-status-tabs-figures-copy-as-bare-numbers) |
+| *Proses Gudang*'s badge | light blue (`sky`) |
+| a status tab | its seven figures as cards, in the same order, each copied; nothing to open |
+| a phone | the window is a drawer from the bottom |
+| what it changes | the cards of [the-summary-follows-the-tab](#the-summary-follows-the-tab), which said only how many and how much. They still filter nothing: the tabs do |
+| pinned by | *Pages/Selling/Orders/List/Statistics*, *Features/Orders/OrderSummary* |
+
+## the-margin-has-its-own-column
+
+> Owner, 2027-01-02 — as understood: *Beli* reads *Total beli*; the margin is a field of its own, *Margin kotor*, its
+> percentage a badge under the value.
+
+```
+ Total beli      Total MP       Margin kotor
+ Rp 191.440      Rp 303.500       Rp 112.060
+                 Dibayar pembeli     [36,9%]
+                 Rp 310.000
+```
+
+| | |
+| --- | --- |
+| the sum | unchanged — [the-margin-is-mp-minus-total-beli](#the-margin-is-mp-minus-total-beli): what the platform pays less the goods and the warehouse's fee. It is gross: the platform's cut and the courier's are not in it |
+| the badge | green, red when the order lost money; a dash where no cost is recorded |
+| a phone | on the card: *Margin kotor Rp 112.060* and its badge beside the shop, *Total beli* under it |
+| pinned by | *Pages/Selling/Orders/List/Rows* |
+
+## an-order-row-opens-the-products-ordered
+
+> Owner, 2027-01-02 — as understood: after the parcel, the units, and the units open which products were ordered.
+
+```
+ Pengiriman     Unit          Produk Pesanan #110                                ×
+ [JNE]          5 pcs     →   (2 produk) (5 unit)
+ AJ0954… ⧉      ┄┄┄┄┄         [▣] Sambal Terasi 200g   SBL-200 ⧉            3
+                              [▣] Kopi Arabika 250g    KOP-250 ⧉            2
+```
+
+| | |
+| --- | --- |
+| no money in it | a line's money is what it cost us; beside an order's products it would read as what they sold for |
+| the window | the one every list opens its products in ([a-product-dialog-is-titled-by-its-record](context_decision.md#a-product-dialog-is-titled-by-its-record)) |
+| when it is read | as it opens: the list's rows carry a count, not the products. A skeleton until they land; a read that fails says so there |
+| a click on it | opens the window, never the order |
+| pinned by | *Pages/Selling/Orders/List/Rows*, *Components/Products/ProductLinesDialog* |
+
+## an-order-rows-acts-are-all-behind-its-dots
+
+> Owner, 2027-01-02 — as understood: the *Kirim* button goes.
+
+| | |
+| --- | --- |
+| *Aksi* | the ⋯ alone, on every status; *Jadikan Dikirim* and *Selesaikan Order* stay its first item where they apply, and still ask first ([jadikan-dikirim-and-selesaikan-order-confirm-first](#jadikan-dikirim-and-selesaikan-order-confirm-first)) |
+| what it narrows | a row's crucial step sits at its right ([a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click](context_decision.md#a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click)) — still so on the lists whose rows are worked through, the warehouse's. A seller reads this list; the two moves are made now and then |
+| the order's page | keeps its buttons |
+| pinned by | *Pages/Selling/Orders/List/RowActions* |
+
+## the-order-strip-is-search-warehouse-shop-and-person
+
+> Owner, 2027-01-02 — as understood: the warehouse filter comes out to the left of the shop, who made the order to its right;
+> the shop's list looks like the warehouse's with the marketplace's picture, the people's too, a suspended one marked with a
+> warning icon alone.
+
+```
+[⌕ Cari …        ] [🏬 Gudang ⌄] [🏪 Toko ⌄] [👤 Dibuat oleh ⌄] [📅 Dibuat ⌄] [⚙ Filter 1] [↺ Reset]
+Filter aktif  (Marketplace: 🟧 Shopee ×)
+
+ a shop                     a person
+ [🟧] Melati Official       (RH) Citra Dewi      ⚠
+      [MEL-SHP]                  [@citra]
+```
+
+```mermaid
+flowchart LR
+  S["the strip"] --> K["search · warehouse · shop · who made it · dates"]
+  S --> P["Filter — marketplace, tags, settlement account: a draft until Terapkan"]
+  P --> L["named under the strip, each with its ×"]
+```
+
+| | |
+| --- | --- |
+| the panel | [retur-filters-are-the-order-lists](returns_decision.md#retur-filters-are-the-order-lists)'s shape: pills, Reset and Terapkan at its foot |
+| Reset | at the strip's end, off while nothing narrows |
+| the options | [a-picker-option-leads-with-its-kind](context_decision.md#a-picker-option-leads-with-its-kind), which now covers shops and people |
+| no marketplace pills in the shop's list | asked and refused: the panel's Marketplace already narrows it, and typing *shopee* in the field finds its shops |
+| a phone | the search and Filter; the sheet holds every one of them, the settlement checkbox in a field's box like the rest, and what is set is named under the search |
+| pinned by | *Pages/Selling/Orders/List/Filters*, *Components/Pickers/ShopSelect*, *Components/Pickers/PersonFilterSelect* |
+
+## an-order-without-settlement-reads-tanpa-settlement
+
+> Owner, 2027-01-02 — as understood: *Belum ada akun settlement* is too long.
+
+The badge reads **Tanpa settlement** (en *No settlement*), under the row's status. What sets it is unchanged: no settlement
+account was ever opened for the order. In the Filter panel it is *Akun settlement: Semua · Belum terbuka*.
+
+## the-order-list-has-no-import
+
+> Owner, 2027-01-02 — as understood: the import goes from the order list, since there is a settlement page now; whether orders
+> are ever moved by a file again depends on what settlement turns out to do to the statuses.
+
+| | |
+| --- | --- |
+| gone | *Impor* in the header, its dialog and log from `/orders` |
+| kept in the code | `ImportOrdersDialog`, `OrderImportLog`, `useOrderImport` and their stories — ❓ open: if settlement comes to move the statuses they are deleted; if it does not, the button may come back |
+| *Ekspor* | stays |
+| the importer | the server's RPC is untouched ([the-order-import-moves-statuses-only](#the-order-import-moves-statuses-only)) |
+
+## ubah-toko-is-one-dialog
+
+> Owner, 2027-01-02 — as understood: on a desktop *Ubah Toko* is a window.
+
+```
+Ubah Toko                                            ×
+┌──────────────────────────────────────────────────┐
+│ [🛒] AJ0954283990 ⧉                      [Dikirim] │
+│      [JNE]                                       │
+├──────────────────────────────────────────────────┤
+│ Toko sekarang                                    │
+│ 🟧 Melati Official                               │
+└──────────────────────────────────────────────────┘
+Toko baru *
+[ Pilih toko                                     ⌄ ]
+Hanya toko Shopee tim ini yang boleh Anda kelola.
+                                   [Batal] [Lanjut]
+```
+
+| | |
+| --- | --- |
+| one dialog | the list's ⋯ and the order page's button open the same one; the popover that stood at the row is gone |
+| its card | [an-act-names-its-record-and-its-status-move](context_decision.md#an-act-names-its-record-and-its-status-move), the shop it is in now under a line |
+| a phone | a drawer from the bottom |
+| the focus | on the window itself (on a phone, its ×) until a control is picked: the order is still being read, and the first control there is *Batal* |
+| unchanged | who may, which shops are offered, the confirm naming both shops, the note it writes |
+| pinned by | *Pages/Selling/Orders/List/ShopFix*, *Pages/Selling/Orders/Detail/ShopFix* |
+
+## a-phone-reads-an-order-as-a-card
+
+> Owner, 2027-01-02 — as understood: the phone's list as the restock list's; the statuses break onto more lines instead of
+> scrolling to the right, the warehouse's steps in the same pills.
+
+```
+(≡ Semua) (🏭 Proses Gudang) (🚚 Dikirim)         every status in sight
+(✓ Selesai) (⚠ Bermasalah) …
+──────────────────────────────────────
+(≡ Semua) (📋 Perlu konfirmasi) …               only under Proses Gudang
+
+ⓘ Ketuk untuk membuka, tahan untuk aksi
+╭──────────────────────────────────────────────╮
+│ #110 [Pengambilan]            [⏱ Telat 10 jam] │
+│ SP-2410-1002 ⧉                     Rp 303.500 │
+│ 🟧 Kenanga Official  Margin kotor Rp 112.060 [36,9%] │
+│ ☺ Ani Rahayu             Total beli Rp 191.440 │
+│ [JNE] JNE                               3 pcs │
+│       AJ0954283990 ⧉ ↗                        │
+│ [Tanpa settlement]  (VIP)                     │
+│ Dibuat 27 Des 14:55        MP 27 Des 13:35    │
+╰──────────────────────────────────────────────╯
+```
+
+| | |
+| --- | --- |
+| the pills | [a-phones-statuses-are-pills-on-many-rows](context_decision.md#a-phones-statuses-are-pills-on-many-rows); a line parts the steps from the statuses |
+| the card | [a-phone-card-with-acts-is-held-for-them](context_decision.md#a-phone-card-with-acts-is-held-for-them) |
+| a step's icon | the warehouse list's own; *Sudah diserahkan* keeps the handshake, the lorry being *Dikirim*'s |
+| pinned by | *Pages/Selling/Orders/List*: `Mobile`, *…/Tabs*, *…/Statistics* |

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { MouseEvent, ReactNode } from "react";
+import type { MouseEvent, ReactElement, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge, Box, Button, CloseButton, Dialog, Flex, Icon, Portal, Span, Stack, Table, Text, useBreakpointValue } from "@chakra-ui/react";
 import { Boxes, Package } from "lucide-react";
@@ -52,8 +52,12 @@ export const description =
 const stop = (e: MouseEvent) => e.stopPropagation();
 
 export function ProductLinesDialog({
-  lines,
-  label,
+  lines: given,
+  placeholder,
+  open,
+  onOpenChange,
+  trigger,
+  label = "",
   found,
   title,
   showPrices = true,
@@ -61,9 +65,17 @@ export function ProductLinesDialog({
   identity,
   testId = "product-lines",
 }: {
-  lines: ProductLine[];
+  /** Undefined while the caller still reads them — a list whose rows carry no lines reads them as the dialog opens. */
+  lines: ProductLine[] | undefined;
+  /** What stands in the dialog while `lines` is undefined: a skeleton, or why they could not be read. */
+  placeholder?: ReactNode;
+  /** Opened and closed by the caller, to know when to read the lines. Omitted, the dialog keeps it itself. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** The button that opens it, where it is the row's own figure — *3 pcs*. Omitted, `label` is the quiet "+N more". */
+  trigger?: ReactElement;
   /** The trigger's text — usually "SKU +N more". Already localised; this does not translate it. */
-  label: string;
+  label?: string;
   /**
    * The product a list's search found this row by, as `label` names it — drawn with the matched piece marked, and cut when
    * long; the count after it never is.
@@ -90,6 +102,7 @@ export function ProductLinesDialog({
 }) {
   const { t } = useTranslation();
   const phone = useBreakpointValue({ base: true, md: false }) ?? false;
+  const lines = given ?? [];
 
   const priced = showPrices && lines.some((l) => l.totalPrice !== undefined);
   const goodsTotal = lines.reduce((sum, l) => sum + (l.totalPrice ?? 0), 0);
@@ -115,37 +128,46 @@ export function ProductLinesDialog({
     </Flex>
   );
 
+  // AT THE TEXT'S LEFT EDGE (owner) — in a column a button stretches to the cell's width and centres its label, which then
+  // floated under the line above it.
+  const more = (
+    <Button
+      variant="plain"
+      size="xs"
+      h="auto"
+      px="0"
+      alignSelf="flex-start"
+      justifyContent="flex-start"
+      fontWeight="normal"
+      color="fg.muted"
+      textDecoration="underline"
+      textDecorationStyle="dotted"
+      data-testid={`${testId}-more`}
+      onClick={stop}
+    >
+      {found ? (
+        <>
+          <Span truncate maxW="14rem">
+            <SearchMark text={found.text} term={found.term} />
+          </Span>
+          {label.replace(found.text, "").trim()}
+        </>
+      ) : (
+        label
+      )}
+    </Button>
+  );
+
   return (
-    <Dialog.Root size="lg" lazyMount unmountOnExit scrollBehavior="inside">
-      <Dialog.Trigger asChild>
-        {/* AT THE TEXT'S LEFT EDGE (owner) — in a column a button stretches to the cell's width and centres its label,
-            which then floated under the line above it. */}
-        <Button
-          variant="plain"
-          size="xs"
-          h="auto"
-          px="0"
-          alignSelf="flex-start"
-          justifyContent="flex-start"
-          fontWeight="normal"
-          color="fg.muted"
-          textDecoration="underline"
-          textDecorationStyle="dotted"
-          data-testid={`${testId}-more`}
-          onClick={stop}
-        >
-          {found ? (
-            <>
-              <Span truncate maxW="14rem">
-                <SearchMark text={found.text} term={found.term} />
-              </Span>
-              {label.replace(found.text, "").trim()}
-            </>
-          ) : (
-            label
-          )}
-        </Button>
-      </Dialog.Trigger>
+    <Dialog.Root
+      size="lg"
+      lazyMount
+      unmountOnExit
+      scrollBehavior="inside"
+      open={open}
+      onOpenChange={onOpenChange && ((next) => onOpenChange(next.open))}
+    >
+      <Dialog.Trigger asChild>{trigger ?? more}</Dialog.Trigger>
 
       <Portal>
         <Dialog.Backdrop onClick={stop} />
@@ -160,19 +182,22 @@ export function ProductLinesDialog({
 
             <Dialog.Body pb="6">
               {identity && <Box mb="4">{identity}</Box>}
+              {given === undefined && placeholder}
               {/* HOW MUCH IT IS, AS TWO BADGES (owner, 2026-12-21) — how many products and how many pieces, each its icon and
                   its own quiet colour; never the main tone. */}
-              <Flex gap="2" wrap="wrap" mb="4" data-testid={`${testId}-size`}>
-                <Badge colorPalette="purple" variant="subtle" size="md" data-testid={`${testId}-size-products`}>
-                  <Icon as={Package} boxSize="3.5" />
-                  {t("productLines.products", { count: lines.length })}
-                </Badge>
-                <Badge colorPalette="cyan" variant="subtle" size="md" data-testid={`${testId}-size-units`}>
-                  <Icon as={Boxes} boxSize="3.5" />
-                  {t("productLines.units", { units: lines.reduce((sum, l) => sum + l.quantity, 0n).toString() })}
-                </Badge>
-              </Flex>
-              {picturesFor !== undefined ? (
+              {given && (
+                <Flex gap="2" wrap="wrap" mb="4" data-testid={`${testId}-size`}>
+                  <Badge colorPalette="purple" variant="subtle" size="md" data-testid={`${testId}-size-products`}>
+                    <Icon as={Package} boxSize="3.5" />
+                    {t("productLines.products", { count: lines.length })}
+                  </Badge>
+                  <Badge colorPalette="cyan" variant="subtle" size="md" data-testid={`${testId}-size-units`}>
+                    <Icon as={Boxes} boxSize="3.5" />
+                    {t("productLines.units", { units: lines.reduce((sum, l) => sum + l.quantity, 0n).toString() })}
+                  </Badge>
+                </Flex>
+              )}
+              {given === undefined ? null : picturesFor !== undefined ? (
                 <PicturedLines lines={lines} teamId={picturesFor} priced={priced} unitPrice={unitPrice} total={total} phone={phone} testId={testId} />
               ) : phone ? (
                 // A PHONE READS EACH LINE AS A BLOCK — the name at full width, then the SKU and the arithmetic.

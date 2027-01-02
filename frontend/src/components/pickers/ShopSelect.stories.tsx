@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Dialog, Portal } from "@chakra-ui/react";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { Store } from "lucide-react";
 import { expect, fn, screen, spyOn, waitFor, within } from "storybook/test";
 import { Code, ConnectError } from "@connectrpc/connect";
 
@@ -76,10 +77,10 @@ export const ADialogStartingOnItKeepsTheFocus: Story = {
   },
 };
 
-// Each option carries the shop's name AND its marketplace as the standard-coloured MarketplaceBadge
-// — two shops with similar names ("Melati Official" / "Melati Store") stay distinguishable, and a
-// shop's marketplace reads the same here as in every table.
-export const OptionsCarryTheMarketplaceBadge: Story = {
+// Each option leads with its marketplace's LOGO in a tile, then the shop's name over its code
+// (a-picker-option-leads-with-its-kind) — two shops with similar names ("Melati Official" / "Melati Store") stay
+// distinguishable. The tile says the marketplace's name to a screen reader.
+export const OptionsLeadWithTheMarketplaceLogo: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
@@ -89,9 +90,37 @@ export const OptionsCarryTheMarketplaceBadge: Story = {
     await waitFor(() => expect(option).toBeVisible());
 
     await expect(option).toHaveTextContent(shops[0]!.name);
-    await expect(
-      within(option).getByTestId(`marketplace-badge-${shops[0]!.marketplace}`),
-    ).toBeInTheDocument();
+    await expect(within(option).getByRole("img", { name: "Shopee" })).toBeVisible();
+    await expect(within(option).getByTestId(`shop-select-code-${shops[0]!.id}`)).toHaveTextContent(shops[0]!.shopCode);
+  },
+};
+
+// The code narrows the list too, as the name and the marketplace do.
+export const TheCodeNarrowsTheList: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await userEvent.click(canvas.getByTestId("shop-select"));
+    await waitFor(() => expect(canvas.getByTestId("shop-select-option-21")).toBeVisible());
+    await userEvent.type(canvas.getByTestId("shop-select"), "mel-laz", { delay: 40 });
+
+    await waitFor(() => expect(canvas.getAllByTestId(/^shop-select-option-/)).toHaveLength(1));
+    await expect(canvas.getByTestId("shop-select-option-23")).toHaveTextContent("Melati Grosir");
+  },
+};
+
+// A FILTER ON A STRIP CARRIES ITS ICON (a-strip-filter-carries-its-icon), at the field's start and clear of its words;
+// nothing by default.
+export const AFilterCarriesItsIcon: Story = {
+  args: { asFilter: true, icon: Store },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const field = canvas.getByTestId("shop-select");
+    const icon = canvas.getByTestId("shop-select-icon").getBoundingClientRect();
+    const box = field.getBoundingClientRect();
+
+    await expect(icon.left).toBeGreaterThanOrEqual(box.left);
+    await expect(box.left + parseFloat(getComputedStyle(field).paddingInlineStart)).toBeGreaterThanOrEqual(icon.right);
   },
 };
 

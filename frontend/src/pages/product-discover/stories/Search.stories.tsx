@@ -93,7 +93,7 @@ export const NothingMatches: Story = {
 
     // In one input event (`fillIn`, #482), as the searches above — and its answer waited for with a check that costs
     // nothing while it fails: a `findBy…` dumps the whole grid on every miss, and on a busy run that held back the read
-    // and redraw it waited for (SellerOrderList's *An Empty Search*, the same).
+    // and redraw it waited for (the order list's *An Empty Search*, the same).
     await fillIn(canvas.getByTestId("discover-search"), "zzz");
 
     await waitFor(() => expect(canvas.queryByTestId("discover-none-match")).not.toBeNull());

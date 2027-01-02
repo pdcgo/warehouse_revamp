@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import { Badge, Box, Flex, Icon, Stack, Text } from "@chakra-ui/react";
+import { Badge, Box, Flex, Icon, Span, Stack, Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
-import { Clock } from "lucide-react";
+import { Clock, Phone, UserRound } from "lucide-react";
 
 import { ShopItem } from "../../components/entity/ShopItem";
 import { BrandLogo } from "../../components/badges/BrandLogo";
@@ -27,6 +27,9 @@ import {
 import type { Urgency } from "./deadline";
 import { deadlineUrgency, hoursFromNow } from "./deadline";
 import { CopyText } from "../../components/chrome/CopyText";
+import { SearchMark } from "../../components/chrome/SearchMark";
+import type { Order } from "../../gen/warehouse/selling/v1/order_pb";
+import { isFoundIn, isRecordNumber } from "../../lib/searchHit";
 import { TrackingLink, useTrackingHref } from "../shipment/CourierTrackingLink";
 
 // THE CELLS THE ORDER TABLE HAS NO SHARED COMPONENT FOR.
@@ -321,45 +324,23 @@ export function SpendCell({ goodsCost, fees }: { goodsCost: number; fees: number
 }
 
 /**
- * WHAT THE STOREFRONT TOOK, and WHAT IS LEFT OF IT.
- *
- * ```
- * margin     = harga MP − total beli
- * persentase = margin ÷ harga MP
- * ```
- *
- * ⚠ THE MARGIN BELONGS UNDER THIS FIGURE, NOT UNDER BELI, because this is what it is measured against.
- * Under Beli the percentage read as a share of the cost — a mark-up, which is a different number that
- * looks the same.
- *
- * ⚠ IT NEEDS THREE FACTS, SO IT HAS THREE WAYS TO BE UNKNOWN. A `platform_total` of 0 is NOT RECORDED,
- * not a sale of nothing; a `goods_cost` of 0 is unknown rather than free; a `null` fee was never priced — any one
- * missing and the margin refuses. A full-price order with no recorded platform payment would otherwise read
- * as −100%. The strip's census leaves out exactly the same orders (`OrderStatusCount.margin_unknown`).
+ * WHAT THE STOREFRONT TOOK.
  *
  * ⚠ THE FIGURE IS THE ORDER'S HARGA JUAL (`orderSale`, harga-jual-is-the-subtotal-when-the-order-has-its-deductions):
  * the marketplace's subtotal when the order carries its breakdown, else what the buyer paid — the figure the list's
  * header sums and its Harga jual sort orders by on the server. For such an order what the buyer paid is a smaller muted
- * line under the margin, *Dibayar pembeli* (`buyerPaid`); an order without one draws exactly the two lines it always did.
+ * line under it, *Dibayar pembeli* (`buyerPaid`); an order without one is the one figure.
  */
 export function MpTotalCell({
   sale,
   buyerPaid,
-  goodsCost,
-  fees,
 }: {
   /** The order's Harga jual — `orderSale(order)`. A double, frozen exact at placement. 0 = not recorded. */
   sale: number;
   /** What the buyer paid — `orderBuyerPaid(order)`: only for an order carrying its breakdown, else `undefined`. */
   buyerPaid?: number;
-  goodsCost: number;
-  /** The order's frozen fee, or `null` when it was never priced — then there is no total beli to take a margin from. */
-  fees: number | null;
 }) {
   const { t } = useTranslation();
-  const spend = orderSpend(goodsCost, fees ?? 0, goodsCost > 0 && fees !== null);
-  const margin = orderMargin(sale, spend);
-  const pct = formatMarginPct(orderMarginPct(sale, spend));
 
   return (
     <Stack gap="0.5" minW="0" align="end">
@@ -371,16 +352,8 @@ export function MpTotalCell({
         <Nothing testId="order-total-mp-none" />
       )}
 
-      {margin !== null && (
-        <Under testId="order-margin">
-          {formatRupiah(margin)}
-          {pct !== null && ` · ${pct}`}
-        </Under>
-      )}
-
-      {/* Under the margin, as TWO rows — *Dibayar pembeli* / *Rp 105.000*, each whole. As one row it widened the column
-          (at 1181 that cut the Toko and *oleh …* cells of every row); as a wrapping row it was cut on a phone, where the
-          column is as narrow as its widest figure. Each row is no wider than the margin line above it. */}
+      {/* As TWO rows — *Dibayar pembeli* / *Rp 105.000*, each whole. As one row it widened the column (at 1181 that cut the
+          Toko and *oleh …* cells of every row). */}
       {buyerPaid !== undefined && (
         <Under testId="order-buyer-paid" lines={2}>
           <Box as="span" display="block" whiteSpace="nowrap">
@@ -392,6 +365,46 @@ export function MpTotalCell({
         </Under>
       )}
     </Stack>
+  );
+}
+
+/**
+ * WHAT IS LEFT OF IT — the order's margin in a column of its own (owner), its percentage a badge under it.
+ *
+ * ```
+ * margin     = harga MP − total beli
+ * persentase = margin ÷ harga MP
+ * ```
+ *
+ * ⚠ IT NEEDS THREE FACTS, SO IT HAS THREE WAYS TO BE UNKNOWN. A `platform_total` of 0 is NOT RECORDED,
+ * not a sale of nothing; a `goods_cost` of 0 is unknown rather than free; a `null` fee was never priced — any one
+ * missing and the margin refuses. A full-price order with no recorded platform payment would otherwise read
+ * as −100%. The strip's census leaves out exactly the same orders (`OrderStatusCount.margin_unknown`).
+ */
+export function MarginCell({ sale, goodsCost, fees }: { sale: number; goodsCost: number; fees: number | null }) {
+  const spend = orderSpend(goodsCost, fees ?? 0, goodsCost > 0 && fees !== null);
+  const margin = orderMargin(sale, spend);
+
+  if (margin === null) return <Nothing testId="order-margin-none" />;
+
+  return (
+    <Stack gap="0.5" minW="0" align="end">
+      <Text whiteSpace="nowrap" data-testid="order-margin">
+        {formatRupiah(margin)}
+      </Text>
+      <MarginPctBadge margin={margin} pct={orderMarginPct(sale, spend)} />
+    </Stack>
+  );
+}
+
+/** The margin's share of the sale — green while the order earns, red where it loses, as on the order's page. */
+export function MarginPctBadge({ margin, pct }: { margin: number; pct: number | null }) {
+  const text = formatMarginPct(pct);
+
+  return text === null ? null : (
+    <Badge colorPalette={margin < 0 ? "error" : "success"} size="sm" flexShrink={0} data-testid="order-margin-pct">
+      {text}
+    </Badge>
   );
 }
 
@@ -467,7 +480,60 @@ export function DeadlineCell({ unix }: { unix: bigint }) {
   );
 }
 
-// ── The warehouse row's cells (`the-warehouse-row-is-the-old-systems-columns`) ─────────────────────
+// ── The cells both order lists draw — the warehouse's and the selling team's ─────────────────────
+
+/** An order's own number — marked only when the search is that number, whole. */
+export function OrderNumber({ id, term }: { id: bigint; term?: string }) {
+  return <SearchMark text={`#${id}`} term={isRecordNumber(id, term) ? `#${id}` : undefined} />;
+}
+
+/**
+ * WHAT THE SEARCH FOUND IT BY THAT THE ROW DOES NOT DRAW — its buyer's name or phone (a-search-marks-what-it-found).
+ * Nothing when the row is there for something it shows.
+ */
+export function FoundBuyer({
+  order,
+  term,
+  testId,
+}: {
+  order: Pick<Order, "customerName" | "customerPhone">;
+  term?: string;
+  testId: string;
+}) {
+  const found = [
+    { icon: UserRound, text: order.customerName },
+    { icon: Phone, text: order.customerPhone },
+  ].filter((fact) => isFoundIn(fact.text, term));
+
+  if (found.length === 0) return null;
+
+  return (
+    <Stack gap="0.5" fontSize="xs" minW="0" data-testid={testId}>
+      {found.map((fact) => (
+        <Flex key={fact.text} align="center" gap="1.5" minW="0">
+          <Icon as={fact.icon} boxSize="3.5" color="fg.muted" flexShrink={0} />
+          <Span truncate title={fact.text}>
+            <SearchMark text={fact.text} term={term} />
+          </Span>
+        </Flex>
+      ))}
+    </Stack>
+  );
+}
+
+/** WHOSE ORDER — the selling team's name over its code (a-lists-team-is-its-name-over-its-code). */
+export function SellerCell({ name, code, testId, codeTestId }: { name: string; code?: string; testId: string; codeTestId: string }) {
+  return (
+    <Stack gap="1" align="start" minW="0" data-testid={testId}>
+      <Span lineClamp={1}>{name || "—"}</Span>
+      {code && (
+        <Badge colorPalette="gray" variant="subtle" data-testid={codeTestId}>
+          {code}
+        </Badge>
+      )}
+    </Stack>
+  );
+}
 
 /**
  * THE STOREFRONT AND ITS NAME FOR THE ORDER — the marketplace's logo and the shop's name, `(S) Melati Official`, over the
@@ -519,20 +585,25 @@ export function AwbCell({
   code,
   mark,
   highlight,
+  tracked = false,
 }: {
   channelId: bigint;
   code?: string;
   mark?: ReactNode;
   /** The list's search term — its place in the resi is marked yellow. */
   highlight?: string;
+  /** The ↗ to the courier's tracking page after the resi, where the courier has one — the selling team's list. */
+  tracked?: boolean;
 }) {
   const value = (code ?? "").trim();
+  const trackingHref = useTrackingHref(channelId, value);
 
   return (
     <Stack gap="0.5" minW="0" align="start">
       {channelId > 0n ? <OrderCourierBadge channelId={channelId} /> : <Nothing testId="order-courier-none" />}
       <Flex align="center" gap="1">
         {value === "" ? <Nothing testId="order-receipt-none" /> : <CopyText value={value} mono fontSize="xs" maxW="10rem" highlight={highlight} testId="order-receipt" />}
+        {tracked && trackingHref && <TrackingLink href={trackingHref} testId="order-receipt-track" />}
         {mark}
       </Flex>
     </Stack>

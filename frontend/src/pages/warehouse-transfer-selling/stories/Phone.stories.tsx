@@ -230,7 +230,7 @@ export const Indonesian: Story = {
 
     await expect(canvas.getByRole("heading", { name: "Transfer Stok" })).toBeVisible();
     await expect(canvas.getByTestId("open-create-transfer")).toHaveAccessibleName("Transfer Baru");
-    await expect(canvas.getByTestId("transfer-tab-all")).toHaveTextContent("Semua Status");
+    await expect(canvas.getByTestId("transfer-tab-all")).toHaveTextContent("Semua");
     await expect(canvas.getByTestId("transfer-cost-603")).toHaveTextContent(/^Rp\s?18\.000$/);
     await expect(canvas.getByTestId("transfer-cost-603")).toHaveAttribute("title", "Ongkir");
     await expect(canvas.getByTestId("transfers-hold-hint")).toBeVisible();

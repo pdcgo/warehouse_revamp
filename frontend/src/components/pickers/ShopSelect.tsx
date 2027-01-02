@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { Combobox, HStack, Span, useListCollection } from "@chakra-ui/react";
+import type { ElementType } from "react";
+import { Badge, Combobox, Flex, Icon, Stack, Text, useListCollection } from "@chakra-ui/react";
+import { Store } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useShopOptions } from "../../features/shops/queries";
 import { ShopStatusBadge } from "../../features/shops/ShopStatusBadge";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
-import { MarketplaceBadge, marketplaceLabel } from "../badges/MarketplaceBadge";
+import { BrandLogo, marketplaceLogo } from "../badges/BrandLogo";
+import { marketplaceLabel } from "../badges/MarketplaceBadge";
 import { searchOnlyWhatIsTyped } from "../../lib/comboboxSearch";
 import { ComboboxTextOnFill } from "./ComboboxTextOnFill";
 
@@ -49,6 +52,8 @@ export interface ShopSelectProps {
    * so. Never on a form that writes new selling: those offer open shops only.
    */
   asFilter?: boolean;
+  /** A small icon at the field's start, for a FILTER on a strip (a-strip-filter-carries-its-icon). Nothing by default. */
+  icon?: ElementType;
   /** The caller's own words for the empty field; omitted = the app's `shops.select.placeholder` ("Select a shop"). */
   placeholder?: string;
   disabled?: boolean;
@@ -59,22 +64,27 @@ export interface ShopSelectProps {
 interface ShopItem {
   label: string;
   value: string;
+  /** The shop's code — the badge under its name. */
+  code: string;
   marketplace: Marketplace;
   /** A closed shop — offered by `withClosed`, or kept by `keepClosed`. */
   closed: boolean;
 }
 
 // ShopSelect is the shared marketplace-shop picker for a selling team (#90). It emits a shop id; each
-// option shows the shop's name AND its marketplace as the standard-coloured MarketplaceBadge (#84),
-// so two shops with similar names stay distinguishable and a shop's marketplace reads the same here
-// as everywhere else.
+// option is drawn as a warehouse's is (a-picker-option-leads-with-its-kind): the marketplace's LOGO in a
+// tile, the shop's name on its own line, its code as a badge under it — so two shops with similar names
+// stay distinguishable. The logo carries the marketplace's name for a screen reader.
+//
+//   [🟧]  Melati Official
+//         [MEL-SHP] [🔒 Tutup]
 //
 // ⚠ IT IS A SEARCH SELECT, not a plain dropdown (owner) — a picker over data that GROWS is typed
 // into, and only static, small sets (the marketplaces, a role, a team type) stay plain lists. A team
 // runs a handful of shops today and there is no ceiling on that, so the list is loaded whole (one
-// request, no paging) and FILTERED IN THE FIELD, on the shop's name or its marketplace: typing
+// request, no paging) and FILTERED IN THE FIELD, on the shop's name, its code or its marketplace: typing
 // "shopee" narrows to that storefront's shops without touching the marketplace prop.
-export const description = "Searchable marketplace-shop picker for a selling team (Chakra Combobox over ShopList) — type to filter by shop name or marketplace. Emits a shop id, and 0n when cleared. Each option carries the shop's name and its standard-coloured MarketplaceBadge. Optionally narrowed to one marketplace — and a filter that excludes the current value clears it. `writable` offers only the shops the signed-in person may write on (a grant, or the team's owner or admin) — the picker of a write. A closed shop is never offered unless asked: `withClosed` offers the team's closed shops, badged, after the open ones (the statement import, an expense, the order import); `keepClosed` keeps a value that is a closed shop, badged, rather than clearing it (the order form's waiting draft). `asFilter` is a read filter's picker (report-filters-offer-closed-shops): the closed shops after the open ones, badged, and a picked closed shop keeps its badge in the field.";
+export const description = "Searchable marketplace-shop picker for a selling team (Chakra Combobox over ShopList) — type to filter by shop name, code or marketplace. Emits a shop id, and 0n when cleared. Each option leads with its marketplace's logo in a tile, then the shop's name over its code. Optionally narrowed to one marketplace — and a filter that excludes the current value clears it. `writable` offers only the shops the signed-in person may write on (a grant, or the team's owner or admin) — the picker of a write. A closed shop is never offered unless asked: `withClosed` offers the team's closed shops, badged, after the open ones (the statement import, an expense, the order import); `keepClosed` keeps a value that is a closed shop, badged, rather than clearing it (the order form's waiting draft). `asFilter` is a read filter's picker (report-filters-offer-closed-shops): the closed shops after the open ones, badged, and a picked closed shop keeps its badge in the field.";
 
 // One empty list for every render, so "nothing loaded yet" is the SAME value each time — a fresh `[]`
 // is a new identity, and any memo or effect keyed on it would re-run on every render.
@@ -89,6 +99,7 @@ export function ShopSelect({
   withClosed = false,
   keepClosed = false,
   asFilter = false,
+  icon,
   placeholder,
   disabled,
   testId = "shop-select",
@@ -178,6 +189,7 @@ export function ShopSelect({
       ...shops.map((shop) => ({
         label: shop.name,
         value: shop.id.toString(),
+        code: shop.shopCode,
         marketplace: shop.marketplace,
         closed: false,
       })),
@@ -185,6 +197,7 @@ export function ShopSelect({
       ...closedShops.map((shop) => ({
         label: shop.name,
         value: shop.id.toString(),
+        code: shop.shopCode,
         marketplace: shop.marketplace,
         closed: true,
       })),
@@ -200,7 +213,7 @@ export function ShopSelect({
     initialItems: [],
     itemToString: (item) => item.label,
     itemToValue: (item) => item.value,
-    // Name OR MARKETPLACE, because "which Shopee shop was it?" is how somebody actually remembers an
+    // Name, CODE OR MARKETPLACE, because "which Shopee shop was it?" is how somebody actually remembers an
     // order. The default matcher only sees the string the item renders as, which is the name.
     filter: (_itemText, filterText, item) => {
       const needle = filterText.trim().toLowerCase();
@@ -211,6 +224,7 @@ export function ShopSelect({
 
       return (
         item.label.toLowerCase().includes(needle) ||
+        item.code.toLowerCase().includes(needle) ||
         marketplaceLabel(item.marketplace).toLowerCase().includes(needle)
       );
     },
@@ -259,7 +273,21 @@ export function ShopSelect({
       }}
     >
       <ComboboxTextOnFill filled={filled === null ? null : `ready-${filled}`} />
-      <Combobox.Control>
+      <Combobox.Control position="relative">
+        {icon && (
+          <Icon
+            as={icon}
+            boxSize="4"
+            color="fg.muted"
+            position="absolute"
+            insetStart="3"
+            top="50%"
+            translate="0 -50%"
+            pointerEvents="none"
+            zIndex="1"
+            data-testid="shop-select-icon"
+          />
+        )}
         {/* A NARROWED-TO-NOTHING list says which storefront it found nothing on. "Select a shop"
             over an empty dropdown reads as a broken control; "No Shopee shops" is a fact about the
             team, and points at the filter as the thing to change. Every word the picker writes itself is the app's
@@ -267,6 +295,7 @@ export function ShopSelect({
             is marketplaceLabel's. A caller's own placeholder still wins over the default one. */}
         <Combobox.Input
           data-testid={testId}
+          ps={icon ? "9" : undefined}
           // Room for the badge beside the indicators, so a long name stops before it rather than running under it.
           pe={pickedClosed ? "calc(var(--combobox-input-height) * 1.5 + 4.5rem)" : undefined}
           placeholder={
@@ -297,16 +326,53 @@ export function ShopSelect({
               key={item.value}
               data-testid={`shop-select-option-${item.value}`}
             >
-              <HStack gap="2">
-                <Span>{item.label}</Span>
-                <MarketplaceBadge marketplace={item.marketplace} size="sm" />
-                {item.closed && <ShopStatusBadge size="xs" testId={`shop-select-closed-${item.value}`} />}
-              </HStack>
+              <ShopOption item={item} />
               <Combobox.ItemIndicator />
             </Combobox.Item>
           ))}
         </Combobox.Content>
       </Combobox.Positioner>
     </Combobox.Root>
+  );
+}
+
+/**
+ * A SHOP, AS AN OPTION — WarehouseOption's shape (a-picker-option-leads-with-its-kind): the marketplace's logo in the
+ * tile, the name, and its code as a badge under it. A marketplace with no logo (Other) keeps the shop's own icon.
+ */
+function ShopOption({ item }: { item: ShopItem }) {
+  return (
+    <Flex align="center" gap="2.5" minW="0" flex="1">
+      <Flex
+        boxSize="8"
+        flexShrink={0}
+        align="center"
+        justify="center"
+        borderRadius="l2"
+        bg="bg.muted"
+        color="fg.muted"
+        role="img"
+        aria-label={marketplaceLabel(item.marketplace)}
+      >
+        {marketplaceLogo(item.marketplace) ? (
+          <BrandLogo marketplace={item.marketplace} size="md" />
+        ) : (
+          <Icon as={Store} boxSize="4" aria-hidden />
+        )}
+      </Flex>
+      <Stack gap="0.5" minW="0" align="start">
+        <Text lineClamp={1}>{item.label}</Text>
+        {(item.code || item.closed) && (
+          <Flex align="center" gap="1" wrap="wrap">
+            {item.code && (
+              <Badge size="sm" variant="subtle" colorPalette="gray" data-testid={`shop-select-code-${item.value}`}>
+                {item.code}
+              </Badge>
+            )}
+            {item.closed && <ShopStatusBadge size="sm" testId={`shop-select-closed-${item.value}`} />}
+          </Flex>
+        )}
+      </Stack>
+    </Flex>
   );
 }

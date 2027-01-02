@@ -12,7 +12,8 @@ its money, who may do what — stays in [inventory/restock_decision.md](../../bu
 | [the-restock-list-follows-the-screen-rules](#the-restock-list-follows-the-screen-rules) | the selling team's restock list takes every rule in `context_decision.md` before the owner's own pass — a title, the card strip, `FilterBar`, two-line cells, a block per restock on a phone, `EmptyHint`, `GrowingPager`. Its column order and its *Restok* column are REPLACED by [the-restock-list-leads-with-its-references](#the-restock-list-leads-with-its-references); its two in-flight cards by [the-restock-statistics-count-transactions-under-the-tabs](#the-restock-statistics-count-transactions-under-the-tabs) |
 | [the-restock-list-leads-with-its-references](#the-restock-list-leads-with-its-references) | the columns run Referensi · Pemasok · Gudang · Produk · Total · Pengiriman · Status · Dibuat · Diterima · Aksi; the order number and the tracking number are copyable, cut at a width with a tooltip saying them whole — 🔄 2026-12-24: the columns are now [the-restock-lists-columns](#the-restock-lists-columns) |
 | [the-restock-lists-columns](#the-restock-lists-columns) | both restock lists read who, then the parcel, then its order id, then the goods: Gudang (or Dari) · Pengiriman · Order ID · Produk · … — the courier over its resi, the order id its own column, no store name under the supplier |
-| [the-restock-statistics-count-transactions-under-the-tabs](#the-restock-statistics-count-transactions-under-the-tabs) | the statistics sit under the status tabs, shut until opened — Semua Status: the total and a card per status, led by the transaction count; a status: Transaksi · Jumlah barang · Jumlah SKU · Nilai barang · Ongkir COD · Nilai transaksi, its Rincian › per paying account. Sample figures, marked. Its own row for the Statistik button is REPLACED by [the-statistics-button-ends-the-tab-row](#the-statistics-button-ends-the-tab-row) |
+| [rincian-stands-beside-the-sum](#rincian-stands-beside-the-sum) | on the statistics' *Nilai transaksi* card *Rincian ›* stands beside *barang + ongkir*, not at the end of the card's name |
+| [the-restock-statistics-count-transactions-under-the-tabs](#the-restock-statistics-count-transactions-under-the-tabs) | the statistics sit under the status tabs, shut until opened — Semua Status: the total and a card per status, led by the transaction count; a status: Transaksi · Jumlah barang · Jumlah SKU · Nilai barang · Ongkir COD · Nilai transaksi, its Rincian › per paying account. Sample figures, marked. Its own row for the Statistik button is REPLACED by [the-statistics-button-ends-the-tab-row](#the-statistics-button-ends-the-tab-row) — 🔄 2027-01-02: *Rincian ›* stands beside *barang + ongkir*, [rincian-stands-beside-the-sum](#rincian-stands-beside-the-sum); a status tab's figures copy, [a-status-tabs-figures-copy-as-bare-numbers](context_decision.md#a-status-tabs-figures-copy-as-bare-numbers) |
 | [the-statistics-button-ends-the-tab-row](#the-statistics-button-ends-the-tab-row) | the Statistik button sits at the right end of the tab row on a desktop, and is an icon beside Filter on a phone — no row of its own. A rule for every list since: [a-statistics-button-ends-the-tab-row](context_decision.md#a-statistics-button-ends-the-tab-row) |
 | [the-restock-list-exports-and-filters-by-courier](#the-restock-list-exports-and-filters-by-courier) | **Ekspor** beside *Restok Baru* and a **courier** filter after the warehouse — both on screen and marked `dropped`: the contract has neither yet |
 | [a-restock-cancel-warns-it-will-be-checked](#a-restock-cancel-warns-it-will-be-checked) | the cancel dialog says, in a warning, that a cancellation is checked — on the list's ⋯ and on the detail's header alike · 🔄 2026-12-21: it warns that a cancel cannot be undone — [a-restock-cancel-warns-it-cannot-be-undone](#a-restock-cancel-warns-it-cannot-be-undone) |
@@ -5611,3 +5612,21 @@ flowchart LR
 | the same order | the transfers' ([the-transfer-lists-columns](warehouse_transfer_decision.md#the-transfer-lists-columns)), the custom shipments' ([the-warehouses-parcel-columns](custom_shipment_warehouse_decision.md#the-warehouses-parcel-columns)) and the returns' ([the-retur-lists-columns](returns_decision.md#the-retur-lists-columns)) |
 | a phone | unchanged |
 | pinned by | *Pages/Selling/Inventories/Restock/List/Rows*, *Pages/Warehouse/Inventories/Restock/List/Rows* |
+
+## rincian-stands-beside-the-sum
+
+> Owner, 2027-01-02 — as understood: *Rincian ›* moves from the card's name to beside what the value adds up.
+
+```
+before  ┌ Nilai transaksi  Rincian › ┐     now  ┌ Nilai transaksi ───────────┐
+        │ Rp 1.175.000               │          │ Rp 1.175.000 ⧉             │
+        │ barang + ongkir            │          │ barang + ongkir  Rincian › │
+        └────────────────────────────┘          └────────────────────────────┘
+```
+
+| | |
+| --- | --- |
+| why | it opens how the sum is made, and that line is what names the sum |
+| a phone | alone on that line, under the figure: two cards to a row leave no room for both |
+| the other cards with a breakdown | unchanged — [a-breakdown-opens-from-rincian](context_decision.md#a-breakdown-opens-from-rincian) still puts it at the end of the card's name |
+| pinned by | *Pages/Selling/Inventories/Restock/List/Statistics* |

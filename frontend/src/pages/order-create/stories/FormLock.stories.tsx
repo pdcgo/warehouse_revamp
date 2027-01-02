@@ -352,7 +352,7 @@ export const TryAgainWarnsAboutTheFirstOrder: Story = {
     const link = within(dialog).getByTestId("duplicate-ref-order-link-900");
     await expect(link).toHaveTextContent("Order #900");
     await expect(link).toHaveAttribute("target", "_blank");
-    await expect(within(dialog).getByTestId("duplicate-ref-order-900")).toHaveTextContent("Pending");
+    await expect(within(dialog).getByTestId("duplicate-ref-order-900")).toHaveTextContent("To confirm");
     await expect(within(dialog).getByTestId("duplicate-ref-create-anyway")).toHaveTextContent("Create Anyway");
 
     // Still locked behind the dialog, nothing resent yet.

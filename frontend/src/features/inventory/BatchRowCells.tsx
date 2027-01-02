@@ -104,14 +104,37 @@ export function BatchStockBadge({ batch, list }: BatchPart) {
   );
 }
 
-/** WHAT IS LEFT OF IT, its badge under it. */
+/** WHAT IS LEFT OF WHAT ARRIVED — *24 / 40* — its badge under it. */
 export function BatchReadyCell({ batch, list }: BatchPart) {
   return (
     <Stack gap="1" align="end">
-      <Text fontWeight="bold" data-testid={partId(list, "ready", batch)}>
-        {batch.ready.toString()}
+      <Text whiteSpace="nowrap">
+        <Span fontWeight="bold" data-testid={partId(list, "ready", batch)}>
+          {batch.ready.toString()}
+        </Span>
+        <Span color="fg.muted" data-testid={partId(list, "arrived", batch)}>
+          {` / ${batch.arrived}`}
+        </Span>
       </Text>
       <BatchStockBadge batch={batch} list={list} />
+    </Stack>
+  );
+}
+
+/** WHAT THOSE UNITS ARE WORTH NOW, over what the arrival was worth when it was accepted — nothing under an unknown cost. */
+export function BatchReadyValueCell({ batch, list }: BatchPart) {
+  const money = useBatchMoney();
+
+  return (
+    <Stack gap="1" align="end" whiteSpace="nowrap">
+      <Text fontWeight="bold" data-testid={partId(list, "ready-value", batch)}>
+        {money(batch, batch.readyValue)}
+      </Text>
+      {batch.costKnown && (
+        <Text fontSize="xs" color="fg.muted" data-testid={partId(list, "arrived-value", batch)}>
+          / {formatRupiah(batch.lineCost)}
+        </Text>
+      )}
     </Stack>
   );
 }

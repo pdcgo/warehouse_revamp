@@ -174,9 +174,10 @@ export const AMonitorHasNoButton: Story = {
 // ── THE FORM ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * WHAT CHANGES, BEFORE ANYTHING POSTS — the current price, the new one, the reason; then the units left (unchanged) and
- * their value, by units × the difference (batch.md: change_valuation = delta_price_unit × stock_count). Save waits for
- * the reason.
+ * WHAT CHANGES, BEFORE ANYTHING POSTS (koreksi-harga-reads-from-its-card) — the batch's card says the price now and how
+ * many pieces are ready out of what arrived; the table reads the price and the value of those pieces now beside after, and
+ * their difference (batch.md: change_valuation = delta_price_unit × stock_count) — a dash until a price is typed. Save
+ * waits for the reason.
  */
 export const TheFormSaysWhatChanges: Story = {
   name: "Form — what changes",
@@ -184,14 +185,22 @@ export const TheFormSaysWhatChanges: Story = {
     const { section } = await batchSection(canvasElement);
     const form = await openForm(section, 7001n);
 
-    await expect(form.getByTestId("correct-price-batch")).toHaveTextContent("Batch #7001 · Gudang Pusat");
-    await expect(form.getByTestId("correct-price-current")).toHaveTextContent("Rp 45.700");
-    await expect(form.getByTestId("correct-price-effect-units")).toHaveTextContent("30 pcs · unchanged");
-    await expect(form.getByTestId("correct-price-effect-value")).toHaveTextContent("Rp 1.371.000");
+    const card = within(form.getByTestId("correct-price-subject"));
+    await expect(card.getByTestId("correct-price-batch")).toHaveTextContent("Batch #7001 · Gudang Pusat");
+    await expect(card.getByTestId("correct-price-current")).toHaveTextContent("Rp 45.700");
+    await expect(card.getByTestId("correct-price-ready")).toHaveTextContent(/^30 \/ \d+$/);
+
+    const cells = (row: string) =>
+      within(form.getByTestId(`correct-price-effect-${row}`))
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent!.replace(/\s/g, " "));
+    await expect(cells("price")).toEqual(["Price", "Rp 45.700", "—"]);
+    await expect(cells("value")).toEqual(["Stock value (30)", "Rp 1.371.000", "—"]);
     await expect(form.getByTestId("correct-price-effect-delta")).toHaveTextContent("—");
 
     await typePrice(form, "44500");
-    await expect(form.getByTestId("correct-price-effect-value")).toHaveTextContent("Rp 1.371.000 → Rp 1.335.000");
+    await expect(cells("price")).toEqual(["Price", "Rp 45.700", "Rp 44.500"]);
+    await expect(cells("value")).toEqual(["Stock value (30)", "Rp 1.371.000", "Rp 1.335.000"]);
     await expect(form.getByTestId("correct-price-effect-delta")).toHaveTextContent("−Rp 36.000");
     // The reason is required — Save waits for it.
     await expect(form.getByTestId("correct-price-save")).toBeDisabled();
@@ -264,7 +273,7 @@ export const NoUnitsLeftHasNothingToCorrect: Story = {
     await expect(form.getByTestId("correct-price-no-units")).toHaveTextContent("This batch has no units left.");
     await expect(form.getByTestId("correct-price-new")).toBeDisabled();
     await expect(form.getByTestId("correct-price-reason")).toBeDisabled();
-    await expect(form.getByTestId("correct-price-effect-units")).toHaveTextContent("0 pcs · unchanged");
+    await expect(form.getByTestId("correct-price-ready")).toHaveTextContent(/^0 \//);
     await expect(screen.getByTestId("correct-price-save")).toBeDisabled();
   },
 };

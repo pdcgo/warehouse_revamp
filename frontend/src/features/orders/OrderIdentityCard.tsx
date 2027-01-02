@@ -14,11 +14,14 @@ import { useShipmentChannelsByIds } from "../shipment/queries";
 export function OrderIdentityCard({
   order,
   status,
+  foot,
   testId,
 }: {
   order: Pick<Order, "receiptCode" | "shipmentChannelId" | "status">;
   /** The badge under the caller's own names — the warehouse's list has its own. */
   status?: ReactNode;
+  /** What the act works from, under a line across the card — the shop an order is in, for Ubah Toko. */
+  foot?: ReactNode;
   testId: string;
 }) {
   const { t } = useTranslation();
@@ -36,6 +39,7 @@ export function OrderIdentityCard({
       }
       under={<ShipmentChannelBadge channelId={order.shipmentChannelId} channel={courier} />}
       status={status ?? <OrderStatusBadge status={order.status} testId={`${testId}-status-badge`} />}
+      foot={foot}
       testId={testId}
     />
   );

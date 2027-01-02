@@ -247,6 +247,8 @@ export function missingParts(args: {
   const out: MissingId[] = [];
   const parcelOpen = mode !== "arrived";
 
+  // A created batch's warehouse stands over its products, so it is asked for first there.
+  if (priced === "unit" && warehouseId === 0n) out.push("warehouse");
   if (lines.length === 0) out.push("lines");
   if (lines.some((l) => toQty(l.count) < 1)) out.push("count");
   // A TOTAL ABOVE ZERO on every line (owner: *"jumlah dan total produk juga wajib"*, the-count-and-total-are-required) —
@@ -255,7 +257,7 @@ export function missingParts(args: {
     out.push(priced === "unit" ? "unitPrice" : "total");
   }
   if (lines.some((l) => needsNote(mode, l))) out.push("newLineNote");
-  if (warehouseId === 0n) out.push("warehouse");
+  if (priced !== "unit" && warehouseId === 0n) out.push("warehouse");
   // REQUIRED (a-restock-names-its-paying-account). While arrived it is closed, and was set when the restock was
   // raised, so it is not asked for again — nor is anything closed with it. A created batch has neither.
   if (!parcelOpen || priced === "unit") return out;

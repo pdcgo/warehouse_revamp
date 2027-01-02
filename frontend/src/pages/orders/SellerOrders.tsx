@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   Badge,
   Box,
@@ -12,13 +12,36 @@ import {
   HStack,
   Icon,
   Skeleton,
-  Spacer,
+  Span,
   Stack,
   Table,
   Tabs,
   Text,
 } from "@chakra-ui/react";
-import { CircleAlert, Download, Plus, SearchX, ShoppingCart, Upload } from "lucide-react";
+import {
+  BadgeCheck,
+  Ban,
+  ClipboardCheck,
+  Download,
+  Handshake,
+  List,
+  Package,
+  PackageCheck,
+  PackageX,
+  Plus,
+  SearchX,
+  ShoppingBag,
+  ShoppingBasket,
+  ShoppingCart,
+  Store,
+  Tags,
+  TriangleAlert,
+  Truck,
+  Undo2,
+  UserRound,
+  Warehouse,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { TeamType } from "../../gen/warehouse/team/v1/team_pb";
 import { OrderDateField, OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
 import { Marketplace } from "../../gen/warehouse/marketplace/v1/marketplace_pb";
@@ -28,34 +51,48 @@ import { useOrderCreatorIds, useOrders, useOrderStat } from "../../features/orde
 import { OrderExportView, useOrderExport } from "../../features/orders/useOrderExport";
 import type { OrderFilters } from "../../features/orders/queries";
 import { orderSummaryRows, orderSummaryTotal } from "../../features/orders/stat";
-import { ALL_STAGE, ORDER_STAGES, orderStage, stageOfStatus } from "../../features/orders/stages";
-import { StageTabs } from "../../features/orders/StageTabs";
+import {
+  ALL_STAGE,
+  ORDER_STAGES,
+  orderStage,
+  SELLER_TABS,
+  sellerTabOf,
+  stageOfStatus,
+  WAREHOUSE_GROUP,
+  WAREHOUSE_STAGES,
+} from "../../features/orders/stages";
+import { StageTabs, WarehouseStageTabs, WHOLE_GROUP } from "../../features/orders/StageTabs";
 import { OrderStatusBadge } from "../../components/badges/OrderStatusBadge";
 import {
+  AwbCell,
   CreatedCell,
   DateCell,
-  MpTotalCell,
-  OwnerCell,
+  FoundBuyer,
   MpDateCell,
-  OrderRefCell,
-  ReceiptCell,
+  MarginCell,
+  MpTotalCell,
+  OrderNumber,
+  SellerCell,
+  ShopRefCell,
   SpendCell,
 } from "../../features/orders/OrderRowCells";
 import { deadlineUrgency, hoursFromNow, orderDeadline, orderPlatformDate } from "../../features/orders/deadline";
 import { OrderRowMenu } from "./components/OrderRowActions";
+import { OrderUnits } from "./components/OrderUnits";
+import { SellerOrderPhoneBlock, SettlementMissingBadge } from "./components/SellerOrderPhoneBlock";
 import { mayFixOrderShop } from "../../features/orders/shopFix";
-import { actingTeamFor, inRootTeam } from "../../features/orders/actingTeam";
-import { useShopOptions } from "../../features/shops/queries";
+import { actingTeamFor } from "../../features/orders/actingTeam";
+import { NO_SHOPS, useShopsByIds } from "../../features/shops/queries";
 import { useTeams } from "../../features/teams/queries";
-import { NotImplemented } from "../../features/pending/NotImplemented";
-import { NotImplementedSummary } from "../../features/pending/NotImplementedSummary";
-import { ORDERS_LIST_PENDING } from "./pending";
-import { Pagination } from "../../components/chrome/Pagination";
-import {
-  FilterBar,
-  FilterField,
-  SettledSearch,
-} from "../../components/chrome/FilterBar";
+import { GrowingPager } from "../../components/chrome/GrowingPager";
+import { HeaderActions } from "../../components/chrome/HeaderActions";
+import { HoldHint } from "../../components/chrome/HoldHint";
+import { SectionNav } from "../../components/chrome/SectionNav";
+import { FilterChipSet, FilterChips } from "../../components/chrome/FilterChips";
+import { FilterGroup } from "../../components/chrome/FilterPanel";
+import { type AppliedFilter, FilterBar, FilterField, FilterMore, SettledSearch } from "../../components/chrome/FilterBar";
+import { BrandLogo } from "../../components/badges/BrandLogo";
+import { marketplaceLabel } from "../../components/badges/MarketplaceBadge";
 import { RefreshOverlay } from "../../components/feedback/RefreshOverlay";
 import { MARKETPLACES, MarketplaceSelect } from "../../components/pickers/MarketplaceSelect";
 import { ShopSelect } from "../../components/pickers/ShopSelect";
@@ -66,6 +103,7 @@ import { TeamSelect } from "../../components/teams/TeamSelect";
 import {
   ALL_DATES,
   DateRangePicker,
+  dateRangeLabel,
   isAllDates,
   resolveRange,
 } from "../../components/datetime/DateRangePicker";
@@ -82,25 +120,26 @@ import {
 import { OrderSummary } from "../../features/orders/OrderSummary";
 import { orderFee } from "../../features/orders/margin";
 import { orderBuyerPaid, orderSale } from "../../features/orders/orderSale";
-import { ImportOrdersDialog } from "./components/ImportOrdersDialog";
 import { EmptyHint } from "../../components/feedback/EmptyHint";
 import { ListSkeleton } from "../../components/feedback/ListSkeleton";
 import { useIsMobile } from "../../layouts/shell";
-import { CompactActions } from "../../components/chrome/CompactActions";
 import { StatsToggle } from "../../components/chrome/StatsToggle";
 import { RestockTagChips } from "../../features/restock/RestockTagChips";
 import { OrderTagFilter } from "../../features/orders/tags/OrderTagFilter";
 import { NO_TAGS, TAGS_CODEC, tagsOfOrder } from "../../features/orders/tags/orderTags";
 import { NO_ORDER_TAGS, useOrderTagCatalogue } from "../../features/orders/tags/tagQueries";
+import { fromHere } from "../../lib/cameFrom";
+import { ROW_OPENS } from "../../lib/motion";
+import { personName } from "../../lib/users";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
 // How the status tab and the creator are spelled in the URL — only a real one is read back.
-const STAGE_CODEC = oneOfCodec<string>([ALL_STAGE, ...ORDER_STAGES.map((item) => item.id)]);
+const STAGE_CODEC = oneOfCodec<string>([ALL_STAGE, WAREHOUSE_GROUP, ...ORDER_STAGES.map((item) => item.id)]);
 const CREATOR_CODEC = optionalCodec(idCodec);
 
 // THE DATES THE WINDOW CAN MEAN (`the-order-list-filters-by-seven-dates`) — when it was created, the order date the form
-// asks for, and the FIRST time it entered each status a person asks "when" about. The others (Menunggu, Dikirim,
+// asks for, and the FIRST time it entered each status a person asks "when" about. The others (Perlu konfirmasi, Dikirim,
 // Bermasalah, Hilang, Retur diterima, Batal) are left out: nobody looks for "the orders that went missing last week" by
 // the day they went missing, and seven pills already wrap twice. Every one reaches the server as its `OrderDateField`.
 const ORDER_DATE_TYPES = ["created", "mp", "processed", "packed", "shipping", "completed", "return"] as const;
@@ -118,39 +157,67 @@ const DATE_FIELDS: Record<OrderDateType, OrderDateField> = {
   return: OrderDateField.ENTERED_RETURN,
 };
 
+/** What Proses Gudang lists: the five statuses under it. */
+const WAREHOUSE_STATUSES = WAREHOUSE_STAGES.map((item) => item.status);
+
+/** A phone's status pill carries an icon — the order page's own for its steps (OrderTrail). */
+const STAGE_ICON: Record<string, LucideIcon> = {
+  [WAREHOUSE_GROUP]: Warehouse,
+  // The warehouse's steps carry its own list's icons, as they carry its names.
+  pending: ClipboardCheck,
+  processed: ShoppingBasket,
+  picked: Package,
+  packed: PackageCheck,
+  shipping: Handshake,
+  shipped: Truck,
+  completed: BadgeCheck,
+  problem: TriangleAlert,
+  lost: PackageX,
+  return: Undo2,
+  return_completed: Undo2,
+  cancel: Ban,
+};
+
+/** What the Filter panel holds — a desktop's draft, applied by Terapkan. */
+interface FoldedFilters {
+  marketplace: Marketplace;
+  tagIds: bigint[];
+  notOpened: boolean;
+}
+
+const NO_FOLDED: FoldedFilters = { marketplace: Marketplace.UNSPECIFIED, tagIds: [], notOpened: false };
+
 /** The status a date type is the entry into, or undefined for Dibuat and Tanggal order. */
 function dateTypeStage(type: OrderDateType) {
   return type === "created" || type === "mp" ? undefined : orderStage(type);
 }
 
-// THE ORDERS LIST, WITH WHAT THE OWNER ASKED IT TO GROW — a PREVIEW (owner).
+// THE SELLING TEAM'S ORDER LIST — `/orders`, laid out as its restock list and its rows as the warehouse's order list:
 //
-// This is `pages/orders/` plus four things, none of which has a backend yet:
+//   Pesanan                                                             [⬇ Ekspor] [＋ Pesanan Baru]
+//   Pesanan dari toko tim ini, …
+//   [⌕ Cari …        ] [🏬 Semua gudang ⌄] [🏪 Semua toko ⌄] [👤 Dibuat oleh ⌄] [📅 Dibuat · … ⌄] [⚙ Filter] [↺ Reset]
+//   Semua · Proses Gudang · Dikirim · Selesai · …                               [Statistik ⌄]
+//   (Semua) (Perlu konfirmasi) (Pengambilan) (Pengemasan) …      ← only under Proses Gudang
+//   #110  (S) Melati Official   [JNE]           Rp 191.440   Rp 303.500      [Selesai dikemas]  +  …
+//         SP-2410-1002 ⧉        AJ0954… ⧉ ↗                  Rp 112.060 · 36,9%
 //
-//   • EXPORT the list
-//   • IMPORT a marketplace's file — per storefront, because each one prints a different sheet
-//   • three header actions, each with an icon (New Order was already here)
-//   • four more filters — warehouse, the person who created the order, marketplace, shop
+// THE STRIP KEEPS WHAT EVERY VISIT USES — the search, the warehouse, the shop, who typed it in, the dates — and the rest fold
+// behind one Filter button: the marketplace, the tags, the settlement that never opened. On a desktop that panel is a DRAFT
+// until Terapkan; what it narrows by is named as chips under the strip. Every filter reaches the server.
 //
-// ⚠ IT IS A SECOND FILE ON PURPOSE, and a temporary one. The live list at `/orders` is untouched
-// while this is looked at; when it is accepted this page replaces it, exactly as `order-create-next`
-// became the order form. Nothing here is routed — it is reached from Storybook.
-//
-// All four filters reach the server: the marketplace (the-filter-gains-seller-marketplace-and-courier), and the
-// warehouse, which `OrderListFilter.warehouse_id` carries for exactly this list.
-//
-// WHY THEY ARE SEARCH SELECTS (owner). A picker over data that grows is typed into; only a static,
-// small set stays a plain dropdown. Warehouse and creator and shop all grow, so all three search.
-// Marketplace is seven values that change when the company enters a new country — it stays a list.
+// A PHONE reads each order as a card (SellerOrderPhoneBlock): a tap opens it, a hold opens its acts; its statuses are
+// pills on as many rows as they need.
 //
 // THE ORDERS WHOSE SETTLEMENT ACCOUNT NEVER OPENED (a-missing-account-is-found-by-its-opened-at, design accepted in
 // the-settlement-missing-badge-is-accepted): a *Settlement not opened* filter (`OrderListFilter.settlement_not_opened`)
-// and a *No settlement account* badge on each such row, for every reader of this list.
+// and a *No settlement* badge on each such row, for every reader of this list.
 export function SellerOrdersPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const isMobile = useIsMobile();
+  const location = useLocation();
   const { current } = useTeam();
-  // Export, Import and New Order are all three writes — the export stores a file (the-admin-team-monitors-read-only).
+  // Export and New Order are both writes — the export stores a file (the-admin-team-monitors-read-only).
   const writable = canWrite(current);
   const navigate = useNavigate();
 
@@ -176,8 +243,6 @@ export function SellerOrdersPage() {
   // one scope, so the rows, the tab counts, the Statistik and Ekspor narrow alike.
   const [tagIds, setTagIds] = useUrlState("tag", NO_TAGS, TAGS_CODEC);
 
-  const [importing, setImporting] = useState(false);
-
   // THE STATISTICS ARE SHUT UNTIL ASKED (owner, `the-statistics-are-shut-and-read-when-opened`) — page state, never the
   // URL or storage: every visit opens on the list with the figures shut, and nothing is read for them until they open.
   const [statsOpen, setStatsOpen] = useState(false);
@@ -202,6 +267,17 @@ export function SellerOrdersPage() {
   // team"*) — for all three the useful headline is the TEAM that sold it, and a Shop column would be
   // blank on every row. The filter above stays as it was decided: offered to anyone but a warehouse.
   const rowShowsShop = !!current && current.teamType === TeamType.SELLING;
+
+  // THE FILTER PANEL'S DRAFT — on a desktop its controls change this, not the list: Terapkan applies it, Reset empties it, and
+  // opening the panel copies what is applied into it (the-warehouse-filters-fold-behind-one-button).
+  const [draft, setDraft] = useState<FoldedFilters>(NO_FOLDED);
+  const seedDraft = () => setDraft({ marketplace, tagIds, notOpened });
+  const applyDraft = () =>
+    refilter(() => {
+      setMarketplace(draft.marketplace);
+      setTagIds(draft.tagIds);
+      setNotOpened(draft.notOpened);
+    });
 
   // Settled by the search box itself (SettledSearch, #501): a word is one read, and a key draws the box alone, never
   // this page.
@@ -238,8 +314,11 @@ export function SellerOrdersPage() {
   // rows show it; with Dibuat or Tanggal order (both already columns) it is the tab's status, as before.
   const dateStage = dateTypeStage(dateType) ?? stage;
 
-  // A tab IS one status (one-tab-per-status), so it always narrows the table; All narrows nothing.
+  // A tab IS one status (one-tab-per-status), so it always narrows the table; All narrows nothing. Proses Gudang is the
+  // warehouse's five at once, until one of its sub tabs is picked.
   const listStatus = stage ? stage.status : OrderStatus.UNSPECIFIED;
+  const inGroup = tab === WAREHOUSE_GROUP;
+  const listStatuses = inGroup ? WAREHOUSE_STATUSES : undefined;
 
   const exporter = useOrderExport();
 
@@ -248,6 +327,7 @@ export function SellerOrdersPage() {
     page,
     pageSize,
     status: listStatus,
+    statuses: listStatuses,
     filters,
   });
   // ⚠ READ ONLY WHILE OPEN. Shut, the census is not asked at all — entering the page costs the list and nothing else.
@@ -277,54 +357,16 @@ export function SellerOrdersPage() {
     tagIds.length > 0,
   ].filter(Boolean).length;
   const filtered = filterCount > 0;
+  // The ones behind the desktop's Filter button — its number, what is applied.
+  const moreCount = [marketplace !== Marketplace.UNSPECIFIED, tagIds.length > 0, notOpened].filter(Boolean).length;
 
-  // ── WHOSE ORDER IS THIS: two lookups, only one of which ever runs ───────────────────────────────
-  //
-  // A selling team resolves SHOPS; a warehouse resolves TEAMS. Neither list carries the other's
-  // names — `OrderList` sends ids only — and each is a single batched read per page, never per row.
-  //
-  // ⚠ `useTeams` TRUNCATES at its page size, which `TeamByIds` would not. It is what five other list
-  // pages already do, so it is what this follows; the day a team list outgrows 200 the fix is to
-  // resolve exactly the page's ids instead, the way ProductPickerShell does.
-  const shopOptions = useShopOptions({
-    teamId: canFilterByShop ? (teamId ?? 0n) : 0n,
-  });
-  // Only the readers who get the Tim column need team names — a selling team would be resolving its
-  // own, twenty times. (It was briefly always-on, to name the fulfilling warehouse; that column is
-  // gone.)
-  const teamOptions = useTeams({
-    page: 1,
-    pageSize: 200,
-    reference: true,
-    enabled: !rowShowsShop,
-  });
-
-  const shopNames = useMemo(() => {
-    const out = new Map<string, { name: string; marketplace: Marketplace }>();
-    for (const shop of shopOptions.data ?? []) {
-      out.set(shop.id.toString(), {
-        name: shop.name,
-        marketplace: shop.marketplace,
-      });
-    }
-    return out;
-  }, [shopOptions.data]);
-
-  const teamNames = useMemo(() => {
-    const out = new Map<string, { teamName: string; teamType: TeamType }>();
-    for (const team of teamOptions.data?.teams ?? []) {
-      out.set(team.id.toString(), { teamName: team.name, teamType: team.type });
-    }
-    return out;
-  }, [teamOptions.data]);
-
-  // An id with no resolved name still renders — `ShopItem` and `TeamItem` both fall back to their
-  // number rather than a blank cell, which would read as "no shop" instead of "name not loaded".
-  function shopOf(shopId: bigint) {
-    return shopId > 0n
-      ? { shopId, ...shopNames.get(shopId.toString()) }
-      : undefined;
-  }
+  // THE ROWS' SHOPS — ShopByIds, one read per page whichever team reads it: the root team's rows are other teams' shops. The
+  // filtered shop is read with them, so its chip has its name while no row is its.
+  const shopNames =
+    useShopsByIds({ shopIds: [...(query.data?.orders ?? []).map((order) => order.shopId), shopId] }).data ?? NO_SHOPS;
+  // The teams by id — the root team's Tim column, and the filtered warehouse's name on a phone's chip.
+  const teams = useTeams({ page: 1, pageSize: 200, reference: true, enabled: !rowShowsShop || (isMobile && warehouseId > 0n) });
+  const teamOf = (id: bigint) => teams.data?.teams.find((team) => team.id === id);
 
   // WHEN IT ENTERED THE STATUS THE COLUMN NAMES. Under a status DATE (the-order-list-filters-by-seven-dates) it is the
   // date the window read — `date_entered_at_unix`, the FIRST entry into that status — on every row, whether or not the
@@ -341,50 +383,20 @@ export function SellerOrdersPage() {
     return at > 0n ? at : undefined;
   }
 
-  function stageBadgeFor(status: OrderStatus) {
-    const item = stageOfStatus(status);
-
-    return item ? <OrderStatusBadge status={item.status} /> : undefined;
-  }
-
-  // The row's second line: its stage, and beside it a warning when the order's settlement account never
-  // opened (`settlement_opened_at_unix` 0). A person fixes it by hand on the order page
-  // (a-missing-account-is-fixed-by-hand); the badge is how they find it while scanning.
-  function rowBadgesFor(o: { id: bigint; status: OrderStatus; settlementOpenedAtUnix: bigint }) {
-    const stageBadge = stageBadgeFor(o.status);
-
-    if (o.settlementOpenedAtUnix > 0n) {
-      return stageBadge;
-    }
-
-    // One line beside the stage, never a third line in the cell (cells are two lines at most) — on a phone the table
-    // scrolls sideways instead.
-    return (
-      <HStack gap="1" wrap="nowrap" whiteSpace="nowrap">
-        {stageBadge}
-        <Badge colorPalette="warning" size="sm" data-testid={`order-settlement-missing-${o.id}`}>
-          <Icon as={CircleAlert} boxSize="3" />
-          {t("orders.settlementMissing.badge")}
-        </Badge>
-      </HStack>
-    );
-  }
-
-  function teamOf(id: bigint) {
-    return id > 0n
-      ? { teamId: id, ...teamNames.get(id.toString()) }
-      : undefined;
-  }
-
   // THE SUMMARY'S OWN READING of the same census, one row per status in tab order so the strip and
   // the tabs read down the page in the same sequence. Every figure is the server's: the units, and the
   // margin's inputs over exactly the orders it can be taken over (`OrderStatusCount`).
+  // Proses Gudang is ONE row, the warehouse's five piles together; they are read one by one inside its card.
   const summaryRows = useMemo(
     () =>
       orderSummaryRows(
         statQuery.data,
-        ORDER_STAGES.map((item) => ({ key: item.id, statuses: item.statuses })),
+        SELLER_TABS.map((id) => ({ key: id, statuses: id === WAREHOUSE_GROUP ? WAREHOUSE_STATUSES : orderStage(id)!.statuses })),
       ),
+    [statQuery.data],
+  );
+  const warehouseRows = useMemo(
+    () => orderSummaryRows(statQuery.data, WAREHOUSE_STAGES.map((item) => ({ key: item.id, statuses: item.statuses }))),
     [statQuery.data],
   );
 
@@ -392,8 +404,14 @@ export function SellerOrdersPage() {
     () => orderSummaryTotal(summaryRows),
     [summaryRows],
   );
-
   const orders = query.data?.orders ?? [];
+  const exportList = () =>
+    teamId !== undefined && void exporter.start({ teamId, filters, status: listStatus, statuses: listStatuses, view: OrderExportView.SELLER });
+  const newOrder = () => navigate("/orders/new");
+  const openOrder = (id: bigint) => navigate(`/orders/${id}`, { state: fromHere(location) });
+  const tabLabel = (id: string) => t(id === WAREHOUSE_GROUP ? "orders.tab.warehouse" : `orders.stage.${id}`);
+  // A status picked — its tab on a desktop, its pill on a phone.
+  const pickTab = (value: string) => refilter(() => setTab(value));
   const totalItems = query.data?.totalItems ?? 0;
 
   // THE PAGE'S PEOPLE, ONE UserByIDs (#133): the "created by" filter's and whoever typed each row in — two id sets, named
@@ -407,6 +425,76 @@ export function SellerOrdersPage() {
   const loading = query.isPending;
   const error = query.isError ? rpcError(query.error) : "";
 
+  // Every filter back to its start — the strip's Reset and a no-match hint's, one function. The tab stays: it is the status
+  // being read, not a filter laid over it.
+  const clearFilters = () =>
+    refilter(() => {
+      setSearch("");
+      setShopId(0n);
+      setWarehouseId(0n);
+      setCreatorId(undefined);
+      setMarketplace(Marketplace.UNSPECIFIED);
+      setRange(ALL_DATES);
+      setDateType("created");
+      setNotOpened(false);
+      setTagIds(NO_TAGS);
+    });
+
+  const dateTypeLabel = (type: OrderDateType) =>
+    type === "created" || type === "mp" ? t(`orders.dateType.${type}`) : t(`orders.stage.${type}`);
+  const group = (key: string) => t(`orders.filterGroup.${key}`);
+  // WHAT THE PANEL IS NARROWING, NAMED (active-filters-are-a-line-of-chips-under-the-strip) — in its order, each with an ×
+  // that sets it back at once. On a phone the strip's own — the warehouse, the shop, who typed it in, the dates — are in the
+  // sheet too, so they are named as well.
+  const applied: AppliedFilter[] = [
+    ...(isMobile && warehouseId > 0n
+      ? [
+          {
+            id: "warehouse",
+            group: group("warehouse"),
+            label: teamOf(warehouseId)?.name ?? `#${warehouseId}`,
+            onRemove: () => refilter(() => setWarehouseId(0n)),
+          },
+        ]
+      : []),
+    ...(isMobile && shopId > 0n
+      ? [{ id: "shop", group: t("orders.shop"), label: shopNames.get(shopId.toString())?.name ?? `#${shopId}`, onRemove: () => refilter(() => setShopId(0n)) }]
+      : []),
+    ...(isMobile && creatorId !== undefined
+      ? [
+          {
+            id: "creator",
+            group: group("creator"),
+            label: personName(creators?.find((person) => person.id === creatorId), t("restock.table.userRef", { id: creatorId.toString() })),
+            onRemove: () => refilter(() => setCreatorId(undefined)),
+          },
+        ]
+      : []),
+    ...(isMobile && !isAllDates(range)
+      ? [{ id: "date", group: dateTypeLabel(dateType), label: dateRangeLabel(range, t, i18n.language), onRemove: () => refilter(() => setRange(ALL_DATES)) }]
+      : []),
+    ...(marketplace !== Marketplace.UNSPECIFIED
+      ? [
+          {
+            id: "marketplace",
+            group: group("marketplace"),
+            label: marketplaceLabel(marketplace),
+            leading: <BrandLogo marketplace={marketplace} />,
+            onRemove: () => refilter(() => setMarketplace(Marketplace.UNSPECIFIED)),
+          },
+        ]
+      : []),
+    ...tagIds.map((id) => ({
+      id: `tag-${id}`,
+      group: group("tag"),
+      label: tagCatalogue.find((tag) => tag.id === id)?.name ?? `#${id}`,
+      onRemove: () => refilter(() => setTagIds(tagIds.filter((other) => other !== id))),
+    })),
+    ...(notOpened
+      ? [{ id: "settlement", group: group("settlement"), label: group("settlementNotOpened"), onRemove: () => refilter(() => setNotOpened(false)) }]
+      : []),
+  ];
+
   if (!current) {
     return (
       <Stack gap="section">
@@ -415,6 +503,212 @@ export function SellerOrdersPage() {
           {t("orders.selectTeamView")}
         </Text>
       </Stack>
+    );
+  }
+
+  // ONE ROW PER ORDER — a table on a desktop, a card on a phone. Both hang off OrderRowMenu: what the order offers, and the
+  // dialogs behind it.
+  function rows() {
+    const list = orders.map((o) => {
+      // The marketplace's own ship-by time — undefined when it set none, or once the parcel has left.
+      const deadline = orderDeadline(o);
+      const overdue = deadline !== undefined && deadlineUrgency(hoursFromNow(deadline)) === "overdue";
+      // From the ROOT team every action is sent as the row's own selling team
+      // (root-manages-every-teams-orders-from-the-root-team).
+      const actingTeam = actingTeamFor(current!, o);
+      const shop = shopNames.get(o.shopId.toString());
+      const stageDate = stageDateOf(o);
+
+      return (
+        <OrderRowMenu
+          key={o.id.toString()}
+          teamId={actingTeam}
+          order={o}
+          stage={stageOfStatus(o.status)?.id}
+          warehouseId={o.warehouseId}
+          shopFixable={rowShowsShop && mayFixOrderShop({ writable, teamId: actingTeam, order: o })}
+          phone={isMobile}
+        >
+          {(row) =>
+            isMobile ? (
+              <SellerOrderPhoneBlock
+                order={o}
+                teamId={actingTeam}
+                shop={shop}
+                team={rowShowsShop ? undefined : (teamOf(o.teamId)?.name ?? "")}
+                typist={typistOf(o.createdByUserId)}
+                deadline={deadline}
+                overdue={overdue}
+                platformDate={orderPlatformDate(o)}
+                stageDate={dateStage && stageDate !== undefined ? { label: t(`orders.stage.${dateStage.id}`), unix: stageDate } : undefined}
+                term={settledSearch}
+                onOpen={() => openOrder(o.id)}
+                onHold={row.onHold}
+              />
+            ) : (
+              // IT OPENS THE ORDER, SO IT LIGHTS UP under the pointer (a-row-that-opens-its-record-lights-up). Past its
+              // ship-by time the row is pale red, a step darker under the pointer (a-deadline-is-loud-or-it-is-nothing).
+              <Table.Row
+                {...ROW_OPENS}
+                {...(overdue ? { bg: "error.subtle", _hover: { "& > td": { bg: "error.muted" } } } : {})}
+                data-testid={`order-row-${o.id}`}
+                data-overdue={overdue ? "true" : undefined}
+                onClick={() => openOrder(o.id)}
+              >
+                <Table.Cell maxW="10rem" data-testid={`open-order-${o.id}`}>
+                  <Span fontWeight="medium" whiteSpace="nowrap" fontVariantNumeric="tabular-nums">
+                    <OrderNumber id={o.id} term={settledSearch} />
+                  </Span>
+                  <FoundBuyer order={o} term={settledSearch} testId={`order-found-buyer-${o.id}`} />
+                </Table.Cell>
+
+                {/* The root team reads every team's orders, so whose it is comes first. */}
+                {!rowShowsShop && (
+                  <Table.Cell minW="24" maxW="12rem">
+                    <SellerCell
+                      name={teamOf(o.teamId)?.name ?? ""}
+                      code={teamOf(o.teamId)?.teamCode}
+                      testId={`order-team-${o.id}`}
+                      codeTestId={`order-team-code-${o.id}`}
+                    />
+                  </Table.Cell>
+                )}
+
+                {/* THE STOREFRONT OVER ITS NAME FOR THE ORDER. */}
+                <Table.Cell>
+                  <ShopRefCell shop={shop} orderRefId={o.orderExternalRefId} highlight={settledSearch} />
+                </Table.Cell>
+
+                <Table.Cell>
+                  <AwbCell channelId={o.shipmentChannelId} code={o.receiptCode} highlight={settledSearch} tracked />
+                </Table.Cell>
+
+                <Table.Cell>
+                  <OrderUnits order={o} teamId={actingTeam} />
+                </Table.Cell>
+
+                {/* total beli = goodsCost + the frozen fee. */}
+                <Table.Cell textAlign="end">
+                  <SpendCell goodsCost={o.goodsCost} fees={orderFee(o)} />
+                </Table.Cell>
+
+                <Table.Cell textAlign="end">
+                  <MpTotalCell sale={orderSale(o)} buyerPaid={orderBuyerPaid(o)} />
+                </Table.Cell>
+
+                {/* Right after the two it is made of (the-margin-is-mp-minus-total-beli). */}
+                <Table.Cell textAlign="end">
+                  <MarginCell sale={orderSale(o)} goodsCost={o.goodsCost} fees={orderFee(o)} />
+                </Table.Cell>
+
+                <Table.Cell>
+                  <Stack gap="1" align="start">
+                    <OrderStatusBadge status={o.status} />
+                    {o.settlementOpenedAtUnix <= 0n && <SettlementMissingBadge orderId={o.id} />}
+                  </Stack>
+                </Table.Cell>
+
+                {/* THE TAG CELL OPENS UBAH TAG, NOT THE ORDER, for whoever may tag: a round + while it holds none, and the
+                    cell alone a step darker under the pointer (a-tag-cell-offers-a-plus-and-opens-its-editor). */}
+                <Table.Cell
+                  data-testid={`order-tags-cell-${o.id}`}
+                  data-opens={row.onTags ? "tags" : undefined}
+                  // `&&&` — over the row's own lighting.
+                  css={row.onTags ? { "&&&:is(:hover, [data-hover])": { bg: overdue ? "error.emphasized" : "bg.emphasized" } } : undefined}
+                  onClick={
+                    row.onTags
+                      ? (e) => {
+                          e.stopPropagation();
+                          row.onTags!();
+                        }
+                      : undefined
+                  }
+                >
+                  {row.onTags && tagsOfOrder(o).length === 0 ? (
+                    <Badge
+                      colorPalette="gray"
+                      variant="subtle"
+                      rounded="full"
+                      boxSize="6"
+                      p="0"
+                      justifyContent="center"
+                      role="img"
+                      aria-label={t("orders.tags.editItem")}
+                      data-testid={`order-tags-add-${o.id}`}
+                    >
+                      <Icon as={Plus} boxSize="3.5" />
+                    </Badge>
+                  ) : (
+                    <RestockTagChips tags={tagsOfOrder(o)} narrow testId={`order-tags-${o.id}`} />
+                  )}
+                </Table.Cell>
+
+                <Table.Cell fontSize="xs">
+                  <CreatedCell unix={o.createdAtUnix} by={typistOf(o.createdByUserId)} isOverride={o.isOverride} />
+                </Table.Cell>
+
+                {/* When the buyer ordered, and when it has to be out — both the platform's. */}
+                <Table.Cell fontSize="xs">
+                  <MpDateCell unix={orderPlatformDate(o)} deadline={deadline} />
+                </Table.Cell>
+
+                {dateStage && (
+                  <Table.Cell fontSize="xs">
+                    <DateCell unix={stageDate} testId="order-placed-stage" />
+                  </Table.Cell>
+                )}
+
+                {/* THE ROW'S ACTS, all behind its ⋯. A click beside it is a near-miss, not a wish to leave the list. */}
+                <Table.Cell textAlign="end" whiteSpace="nowrap" ps="1" onClick={(e) => e.stopPropagation()}>
+                  {row.dots}
+                </Table.Cell>
+              </Table.Row>
+            )
+          }
+        </OrderRowMenu>
+      );
+    });
+
+    if (isMobile) {
+      return (
+        <Stack gap="3" data-testid="orders-table">
+          {writable && <HoldHint testId="orders-hold-hint" />}
+          {list}
+        </Stack>
+      );
+    }
+
+    return (
+      // A dozen columns do not fit every window — the table scrolls inside its own box, never the page.
+      <Box overflowX="auto" w="full" maxW="full" minW="0">
+        {/* Its columns stand 12px apart, not 16: thirteen of them, whole, in a 1366 window beside the sidebar. */}
+        <Table.Root size="sm" data-testid="orders-table" css={{ "& th, & td": { paddingInline: "1.5" } }}>
+          <Table.Header>
+            {/* The restock list's order: which, whose, how it travels; the money; where it has got to, its tags, its dates. */}
+            <Table.Row>
+              {/* The number leads; its heading is only spoken (the-id-column-has-no-heading). */}
+              <Table.ColumnHeader aria-label={t("orders.numberColumn")} />
+              {!rowShowsShop && <Table.ColumnHeader>{t("orders.team")}</Table.ColumnHeader>}
+              <Table.ColumnHeader>{t("orders.shop")}</Table.ColumnHeader>
+              <Table.ColumnHeader>{t("restock.table.shipment")}</Table.ColumnHeader>
+              <Table.ColumnHeader>{t("orders.units.column")}</Table.ColumnHeader>
+              <Table.ColumnHeader textAlign="end">{t("orders.cost")}</Table.ColumnHeader>
+              <Table.ColumnHeader textAlign="end">{t("orders.totalMpColumn")}</Table.ColumnHeader>
+              <Table.ColumnHeader textAlign="end">{t("orders.margin")}</Table.ColumnHeader>
+              <Table.ColumnHeader>{t("restock.table.status")}</Table.ColumnHeader>
+              <Table.ColumnHeader>{t("orders.tags.column")}</Table.ColumnHeader>
+              <Table.ColumnHeader>{t("restock.table.created")}</Table.ColumnHeader>
+              <Table.ColumnHeader>{t("orders.placedMpColumn")}</Table.ColumnHeader>
+              {/* Only while a status is filtered, by its tab or by the date's type (a-filtered-status-shows-its-own-date). */}
+              {dateStage && (
+                <Table.ColumnHeader>{t("orders.stageDateColumn", { status: t(`orders.stage.${dateStage.id}`) })}</Table.ColumnHeader>
+              )}
+              <Table.ColumnHeader textAlign="end">{t("orders.actions")}</Table.ColumnHeader>
+            </Table.Row>
+          </Table.Header>
+          <Table.Body>{list}</Table.Body>
+        </Table.Root>
+      </Box>
     );
   }
 
@@ -432,122 +726,71 @@ export function SellerOrdersPage() {
 
   return (
     // The page arrives — a fade and a short rise (`motion-is-small-quick-and-shared`).
-    <Stack gap="section" animationStyle="enter">
-      {/* WHAT THIS SCREEN CANNOT DO, FIRST AND FOLDED AWAY — the same strip the order form carries,
-          from the same component. It is above everything, the header included, because it is a
-          statement about the whole page rather than about the table under it. */}
-      <NotImplementedSummary list={ORDERS_LIST_PENDING} />
-
-      <Flex align="center" gap="card" wrap="wrap">
-        <Heading size="md">{t("orders.title")}</Heading>
-        <Badge colorPalette="brand">
-          {current.teamName ||
-            t("orders.teamFallback", { id: current.teamId.toString() })}
-        </Badge>
-        <Spacer />
-
-        {/* THE THREE ACTIONS, EACH WITH ITS ICON (owner), in increasing commitment: Export takes
-            nothing out of the screen, Import changes orders that already exist, New Order writes one.
-            Only the last is the brand button — three coloured buttons side by side would say all
-            three are the thing to do. */}
-        {/* ON A PHONE THE ACTIONS ARE ICONS, AND PAST TWO THEY FOLD INTO ⋯ (a-phone-header-action-is-an-icon) — labelled
-            buttons wrapped onto rows of their own. The desktop keeps its labelled buttons. */}
-        {!writable ? null : isMobile ? (
-          <CompactActions
-            menuLabel={t("orders.actions")}
-            menuTestId="orders-actions"
-            actions={[
-              { id: "export", label: t("orders.export.action"), icon: Download, testId: "orders-export", onClick: () => teamId !== undefined && void exporter.start({ teamId, filters, status: listStatus, view: OrderExportView.SELLER }) },
-              { id: "import", label: t("orders.import.action"), icon: Upload, mark: <NotImplemented list={ORDERS_LIST_PENDING} id="import" />, testId: "orders-import", onClick: () => setImporting(true) },
-              { id: "create", label: t("orders.newOrder"), icon: Plus, primary: true, testId: "open-create-order", onClick: () => navigate("/orders/new") },
-            ]}
-          />
-        ) : (
-        <Flex gap="2" align="center" wrap="wrap">
-          {/* THE LIST AS A FILE (one-export-is-the-list-as-a-file): exactly the rows on screen with this filter and
-              tab, every page of them. */}
-          <Button
-            size="xs"
-            variant="outline"
-            colorPalette="gray"
-            data-testid="orders-export"
-            loading={exporter.running}
-            loadingText={
-              exporter.progress
+    <Stack gap="section" animationStyle="enter" data-testid="seller-orders-page">
+      <Flex align="flex-start" gap="card">
+        {/* THE TITLE AND, UNDER IT, WHAT THE LIST IS — no team badge: the switcher names the team. */}
+        <Stack gap="0" flex="1" minW="0">
+          <Heading size="md">{t("orders.title")}</Heading>
+          {/* On a phone one line — a shorter sentence, not the long one cut (a-phone-subtitle-is-one-short-line). */}
+          <Text fontSize="sm" color="fg.muted" truncate={isMobile} data-testid="orders-subtitle">
+            {t(`orders.${rowShowsShop ? "subtitle" : "subtitleAll"}${isMobile ? "Short" : ""}`)}
+          </Text>
+        </Stack>
+        {/* TWO ACTIONS: Export takes the list out, New Order writes one — the brand one. On a phone each is its icon
+            (a-phone-header-action-is-an-icon). None while the admin team monitors: the export stores a file, so it is a
+            write too (the-admin-team-monitors-read-only). */}
+        <HeaderActions
+          menuLabel={t("orders.actions")}
+          menuTestId="orders-actions"
+          actions={[
+            writable && {
+              id: "export",
+              // THE LIST AS A FILE (one-export-is-the-list-as-a-file): this filter and tab, every page of them.
+              label: exporter.progress
                 ? t("orders.export.running", { done: exporter.progress.done, total: exporter.progress.total })
-                : undefined
-            }
-            onClick={() =>
-              teamId !== undefined &&
-              void exporter.start({ teamId, filters, status: listStatus, view: OrderExportView.SELLER })
-            }
-          >
-            <Icon as={Download} boxSize="4" />
-            {t("orders.export.action")}
-          </Button>
-
-          <Button
-            size="xs"
-            variant="outline"
-            colorPalette="gray"
-            data-testid="orders-import"
-            onClick={() => setImporting(true)}
-          >
-            <Icon as={Upload} boxSize="4" />
-            {t("orders.import.action")}
-            <NotImplemented list={ORDERS_LIST_PENDING} id="import" />
-          </Button>
-
-          <Button
-            size="xs"
-            colorPalette="brand"
-            data-testid="open-create-order"
-            onClick={() => navigate("/orders/new")}
-          >
-            <Icon as={Plus} boxSize="4" />
-            {t("orders.newOrder")}
-          </Button>
-        </Flex>
-        )}
+                : t("orders.export.action"),
+              icon: Download,
+              testId: "orders-export",
+              loading: exporter.running,
+              onClick: exportList,
+            },
+            writable && {
+              id: "create",
+              label: t("orders.newOrder"),
+              icon: Plus,
+              primary: true,
+              // Its own icon on a phone: the one taken on almost every visit.
+              pinned: true,
+              testId: "open-create-order",
+              onClick: newOrder,
+            },
+          ]}
+        />
       </Flex>
 
-      {/* The filter bar sits ABOVE the tabs, and the order is the meaning: these narrow which orders
-          exist for the whole screen — the statistics included — while the tab picks one status out of
-          what is left. A filter inside the tab panel would read as belonging to that tab alone.
-
-          It is the shared FilterBar rather than a hand-rolled Flex: six controls is exactly the width
-          at which "wrap, never squeeze" stops being a detail. */}
+      {/* The strip sits ABOVE the tabs: it narrows which orders exist for the whole screen — the statistics included — and a
+          tab picks one status out of what is left. */}
       <FilterBar
         active={filtered}
         count={filterCount}
+        applied={applied}
         testId="orders-filters"
         // On a phone the Statistik button is an icon beside Filter (a-statistics-button-ends-the-tab-row).
         actions={isMobile ? statsToggle : undefined}
-        onClear={() =>
-          refilter(() => {
-            setSearch("");
-            setShopId(0n);
-            setWarehouseId(0n);
-            setCreatorId(undefined);
-            setMarketplace(Marketplace.UNSPECIFIED);
-            setRange(ALL_DATES);
-            setDateType("created");
-            setNotOpened(false);
-            setTagIds(NO_TAGS);
-          })
-        }
+        onClear={clearFilters}
       >
         <SettledSearch
           word={search}
           onSearch={(word) => refilter(() => setSearch(word))}
-          placeholder={t("orders.searchPlaceholder")}
+          placeholder={t("returnList.searchPlaceholder")}
           testId="orders-search"
+          fill
         />
 
-        {/* WHICH BUILDING THE GOODS LEAVE FROM. A search select over every warehouse — the list grows
-            with the company, so it is typed into rather than scrolled. */}
-        <FilterField w="15rem" testId="orders-warehouse-filter">
+        {/* WHICH BUILDING THE GOODS LEAVE FROM. */}
+        <FilterField w="13rem" testId="orders-warehouse-filter">
           <TeamSelect
+            icon={Warehouse}
             teamType={TeamType.WAREHOUSE}
             value={warehouseId > 0n ? warehouseId : undefined}
             placeholder={t("orders.warehouseAll")}
@@ -557,39 +800,10 @@ export function SellerOrdersPage() {
           />
         </FilterField>
 
-        {/* WHO TYPED THE ORDER — the people on this team's orders, answered by selling_service
-            (a-who-filter-lists-the-people-on-its-rows): somebody who has since left still typed last
-            year's orders in, and a member who never placed one is no answer. */}
-        <FilterField w="15rem" testId="orders-creator-filter">
-          <Flex align="center" gap="1">
-            <Box flex="1" minW="0">
-              <PersonFilterSelect
-                people={creators}
-                error={creatorIds.isError}
-                value={creatorId}
-                placeholder={t("orders.creatorAll")}
-                onChange={(id) => refilter(() => setCreatorId(id))}
-              />
-            </Box>
-          </Flex>
-        </FilterField>
-
-        {/* ⚠ THE ONE PLAIN DROPDOWN, and the rule is the reason (owner): a static, small set is not
-            typed into. Seven marketplaces, changed by entering a new country — searching a list you
-            can see in full is a keystroke tax. */}
-        <FilterField w="15rem" testId="orders-marketplace-filter">
-          <MarketplaceSelect
-            // Its × clears it (every-filter-clears-from-its-own-x).
-            clearable
-            value={marketplace}
-            placeholder={t("orders.marketplaceAll")}
-            onChange={(m) => refilter(() => setMarketplace(m))}
-          />
-        </FilterField>
-
         {canFilterByShop && (
-          <FilterField testId="orders-shop-filter">
+          <FilterField w="13rem" testId="orders-shop-filter">
             <ShopSelect
+              icon={Store}
               // Closed shops too, after the open ones, badged (report-filters-offer-closed-shops).
               asFilter
               teamId={teamId!}
@@ -601,10 +815,17 @@ export function SellerOrdersPage() {
           </FilterField>
         )}
 
-        {/* THE TAG FILTER, after the shop and before the date: several tags of the orders' one list, an order shown when
-            it carries ANY of them (the-order-tags-prototype-is-accepted). */}
-        <FilterField w="15rem" testId="orders-tag-filter">
-          <OrderTagFilter tags={tagCatalogue} value={tagIds} onChange={(ids) => refilter(() => setTagIds(ids))} />
+        {/* WHO TYPED THE ORDER — the people on this team's orders, answered by selling_service
+            (a-who-filter-lists-the-people-on-its-rows): somebody who has since left still typed last year's in. */}
+        <FilterField w="11rem" testId="orders-creator-filter">
+          <PersonFilterSelect
+            icon={UserRound}
+            people={creators}
+            error={creatorIds.isError}
+            value={creatorId}
+            placeholder={t("orders.creatorAll")}
+            onChange={(id) => refilter(() => setCreatorId(id))}
+          />
         </FilterField>
 
         {/* WHICH DATE, THEN WHICH WINDOW — one panel (`a-date-type-is-picked-inside-the-range-panel`): Dibuat, Tanggal
@@ -614,43 +835,139 @@ export function SellerOrdersPage() {
           <DateRangePicker<OrderDateType>
             value={range}
             onChange={(r) => refilter(() => setRange(r))}
-            fields={ORDER_DATE_TYPES.map((type) => ({
-              value: type,
-              label: type === "created" || type === "mp" ? t(`orders.dateType.${type}`) : t(`orders.stage.${type}`),
-            }))}
+            fields={ORDER_DATE_TYPES.map((type) => ({ value: type, label: dateTypeLabel(type) }))}
             field={dateType}
             onFieldChange={(v) => refilter(() => setDateType(v))}
+            sheetOnPhone
             testId="orders-date"
           />
         </FilterField>
 
-        {/* The orders whose settlement account never opened (a-missing-account-is-found-by-its-opened-at). */}
-        <FilterField w="auto" testId="orders-settlement-missing-filter">
-          <Checkbox.Root
-            size="sm"
-            checked={notOpened}
-            onCheckedChange={(e) => refilter(() => setNotOpened(e.checked === true))}
-            data-testid="orders-settlement-missing"
-          >
-            <Checkbox.HiddenInput />
-            <Checkbox.Control />
-            <Checkbox.Label>{t("orders.settlementMissing.filter")}</Checkbox.Label>
-          </Checkbox.Root>
-        </FilterField>
+        <FilterMore count={moreCount} onOpen={seedDraft} onApply={applyDraft} onReset={() => setDraft(NO_FOLDED)}>
+          {isMobile ? (
+            // A PHONE'S SHEET — full-width controls, each applied as it changes (a-phone-filters-from-a-sheet).
+            <>
+              <FilterField w="15rem" testId="orders-marketplace-filter">
+                <MarketplaceSelect
+                  icon={ShoppingBag}
+                  clearable
+                  value={marketplace}
+                  placeholder={t("orders.marketplaceAll")}
+                  onChange={(m) => refilter(() => setMarketplace(m))}
+                />
+              </FilterField>
+              <FilterField w="15rem" testId="orders-tag-filter">
+                <OrderTagFilter icon={Tags} tags={tagCatalogue} value={tagIds} onChange={(ids) => refilter(() => setTagIds(ids))} />
+              </FilterField>
+              {/* In a field's box, as the controls over it. */}
+              <FilterField w="15rem" testId="orders-settlement-missing-filter">
+                <Checkbox.Root
+                  size="sm"
+                  w="full"
+                  h="9"
+                  px="3"
+                  borderWidth="1px"
+                  borderRadius="l2"
+                  color={notOpened ? "fg" : "fg.muted"}
+                  _hover={{ borderColor: "border.fieldHover" }}
+                  checked={notOpened}
+                  onCheckedChange={(e) => refilter(() => setNotOpened(e.checked === true))}
+                  data-testid="orders-settlement-missing"
+                >
+                  <Checkbox.HiddenInput />
+                  <Checkbox.Control />
+                  <Checkbox.Label>{t("orders.settlementMissing.filter")}</Checkbox.Label>
+                </Checkbox.Root>
+              </FilterField>
+            </>
+          ) : (
+            // A DESKTOP'S PANEL — a small set is chips, a growing one a search select; all of it the draft until Terapkan.
+            <>
+              <FilterGroup label={group("marketplace")} testId="orders-marketplace-filter">
+                <FilterChips
+                  value={draft.marketplace}
+                  all={Marketplace.UNSPECIFIED}
+                  allLabel={t("common.all")}
+                  options={MARKETPLACES.map((m) => ({ value: m, label: marketplaceLabel(m), leading: <BrandLogo marketplace={m} /> }))}
+                  ariaLabel={group("marketplace")}
+                  onChange={(m) => setDraft((d) => ({ ...d, marketplace: m }))}
+                  testId="orders-marketplace-chip"
+                />
+              </FilterGroup>
+              {/* THE TAGS — several at once, an order shown when it carries ANY. */}
+              <FilterGroup label={group("tag")} testId="orders-tag-filter">
+                <FilterChipSet
+                  value={draft.tagIds.map(String)}
+                  allLabel={t("common.all")}
+                  options={tagCatalogue.map((tag) => ({ value: tag.id.toString(), label: tag.name }))}
+                  ariaLabel={group("tag")}
+                  onChange={(ids) => setDraft((d) => ({ ...d, tagIds: ids.map((id) => BigInt(id)) }))}
+                  testId="orders-tag-chip"
+                />
+              </FilterGroup>
+              {/* The orders whose settlement account never opened (a-missing-account-is-found-by-its-opened-at). */}
+              <FilterGroup label={group("settlement")} testId="orders-settlement-missing-filter">
+                <FilterChips
+                  value={draft.notOpened ? "on" : "all"}
+                  all="all"
+                  allLabel={t("common.all")}
+                  options={[{ value: "on", label: group("settlementNotOpened") }]}
+                  ariaLabel={group("settlement")}
+                  onChange={(v) => setDraft((d) => ({ ...d, notOpened: v === "on" }))}
+                  testId="orders-settlement-chip"
+                />
+              </FilterGroup>
+            </>
+          )}
+        </FilterMore>
       </FilterBar>
 
       {/* The tabs and the statistics under them are ONE block — shut, the strip leaves no gap of its own. */}
       <Box>
-      <StageTabs
-        value={tab}
-        onSelect={(value) => {
-          setTab(value);
-          setPage(1);
-        }}
-        // THE STATISTIK BUTTON ENDS THE TAB ROW on a desktop (owner: *"samakan"*, a-statistics-button-ends-the-tab-row) —
-        // it had a row of its own under the tabs. On a phone it is an icon beside Filter, in the strip above.
-        end={isMobile ? undefined : statsToggle}
-      />
+      {isMobile ? (
+        // A PHONE'S STATUSES ARE PILLS, as many rows as they need — every one in sight, as on the other lists.
+        <SectionNav
+          compact
+          wrap
+          select
+          sections={[
+            { key: ALL_STAGE, label: t("orders.tab.allStatus"), icon: List },
+            ...SELLER_TABS.map((id) => ({ key: id, label: tabLabel(id), icon: STAGE_ICON[id] ?? List })),
+          ]}
+          ariaLabel={t("orders.tab.nav")}
+          active={sellerTabOf(tab)}
+          onSelect={pickTab}
+          testIdOf={(key) => `orders-tab-${key}`}
+        />
+      ) : (
+        // THE STATISTIK BUTTON ENDS THE TAB ROW on a desktop (a-statistics-button-ends-the-tab-row).
+        <StageTabs value={tab} onSelect={pickTab} end={statsToggle} />
+      )}
+
+      {/* PROSES GUDANG'S OWN ROW — its sub tabs, under the tab they belong to. On a phone a line parts them from the
+          statuses' pills, which would otherwise read on into them. */}
+      {sellerTabOf(tab) === WAREHOUSE_GROUP && (
+        <Box {...(isMobile ? { mt: "3", pt: "3", borderTopWidth: "1px" } : { pt: "card" })}>
+          {isMobile ? (
+            <SectionNav
+              compact
+              wrap
+              select
+              sections={[
+                { key: WAREHOUSE_GROUP, label: t("common.all"), icon: List },
+                ...WAREHOUSE_STAGES.map((stage) => ({ key: stage.id, label: tabLabel(stage.id), icon: STAGE_ICON[stage.id] ?? List })),
+              ]}
+              ariaLabel={tabLabel(WAREHOUSE_GROUP)}
+              active={tab}
+              onSelect={pickTab}
+              // The All pill's own id: the tab above is already `orders-tab-warehouse`.
+              testIdOf={(key) => `orders-tab-${key === WAREHOUSE_GROUP ? WHOLE_GROUP : key}`}
+            />
+          ) : (
+            <WarehouseStageTabs value={tab} onSelect={pickTab} />
+          )}
+        </Box>
+      )}
 
       {/* BY STATUS FIRST (owner), and BELOW THE STATUS FILTER — the tab strip above decides which
           pile the measure line describes, so the summary reads as the answer to the control right
@@ -682,8 +999,10 @@ export function SellerOrdersPage() {
                 badge={(row) => {
                   const item = orderStage(row.key);
 
-                  return item ? <OrderStatusBadge status={item.status} /> : null;
+                  return item ? <OrderStatusBadge status={item.status} /> : <Badge colorPalette="sky">{tabLabel(row.key)}</Badge>;
                 }}
+                nameOf={(row) => tabLabel(row.key)}
+                underOf={(row) => (row.key === WAREHOUSE_GROUP ? warehouseRows : undefined)}
               />
             )}
           </Box>
@@ -692,7 +1011,7 @@ export function SellerOrdersPage() {
       </Box>
 
       <Tabs.Root value={tab}>
-        <Tabs.Content value={tab}>
+        <Tabs.Content value={tab} pt="0">
           <Stack gap="section">
             {error && (
               <Text color="error.fg" data-testid="orders-error">
@@ -706,249 +1025,69 @@ export function SellerOrdersPage() {
               <ListSkeleton testId="orders-loading" />
             ) : (
               <Box animationStyle="swap">
-              <RefreshOverlay busy={query.isFetching && !query.isPending}>
-                {/* ⚠ A DOZEN COLUMNS DO NOT FIT A PHONE, and the layout rule is that the PAGE never scrolls
-                    sideways — only a table, inside its own container. Grinding the columns down
-                    until a rupiah figure wraps mid-number is worse than scrolling. `minW` on the
-                    scroller because a flex child's min-width is `auto`, which would let the table
-                    push the page instead of scrolling inside its box. */}
-                <Box overflowX="auto" w="full" maxW="full" minW="0">
-                  <Table.Root size="sm" data-testid="orders-table">
-                    <Table.Header>
-                      {/* ONE CONTEXT PER COLUMN, AND NO CELL OVER TWO LINES (owner, 2026-09-28).
-                        What counts as ONE fact is the owner's call and it moved several times; the
-                        pairs that survived are in `OrderRowCells`. Penerima and Gudang came off the row
-                        entirely — both answer *tell me about this order* rather than *which order do I
-                        want*, and the search box already reaches the customer's name. */}
-                      <Table.Row>
-                        {/* ⚠ OUR OWN `#id` IS NOT ON THE ROW (owner). It had its own unlabelled column
-                          for one round, and nothing reads it: the marketplace reference is what a
-                          buyer, a shop and a courier all quote, and the row itself opens the order.
-                          The id survives as the row's link target and its testid, not as a column. */}
-                        <Table.ColumnHeader>{t("orders.orderIdColumn")}</Table.ColumnHeader>
-
-                        <Table.ColumnHeader>{t("orders.receiptColumn")}</Table.ColumnHeader>
-
-                        <Table.ColumnHeader>
-                          {rowShowsShop ? t("orders.shop") : t("orders.team")}
-                        </Table.ColumnHeader>
-
-                        {/* The order's tags (the-order-tags-prototype-is-accepted), after whose order it is and before the
-                          dates, as the restock lists carry theirs before theirs. The first chip + N on one line in a narrow
-                          column (#223), so the Toko, *oleh …* and margin cells are not cut at 1440; a phone keeps two. */}
-                        <Table.ColumnHeader px={isMobile ? undefined : "1"}>{t("orders.tags.column")}</Table.ColumnHeader>
-
-                        <Table.ColumnHeader>
-                          <Flex gap="1" align="center">
-                            {t("orders.placed")}
-                          </Flex>
-                        </Table.ColumnHeader>
-
-                        {/* ⚠ THE DEADLINE LIVES UNDER THIS ONE (owner) — and causally, not just for
-                          room: the ship-by window runs FROM the storefront's order time. Both are the
-                          platform's own, `platform_created_at` and `platform_shipment_deadline`. */}
-                        <Table.ColumnHeader>{t("orders.placedMpColumn")}</Table.ColumnHeader>
-
-                        {/* ⚠ ONLY WHILE A STATUS IS FILTERED — by its tab, or by the date filter's type. "When did
-                          this ship" is a question you ask while looking at shipped orders; on every other tab the
-                          column would be blank, and a permanently blank column is one people stop reading. */}
-                        {dateStage && (
-                          <Table.ColumnHeader>
-                            <Flex gap="1" align="center">
-                              {t("orders.stageDateColumn", {
-                                status: t(`orders.stage.${dateStage.id}`),
-                              })}
-                            </Flex>
-                          </Table.ColumnHeader>
-                        )}
-
-                        {/* total beli = subtotal produk + biaya — the order's goodsCost and its frozen warehouse fee. */}
-                        <Table.ColumnHeader textAlign="end">{t("orders.cost")}</Table.ColumnHeader>
-
-                        {/* ⚠ THE MARGIN IS THE SECOND LINE HERE (owner: *"margin ikut total mp saja"*),
-                          because this is the figure it is measured against. */}
-                        <Table.ColumnHeader textAlign="end">
-                          {t("orders.totalMpColumn")} · {t("orders.margin")}
-                        </Table.ColumnHeader>
-
-                        <Table.ColumnHeader textAlign="end">
-                          {t("orders.actions")}
-                        </Table.ColumnHeader>
-                      </Table.Row>
-                    </Table.Header>
-
-                    <Table.Body>
-                      {orders.map((o) => {
-                        // The marketplace's own ship-by time — undefined when it set none, or once the parcel has left.
-                        const deadline = orderDeadline(o);
-                        const overdue =
-                          deadline !== undefined && deadlineUrgency(hoursFromNow(deadline)) === "overdue";
-
-                        // The stage keys the owner's per-status action table; the warehouse id decides whether "Jadikan
-                        // Dikirim" is this reader's to press at all — OrderStatusChange gives the warehouse's moves to the
-                        // building holding the parcel. From the ROOT team every action is sent as the row's own selling
-                        // team — Root and the Administrator manage any team's orders without switching, each write an
-                        // override (root-manages-every-teams-orders-from-the-root-team).
-                        const actingTeam = actingTeamFor(current, o);
-
-                        return (
-                          <OrderRowMenu
-                            key={o.id.toString()}
-                            teamId={actingTeam}
-                            order={o}
-                            stage={stageOfStatus(o.status)?.id}
-                            warehouseId={o.warehouseId}
-                            shopFixable={rowShowsShop && mayFixOrderShop({ writable, teamId: actingTeam, order: o })}
-                            phone={isMobile}
-                          >
-                            {(row) => (
-                              <Table.Row
-                                cursor="pointer"
-                                /* ⚠ THE ROW ITSELF CARRIES THE ALARM when the deadline has passed
-                                   (owner: the deadline must be *mencolok*). A badge in one column is
-                                   visible; a tinted row is unmissable while scanning, and it is the only
-                                   thing on this table that colours a whole row — which is what keeps it
-                                   meaning one specific thing. */
-                                bg={overdue ? "error.subtle" : undefined}
-                                data-testid={`order-row-${o.id}`}
-                                data-overdue={overdue ? "true" : undefined}
-                                onClick={() => navigate(`/orders/${o.id}`)}
-                              >
-                                {/* ⚠ The STAGE, not the proto status — otherwise the tab says "Diproses"
-                                  and the row says "Packed" about the same order. */}
-                                <Table.Cell data-testid={`open-order-${o.id}`}>
-                                  <OrderRefCell
-                                    orderRefId={o.orderExternalRefId}
-                                    statusBadge={rowBadgesFor(o)}
-                                  />
-                                </Table.Cell>
-
-                                {/* The number printed on the slip — `receipt_code`, beside the slip itself. */}
-                                <Table.Cell>
-                                  <ReceiptCell code={o.receiptCode} channelId={o.shipmentChannelId} />
-                                </Table.Cell>
-
-                                {/* THE TOKO CELL ANCHORS THE SHOP FIX (an-orders-shop-is-fixed-from-the-list-row) — the row menu's
-                                  *Ubah Toko* opens its popover under the cell, only where the order page offers Ubah Toko
-                                  (`mayFixOrderShop`, its one gate); no ✎ in the cell (#208). The root team's Tim cell offers none. */}
-                                <Table.Cell>
-                                  {row.shopCell(
-                                    <OwnerCell
-                                      shop={rowShowsShop ? shopOf(o.shopId) : undefined}
-                                      team={rowShowsShop ? undefined : teamOf(o.teamId)}
-                                    />,
-                                  )}
-                                </Table.Cell>
-
-                                <Table.Cell px={isMobile ? undefined : "1"} data-testid={`order-tags-cell-${o.id}`}>
-                                  <RestockTagChips tags={tagsOfOrder(o)} narrow={!isMobile} testId={`order-tags-${o.id}`} />
-                                </Table.Cell>
-
-                                <Table.Cell>
-                                  <CreatedCell unix={o.createdAtUnix} by={typistOf(o.createdByUserId)} isOverride={o.isOverride} />
-                                </Table.Cell>
-
-                                {/* When the buyer ordered, and when it has to be out — both the platform's. */}
-                                <Table.Cell>
-                                  <MpDateCell unix={orderPlatformDate(o)} deadline={deadline} />
-                                </Table.Cell>
-
-                                {dateStage && (
-                                  <Table.Cell>
-                                    <DateCell
-                                      unix={stageDateOf(o)}
-                                      testId="order-placed-stage"
-                                    />
-                                  </Table.Cell>
-                                )}
-
-                                {/* total beli = goodsCost + the frozen fee. */}
-                                <Table.Cell textAlign="end">
-                                  <SpendCell goodsCost={o.goodsCost} fees={orderFee(o)} />
-                                </Table.Cell>
-
-                                {/* ⚠ THE MARGIN RIDES WITH THIS FIGURE (owner), because it is measured
-                                  against it — `harga MP − total beli`, as a share of the MP price. The figure is the
-                                  order's Harga jual (`orderSale` — the marketplace's subtotal when it carries its
-                                  breakdown), and what the buyer paid rides under it for such an order. */}
-                                <Table.Cell textAlign="end">
-                                  <MpTotalCell
-                                    sale={orderSale(o)}
-                                    buyerPaid={orderBuyerPaid(o)}
-                                    goodsCost={o.goodsCost}
-                                    fees={orderFee(o)}
-                                  />
-                                </Table.Cell>
-
-                                {/* THE ROW'S ONE BUTTON — the team's next step (a-rows-crucial-actions-sit-at-its-right-the-rest-
-                                  open-on-right-click): *Kirim* on Sudah diserahkan, *Selesai* on Dikirim; then the ⋯ with
-                                  the rest (a right-click opens nothing of ours); on a phone the ⋯ opens it as a
-                                  sheet. Both stop their own clicks, so the row's click still opens the order elsewhere. */}
-                                {/* A narrow start padding and gap: beside the open sidebar at 1440 the table has no slack
-                                  left (#208 measured it), so the button and the ⋯ take no more than they need. */}
-                                <Table.Cell textAlign="end" whiteSpace="nowrap" ps="1">
-                                  <HStack gap="0.5" justify="end">
-                                    {row.step}
-                                    {row.dots}
-                                  </HStack>
-                                </Table.Cell>
-                              </Table.Row>
-                            )}
-                          </OrderRowMenu>
-                        );
-                      })}
-                    </Table.Body>
-                  </Table.Root>
-                </Box>
-              </RefreshOverlay>
+                <RefreshOverlay busy={query.isFetching && !query.isPending}>{orders.length > 0 && rows()}</RefreshOverlay>
               </Box>
             )}
 
             {!loading && orders.length === 0 && !error && (
-              // AN EMPTY LIST SAYS WHAT NEXT (an-empty-list-shows-a-hint) — the filters to clear, or how orders arrive.
+              // AN EMPTY LIST SAYS WHAT NEXT (an-empty-list-shows-a-hint) — the filters to clear, or the first order to make.
               <EmptyHint
                 icon={filtered ? SearchX : ShoppingCart}
                 title={
                   filtered
                     ? t("orders.noOrdersMatching")
-                    : stage === undefined
+                    : tab === ALL_STAGE
                       ? t("orders.noOrders")
-                      : t("orders.noOrdersInStatus", {
-                          status: t(`orders.stage.${stage.id}`),
-                        })
+                      : t("orders.noOrdersInStatus", { status: tabLabel(tab) })
                 }
-                description={
-                  filtered ? t("emptyHint.noMatch") : stage === undefined ? t("orders.noOrdersHint") : undefined
+                description={filtered ? t("emptyHint.noMatch") : tab === ALL_STAGE ? t("orders.noOrdersHint") : undefined}
+                action={
+                  filtered ? (
+                    <Button variant="outline" colorPalette="gray" onClick={clearFilters}>
+                      {t("common.clearFilters")}
+                    </Button>
+                  ) : tab === ALL_STAGE && writable ? (
+                    <Button colorPalette="brand" data-testid="open-create-order-empty" onClick={newOrder}>
+                      <Icon as={Plus} boxSize="4" />
+                      {t("orders.newOrder")}
+                    </Button>
+                  ) : undefined
                 }
                 testId="orders-empty"
               />
             )}
 
+            {/* THE PAGES GROW AS THEY ARE OPENED (every-list-pages-with-the-growing-pager). */}
             {!loading && (
-              <Pagination
-                count={totalItems}
-                pageSize={pageSize}
+              <GrowingPager
                 page={page}
                 onPageChange={setPage}
+                hasNext={query.isPlaceholderData ? undefined : page * pageSize < totalItems}
+                resetKey={[
+                  tab,
+                  settledSearch,
+                  shopId,
+                  warehouseId,
+                  creatorId ?? "",
+                  marketplace,
+                  dateRangeCodec.encode(range),
+                  dateType,
+                  notOpened,
+                  TAGS_CODEC.encode(tagIds),
+                  pageSize,
+                ].join("|")}
+                pageSize={pageSize}
                 pageSizeOptions={PAGE_SIZE_OPTIONS}
                 onPageSizeChange={(n) => {
                   setPageSize(n);
                   setPage(1);
                 }}
+                testId="orders-pager"
               />
             )}
           </Stack>
         </Tabs.Content>
       </Tabs.Root>
-
-      {/* From the ROOT team, which holds no shops, the import asks which selling team first
-          (root-manages-every-teams-orders-from-the-root-team). */}
-      <ImportOrdersDialog
-        teamId={current.teamId}
-        pickTeam={inRootTeam(current)}
-        open={importing}
-        onOpenChange={setImporting}
-      />
     </Stack>
   );
 }

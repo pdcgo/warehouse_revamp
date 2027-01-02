@@ -39,8 +39,8 @@ type Lang = "id" | "en";
 /** The seven journey steps, in order — `stages.ts`'s ids — and what each language calls them (`orders.stage.*`). */
 const JOURNEY = ["pending", "processed", "picked", "packed", "shipping", "shipped", "completed"] as const;
 const LABELS: Record<Lang, string[]> = {
-  id: ["Menunggu", "Diproses", "Pengemasan", "Selesai dikemas", "Sudah diserahkan", "Dikirim", "Selesai"],
-  en: ["Pending", "Processed", "Packing", "Packed", "Handed over", "Shipped", "Completed"],
+  id: ["Perlu konfirmasi", "Pengambilan", "Pengemasan", "Selesai dikemas", "Sudah diserahkan", "Dikirim", "Selesai"],
+  en: ["To confirm", "Picking", "Packing", "Packed", "Handed over", "Shipped", "Completed"],
 };
 
 const At101 = Routed("/orders/101");

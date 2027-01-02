@@ -70,7 +70,8 @@ import { page } from "vitest/browser";
 /** Story files whose first story drew the page near the 15 s cap: #404 order list, #424 order form, #433 Analytic, #486
  * the products list, #508 the product's page. */
 const DRAWS_ITS_PAGE_FIRST = import.meta.glob([
-  "../src/pages/orders/SellerOrderList*.stories.tsx",
+  "../src/pages/orders/index.stories.tsx",
+  "../src/pages/orders/stories/*.stories.tsx",
   "../src/pages/order-create/**/*.stories.tsx",
   "../src/pages/analytic/expense.stories.tsx",
   "../src/pages/analytic/inventoryMetrics.stories.tsx",

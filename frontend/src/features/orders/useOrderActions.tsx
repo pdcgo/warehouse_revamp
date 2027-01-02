@@ -12,6 +12,10 @@ import { withStatusBadges } from "./OrderConfirmList";
 import { useCancelOrder, useOrderStatusChange } from "./queries";
 import type { RowAction } from "./rowActions";
 import { rowActionsFor } from "./rowActions";
+import { OrderStatus } from "../../gen/warehouse/selling/v1/order_pb";
+import type { Order } from "../../gen/warehouse/selling/v1/order_pb";
+import { ParcelStatusChange } from "../customShipment/ParcelStatusChange";
+import { OrderIdentityCard } from "./OrderIdentityCard";
 import type { OrderStageId } from "./stages";
 import { orderStage } from "./stages";
 import { useCanWrite } from "../team/TeamContext";
@@ -37,6 +41,10 @@ import { useCanWrite } from "../team/TeamContext";
 //   Jadikan Dikirim
 //   Order TK-106 yang statusnya [Sudah diserahkan] akan diubah menjadi [Dikirim].
 //                                                   [Batal] [Jadikan Dikirim]
+//
+// FROM A LIST ROW (`order` given) every one of them names its order by its identity card and says what the act does to the
+// status (an-act-names-its-record-and-its-status-move) — the destructive ones keep their sentence over it — and on a phone
+// it is a drawer from the bottom.
 
 export function useOrderActions({
   teamId,
@@ -44,6 +52,7 @@ export function useOrderActions({
   stage,
   warehouseId,
   orderRef,
+  order,
 }: {
   /**
    * The team the actions are SENT AS — the reader's own; from the root team, the order's selling team (`actingTeamFor`,
@@ -58,6 +67,8 @@ export function useOrderActions({
   warehouseId: bigint;
   /** The marketplace's Order ID — what a move's confirm names the order by; `#id` without one. */
   orderRef?: string;
+  /** The order itself, where the caller holds it (a list's row) — its identity card heads every confirm. */
+  order?: Pick<Order, "receiptCode" | "shipmentChannelId" | "status">;
 }): { actions: RowAction[]; press: (action: RowAction) => void; dialog: ReactNode } {
   const { t } = useTranslation();
   const cancelMutation = useCancelOrder();
@@ -126,6 +137,8 @@ export function useOrderActions({
   // A move's confirm names where the order stands now — the status its stage is.
   const from = stage ? orderStage(stage)?.statuses[0] : undefined;
   const move = asked?.confirms && asked.to !== undefined && from !== undefined ? { from, to: asked.to } : undefined;
+  // Where the act leaves the order — a cancel's status is the act's own, never sent.
+  const becomes = asked?.id === "cancel" ? OrderStatus.CANCEL : asked?.to;
 
   const dialog = (
     <>
@@ -138,13 +151,26 @@ export function useOrderActions({
         }
         confirmLabel={asked ? t(`orders.rowAction.${asked.id}`) : ""}
         destructive={!move}
+        sheetOnPhone={order !== undefined}
         onConfirm={async () => {
           if (confirming) {
             await run(confirming);
           }
         }}
       >
-        {move && (
+        {order && (
+          <Stack gap="field" data-testid="order-move-confirm">
+            <OrderIdentityCard order={order} testId="order-move-confirm-order" />
+            {becomes !== undefined && (
+              <ParcelStatusChange
+                from={<OrderStatusBadge status={order.status} testId="order-move-confirm-from" />}
+                to={<OrderStatusBadge status={becomes} testId="order-move-confirm-to" />}
+                testId="order-move-confirm-status"
+              />
+            )}
+          </Stack>
+        )}
+        {move && !order && (
           <Stack gap="field" data-testid="order-move-confirm">
             <Text lineHeight="tall" data-testid="order-move-confirm-message">
               {withStatusBadges(t("orders.moveConfirm.one", { ref: orderRef || `#${orderId}` }), move, (status, part) => (

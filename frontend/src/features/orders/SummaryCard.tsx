@@ -2,12 +2,15 @@ import { Children, isValidElement } from "react";
 import type { ElementType, ReactNode } from "react";
 import { Box, Flex, Icon, Text, useBreakpointValue } from "@chakra-ui/react";
 import type { OrderStatusHue } from "../../components/badges/OrderStatusBadge";
+import { CopyText } from "../../components/chrome/CopyText";
+import { LIFTS } from "../../lib/motion";
 
 // ONE SUMMARY CARD, AND ONE STRIP OF THEM — shared by the order list's summary and the drafts page's, so
 // every tab of the screen draws the same card (owner).
 //
-// ⚠ A CARD IS NOT A CONTROL (owner). It does not navigate, filter or select, and every card draws the
-// same — a highlight on something that cannot be pressed reads as a control that is broken.
+// ⚠ A CARD DOES NOT NAVIGATE, FILTER OR SELECT (owner), and every card draws the same — a highlight on something that
+// cannot be pressed reads as a control that is broken. The one thing it may do is OPEN its own figures (`onOpen`, the
+// order list's piles): such a card is a button and lifts under the pointer.
 //
 // EVERY CARD AN ICON AND THE LARGE FIGURE (owner, 2026-12-16,
 // a-summary-card-carries-an-icon-and-a-bold-figure) — give each card of a strip `icon` and `large`. They stay props so a
@@ -111,6 +114,7 @@ export function SummaryCard({
   badge,
   mark,
   value,
+  copy,
   unit,
   line,
   note,
@@ -128,6 +132,7 @@ export function SummaryCard({
   large = false,
   compact = false,
   small = false,
+  onOpen,
   testId,
 }: {
   /** The card's name. Given instead of a badge — for a pile that is not a status. */
@@ -138,6 +143,8 @@ export function SummaryCard({
   mark?: ReactNode;
   /** The headline figure, one line. */
   value: ReactNode;
+  /** Makes the figure copyable, as this bare number — *1625000* under "Rp 1.625.000". Not on a card that opens (`onOpen`). */
+  copy?: string;
   /**
    * WHAT THE FIGURE COUNTS IN, after it and smaller — *48 pcs* (owner, on the warehouse's restock list,
    * the-warehouse-restock-cards-say-not-finished). Outside `-value`, which stays the bare figure; `-unit` is its own
@@ -224,6 +231,8 @@ export function SummaryCard({
    * card of the strip.
    */
   small?: boolean;
+  /** Opens this card's own figures in a dialog — the card is then a button. */
+  onOpen?: () => void;
   testId?: string;
 }) {
   // A phone drops the note — a JS breakpoint, as the shells read it.
@@ -240,12 +249,12 @@ export function SummaryCard({
       {mark}
     </Flex>
   ) : (
-    badge
+    badge && <Box minW="0">{badge}</Box>
   );
 
   // A tall card's figure is sized to its characters (`tallCss`); a unit after it is about two fifths as wide each. One
   // drawn by a component of its own cannot be read: it gets the room of a nine-digit rupiah amount.
-  const chars = tall ? (charsOf(value) || LONG_FIGURE) + (unit === undefined ? 0 : (charsOf(unit) + 1) * 0.4) : 0;
+  const chars = tall ? (charsOf(value) || LONG_FIGURE) + (unit === undefined ? 0 : (charsOf(unit) + 1) * 0.4) + (copy === undefined ? 0 : 1) : 0;
   const figure = (
     <Text
       fontSize={figureSize}
@@ -259,7 +268,7 @@ export function SummaryCard({
       data-part="figure"
       css={chars > 0 ? { "--figure-chars": chars } : undefined}
     >
-      {value}
+      {copy === undefined ? value : <CopyText value={copy} display={value} maxW="full" testId={testId ? `${testId}-copy` : undefined} />}
     </Text>
   );
 
@@ -293,6 +302,20 @@ export function SummaryCard({
       data-double={double || undefined}
       data-tall={tall}
       data-tone={tone}
+      {...(onOpen && {
+        as: "button",
+        type: "button",
+        textAlign: "start",
+        // A button centres what it holds; a card's words start at its top.
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "flex-start",
+        "aria-haspopup": "dialog",
+        focusVisibleRing: "outside",
+        focusRingColor: "brand.focusRing",
+        onClick: onOpen,
+        ...LIFTS,
+      })}
     >
       {icon && !iconLow ? (
         // A small card is a phone's: the name keeps all the width it can beside the icon.

@@ -14,7 +14,7 @@ import { useShipmentChannelsByIds } from "../../features/shipment/queries";
 import { useActors } from "../../features/users/queries";
 import { BULK_PICK_MAX } from "../../features/picking/bulkPick";
 import type { CustomShipment, CustomShipmentKind } from "../../features/customShipment/customShipments";
-import { STATUS_TABS, customShipmentPath, statusTab } from "../../features/customShipment/customShipments";
+import { STATUS_TABS, STATUS_TAB_ICON, customShipmentPath, statusTab } from "../../features/customShipment/customShipments";
 import { customShipmentPickPath, toPick } from "../../features/customShipment/customShipmentPick";
 import { useCustomShipments } from "../../features/customShipment/queries";
 import { CustomShipmentKindBadge, CustomShipmentStatusBadge, payerKey } from "../../features/customShipment/CustomShipmentBadges";
@@ -37,6 +37,7 @@ import { PickAllLine } from "../../components/chrome/PickAllLine";
 import { RowMenu, RowMenuDots } from "../../components/chrome/RowMenu";
 import { RowStepButton } from "../../components/chrome/RowStepButton";
 import { SearchMark } from "../../components/chrome/SearchMark";
+import { SectionNav } from "../../components/chrome/SectionNav";
 import { GrowingPager } from "../../components/chrome/GrowingPager";
 import { FilterBar, FilterField, SettledSearch } from "../../components/chrome/FilterBar";
 import { TeamSelect } from "../../components/teams/TeamSelect";
@@ -313,13 +314,27 @@ export function CustomShipmentWarehousePage() {
       </FilterBar>
 
       <Tabs.Root value={tab} onValueChange={(e) => refilter(() => setTab(e.value as typeof tab))} lazyMount unmountOnExit>
-        <Tabs.List overflowX="auto" overflowY="hidden" {...(phone ? { flexWrap: "nowrap", css: { scrollbarWidth: "none" } } : {})}>
-          {STATUS_TABS.map((item) => (
-            <Tabs.Trigger key={item.value} value={item.value} flexShrink={phone ? 0 : undefined} data-testid={`custom-shipment-tab-${item.value}`}>
-              {t(item.labelKey)}
-            </Tabs.Trigger>
-          ))}
-        </Tabs.List>
+        {/* On a phone the statuses are pills, as many rows as they need — the selling team's list's. */}
+        {phone ? (
+          <SectionNav
+            compact
+            wrap
+            select
+            sections={STATUS_TABS.map((item) => ({ key: item.value, label: t(item.labelKey), icon: STATUS_TAB_ICON[item.value] }))}
+            ariaLabel={t("customShipment.statusNav")}
+            active={tab}
+            onSelect={(value) => refilter(() => setTab(value))}
+            testIdOf={(value) => `custom-shipment-tab-${value}`}
+          />
+        ) : (
+          <Tabs.List overflowX="auto" overflowY="hidden">
+            {STATUS_TABS.map((item) => (
+              <Tabs.Trigger key={item.value} value={item.value} data-testid={`custom-shipment-tab-${item.value}`}>
+                {t(item.labelKey)}
+              </Tabs.Trigger>
+            ))}
+          </Tabs.List>
+        )}
 
         <Tabs.Content value={tab}>
           <RefreshOverlay busy={refreshing}>

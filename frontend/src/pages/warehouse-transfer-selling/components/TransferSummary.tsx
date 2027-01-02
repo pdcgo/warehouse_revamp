@@ -8,13 +8,15 @@ import { WarehouseTransferStatusBadge } from "../../../components/badges/Warehou
 import { SummaryCard, SummaryStrip } from "../../../features/orders/SummaryCard";
 import { TRANSFER_STATUS_TABS, TRANSFER_TAB_ICON } from "../../../features/warehouseTransfer/statusTabs";
 import type { TransferPile, TransferSummaryData } from "../../../features/warehouseTransfer/sellingStat";
-import { formatCountCompact, formatRupiahCompact, formatRupiahNumber } from "../../../lib/money";
+import { formatCountCompact, formatRupiahCompact, formatRupiahNumber, rupiahToCopy } from "../../../lib/money";
 
 // THE TRANSFER LIST'S STATISTICS — the selling restock list's two strips (RestockSummary), one per kind of tab:
 //
 //   SEMUA STATUS   a card per pile: the total, then one per status — how many transfers leads, the pieces and the goods'
 //                  value compact under it
 //   A STATUS       that status's figures, whole: Transfer · Jumlah barang · Jumlah kode produk · Nilai barang · Ongkir
+//
+// A status's figures are copied by a click, as the bare number; the piles are not.
 //
 // It sits under the tabs and controls nothing — the tab above is how a status is chosen, and this is what the choice
 // looks like. Ongkir is its own card: the shipping is beside the goods' value, never in it
@@ -32,6 +34,7 @@ export function TransferSummary({ data, tab }: { data: TransferSummaryData; tab:
             icon={ArrowLeftRight}
             label={t("warehouseTransfer.summary.transfers")}
             value={selected.transfers.toLocaleString("id-ID")}
+            copy={String(selected.transfers)}
             testId="transfer-summary-measure-transfers"
           />
           <SummaryCard
@@ -39,6 +42,7 @@ export function TransferSummary({ data, tab }: { data: TransferSummaryData; tab:
             icon={Boxes}
             label={t("warehouseTransfer.summary.units")}
             value={t("warehouseTransfer.summary.pcs", { count: selected.units.toLocaleString("id-ID") })}
+            copy={String(selected.units)}
             testId="transfer-summary-measure-units"
           />
           <SummaryCard
@@ -46,6 +50,7 @@ export function TransferSummary({ data, tab }: { data: TransferSummaryData; tab:
             icon={Package}
             label={t("warehouseTransfer.summary.skus")}
             value={selected.skus.toLocaleString("id-ID")}
+            copy={String(selected.skus)}
             note={t("warehouseTransfer.summary.skusLine")}
             testId="transfer-summary-measure-skus"
           />
@@ -54,6 +59,7 @@ export function TransferSummary({ data, tab }: { data: TransferSummaryData; tab:
             icon={Wallet}
             label={t("warehouseTransfer.summary.goods")}
             value={formatRupiahNumber(selected.goods)}
+            copy={rupiahToCopy(selected.goods)}
             testId="transfer-summary-measure-goods"
           />
           <SummaryCard
@@ -61,6 +67,7 @@ export function TransferSummary({ data, tab }: { data: TransferSummaryData; tab:
             icon={Truck}
             label={t("warehouseTransfer.summary.shipping")}
             value={formatRupiahNumber(selected.shipping)}
+            copy={rupiahToCopy(selected.shipping)}
             note={t("warehouseTransfer.summary.shippingLine")}
             testId="transfer-summary-measure-shipping"
           />

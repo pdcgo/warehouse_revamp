@@ -218,12 +218,12 @@ export function useOrderCreatorIds(args: { teamId: bigint | undefined }) {
   });
 }
 
-export function useOrder(args: { teamId: bigint | undefined; orderId: bigint }) {
-  const { teamId, orderId } = args;
+export function useOrder(args: { teamId: bigint | undefined; orderId: bigint; /** False until it is asked for — a list row's dialog. */ enabled?: boolean }) {
+  const { teamId, orderId, enabled = true } = args;
 
   return useQuery({
     queryKey: key.orders(teamId, { orderId: orderId.toString() }),
-    enabled: teamId !== undefined && orderId > 0n,
+    enabled: enabled && teamId !== undefined && orderId > 0n,
     queryFn: async () => {
       const res = await orderClient.orderDetail({ teamId: teamId!, orderId });
 

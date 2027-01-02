@@ -19,6 +19,7 @@ import {
   BatchPlaceCell,
   BatchProductCell,
   BatchReadyCell,
+  BatchReadyValueCell,
   useBatchMoney,
 } from "../../features/inventory/BatchRowCells";
 import { BatchSummary } from "../../features/inventory/BatchSummary";
@@ -328,8 +329,8 @@ export function SellingBatchesPage({ createBatchTo }: { createBatchTo?: string }
                   <Table.Cell textAlign="end" whiteSpace="nowrap">
                     {money(b, b.unitCost)}
                   </Table.Cell>
-                  <Table.Cell textAlign="end" whiteSpace="nowrap" fontWeight="bold">
-                    {money(b, b.readyValue)}
+                  <Table.Cell textAlign="end">
+                    <BatchReadyValueCell batch={b} list="selling-batches" />
                   </Table.Cell>
                   {correctable && (
                     <Table.Cell textAlign="end">
@@ -522,6 +523,7 @@ export function SellingBatchesPage({ createBatchTo }: { createBatchTo?: string }
             warehouseName: warehouseName(correcting.warehouseId),
             productName: correcting.name,
             units: correcting.ready,
+            arrived: correcting.arrived,
             price: correcting.unitCost,
             value: correcting.readyValue,
           }}

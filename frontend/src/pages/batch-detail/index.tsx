@@ -579,6 +579,7 @@ export function BatchDetailPage() {
             warehouseName: current.teamName,
             productName,
             units: batch.ready,
+            arrived: batch.arrived,
             price: batch.unitCost,
             value: batch.readyValue,
           }}

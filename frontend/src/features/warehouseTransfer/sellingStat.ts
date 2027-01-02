@@ -4,7 +4,7 @@ import { TRANSFER_STATUS_TABS } from "./statusTabs";
 import { unitsSent } from "./summary";
 
 // THE SELLING TRANSFER LIST'S STATISTICS — the selling restock list's two strips (RestockSummary) over transfers: on
-// Semua Status a pile per status, on a status its figures. Counted HERE, from the rows of the page the list shows: there
+// Semua a pile per status, on a status its figures. Counted HERE, from the rows of the page the list shows: there
 // is no statistics read for transfers yet, so the figures cover that page, not the whole filter (the ⚠ `sellingStat`
 // mark, an-interim-read-is-marked).
 

@@ -21,6 +21,7 @@ import {
   BatchPlaceCell,
   BatchProductCell,
   BatchReadyCell,
+  BatchReadyValueCell,
   useBatchMoney,
 } from "../../features/inventory/BatchRowCells";
 import { BatchSummary } from "../../features/inventory/BatchSummary";
@@ -329,8 +330,8 @@ export function BatchesPage() {
                   <Table.Cell textAlign="end" whiteSpace="nowrap">
                     {money(b, b.unitCost)}
                   </Table.Cell>
-                  <Table.Cell textAlign="end" whiteSpace="nowrap" fontWeight="bold">
-                    {money(b, b.readyValue)}
+                  <Table.Cell textAlign="end">
+                    <BatchReadyValueCell batch={b} list="batches" />
                   </Table.Cell>
                   {/* RAK — what is left, what it is worth, and where to go for it. */}
                   <Table.Cell>{racksCell(b)}</Table.Cell>

@@ -1,13 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
 
-import { LocationProbe, asTeam, marker, routedPage } from "../../../.storybook/pageStory";
-import { orders } from "../../../.storybook/fixtures";
-import { DESKTOP, PHONE, TAG_VIEWPORTS } from "../../../.storybook/restockTagKit";
-import { channelTrackingUrls, trackingLinksForStory } from "../../../.storybook/trackingLinkStub";
-import { loadShippingCatalogue } from "../../features/shipping/catalogue";
-import { userEvent } from "../../lib/userEventStory";
-import { OrdersPage } from "./index";
+import { LocationProbe, asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
+import { orders } from "../../../../.storybook/fixtures";
+import { DESKTOP, PHONE, TAG_VIEWPORTS } from "../../../../.storybook/restockTagKit";
+import { channelTrackingUrls, trackingLinksForStory } from "../../../../.storybook/trackingLinkStub";
+import { loadShippingCatalogue } from "../../../features/shipping/catalogue";
+import { userEvent } from "../../../lib/userEventStory";
+import { OrdersPage } from "../index";
 
 // THE SELLER'S ORDER LIST — THE RESI CELL LINKS TO THE COURIER'S PAGE (the-tracking-link-prototype-is-accepted, the
 // list's ↗ included). The Resi column's copyable number gets a ↗ on the SAME line (one-context-per-column-and-never-

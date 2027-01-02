@@ -26,7 +26,7 @@ courier and its statuses are the business record,
 | [the-handover-cost-is-optional-on-screen](#the-handover-cost-is-optional-on-screen) | the cost reads optional; an empty one is sent as 0 |
 | [the-warehouses-parcel-page-is-in-sections](#the-warehouses-parcel-page-is-in-sections) | the parcel's page is the restock's and the transfer's: Barang, Paket, Info, Tag, Catatan, Riwayat, each its own section; four tabs on a phone |
 | [goods-missing-is-a-dated-line-and-a-count-on-the-row](#goods-missing-is-a-dated-line-and-a-count-on-the-row) | the warehouse's notice is one line with its date, the count a badge on the product; the dialog asks for numbers only |
-| [the-warehouses-parcel-columns](#the-warehouses-parcel-columns) | the table's order: who asked, the courier, the recipient, the goods, then the freight and the badges; the recipient is back |
+| [the-warehouses-parcel-columns](#the-warehouses-parcel-columns) | the table's order: who asked, the courier, the recipient, the goods, then the freight and the badges; the recipient is back — 🔄 2027-01-02: on a phone the statuses are pills on many rows, [a-phones-statuses-are-pills-on-many-rows](context_decision.md#a-phones-statuses-are-pills-on-many-rows) |
 
 ---
 

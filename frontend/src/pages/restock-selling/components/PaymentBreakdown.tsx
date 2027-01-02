@@ -3,10 +3,11 @@ import { useTranslation } from "react-i18next";
 import { CloseButton, Dialog, Drawer, Flex, HStack, Portal, Stack, Text } from "@chakra-ui/react";
 import { Wallet } from "lucide-react";
 
+import { CopyText } from "../../../components/chrome/CopyText";
 import { EmptyHint } from "../../../components/feedback/EmptyHint";
 import { ProviderBadge } from "../../../features/financialAccount/badges";
 import { useIsMobile } from "../../../layouts/shell";
-import { formatRupiahNumber } from "../../../lib/money";
+import { formatRupiahNumber, rupiahToCopy } from "../../../lib/money";
 import type { FinancialAccount } from "../../../gen/warehouse/financial_account/v1/financial_account_pb";
 import type { PaymentShare } from "../../../features/restock/sellingStat";
 
@@ -77,7 +78,11 @@ export function PaymentBreakdown({
               </HStack>
             </Stack>
             <Text fontWeight="bold" whiteSpace="nowrap" data-testid={`restock-payment-value-${row.accountId}`}>
-              {formatRupiahNumber(row.value)}
+              <CopyText
+                value={rupiahToCopy(row.value)}
+                display={formatRupiahNumber(row.value)}
+                testId={`restock-payment-copy-${row.accountId}`}
+              />
             </Text>
           </Flex>
         ))}

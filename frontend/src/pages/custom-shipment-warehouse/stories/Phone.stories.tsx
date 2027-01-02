@@ -41,6 +41,23 @@ export const TheCard: Story = {
   },
 };
 
+/** The statuses are pills on as many rows as they need, every one in sight — nothing scrolls sideways. */
+export const TheStatusesWrap: Story = {
+  name: "The statuses wrap",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    const pills = canvas.getAllByTestId(/^custom-shipment-tab-/);
+    await expect(pills.length).toBeGreaterThan(3);
+    for (const pill of pills) {
+      const { left, right } = pill.getBoundingClientRect();
+      await expect(left).toBeGreaterThanOrEqual(0);
+      await expect(right).toBeLessThanOrEqual(window.innerWidth);
+    }
+    await expect(new Set(pills.map((pill) => Math.round(pill.getBoundingClientRect().top))).size).toBeGreaterThan(1);
+  },
+};
+
 /** No resi: "not yet" while the parcel is still moving, "none" once it is final; one that has it shows it, to copy. */
 export const TheResiLine: Story = {
   name: "The resi line",

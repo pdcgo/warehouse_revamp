@@ -141,7 +141,7 @@ const CARDS: Record<Direction, { id: string; status: WarehouseTransferStatus; ic
 //   [Perlu diproses 2] [Perlu dikirim 1] [Dalam perjalanan 1]
 //   ⓘ Filter tim dan gudang mempengaruhi statistik.
 //   [⌕ Cari …                              ] [Semua tim ⌄] [Ke mana saja ⌄] [📅 Semua tanggal] [↺ Reset]
-//   Semua Status · Dibuat · Selesai Diproses · Dikirim · Tiba · Diterima · Hilang · Dibatalkan
+//   Semua · Dibuat · Selesai Diproses · Dikirim · Tiba · Diterima · Hilang · Dibatalkan
 //   ╭ ☑ Pilih transfer untuk diambil sekaligus │ (2 dipilih) [Ambil] ✕ ╮
 //   ☐ #601  Toko Melati   Gudang Cabang   —   2 produk · 16 pcs   [Dibuat]   13 Nov 08:47   —   [Ambil] ⋯
 //           [SL-01]       [WH-02]             SKU… +1 lainnya                oleh Ani

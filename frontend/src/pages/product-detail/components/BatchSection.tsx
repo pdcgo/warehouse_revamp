@@ -230,6 +230,7 @@ export function BatchSection({
                 warehouseName: warehouseLabel(correcting.warehouseId),
                 productName: correcting.name,
                 units: correcting.ready,
+                arrived: correcting.arrived,
                 price: correcting.unitCost,
                 value: correcting.readyValue,
               }}

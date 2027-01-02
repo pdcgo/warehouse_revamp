@@ -1,17 +1,20 @@
 import { Badge } from "@chakra-ui/react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
+import { expect, fireEvent, screen, waitFor, within } from "storybook/test";
 
+import { layerHears } from "../../components/chrome/layerStory";
+import { userEvent } from "../../lib/userEventStory";
 import { OrderSummary } from "./OrderSummary";
+import { formatRupiahCompact } from "../../lib/money";
 import type { OrderSummaryRow } from "./stat";
 import { orderSummaryTotal } from "./stat";
 
-// THE SUMMARY ABOVE THE ORDER LIST. A card strip that never changes, and a measure line under it
-// that follows the status tab above.
+// THE SUMMARY ABOVE THE ORDER LIST — a card per pile under All, one status's figures as cards under its tab, and the dialog a
+// card opens (a-statistics-card-opens-its-figures).
 //
 // The rules pinned here are the ones that make it safe to put money over a work queue: a cost that
 // was never recorded must never render as a zero, the margin must come off the GOODS and not off the
-// total, and the strip must stay a thing you read rather than one you operate.
+// total, and the strip picks and filters nothing — a card only opens its own figures.
 //
 // ⚠ THE ROWS ARE KEYED BY THE CALLER'S OWN NAMES, not by the proto enum — the screen's vocabulary is
 // the owner's eight statuses and the contract carries six, differently named. That is why the badge
@@ -80,6 +83,17 @@ const BLANK = ROWS.map((row) => ({
 
 const badge = (row: OrderSummaryRow) => <Badge colorPalette="gray">{row.key}</Badge>;
 
+const nameOf = (row: OrderSummaryRow) => row.key;
+
+/** The dialog a card opens, once it hears. */
+async function figuresOf(canvasElement: HTMLElement, card: string) {
+  await userEvent.click(within(canvasElement).getByTestId(card));
+  const dialog = await screen.findByTestId("order-summary-dialog");
+  await layerHears(dialog);
+
+  return within(dialog);
+}
+
 const meta = {
   title: "Features/Orders/OrderSummary",
   component: OrderSummary,
@@ -87,11 +101,11 @@ const meta = {
     docs: {
       description: {
         component:
-          "The order list's summary. Under All Status it is a card per pile plus a total — what each is worth, how many, whether it is earning. Under one status it is that status's own figures as cards: value, Tx, items, UPT, ATV, purchase value, gross margin. It sits below the status tabs and controls nothing — no card is pressable and none is highlighted. A figure the contract does not carry is an em-dash, never a zero, and a pile where no order has a recorded cost shows no margin at all rather than a confident 100%.",
+          "The order list's summary. Under All it is a card per pile plus a total — how many orders, their pieces and what they are worth, the amount short; a card opens its seven figures as a dialog (a phone's drawer), with a pill per pile inside it. Under one status it is that status's own figures as cards: Tx, items, UPT, value, ATV, purchase value, gross margin. Every full figure copies as the bare number. It sits below the status tabs and picks nothing; no card is highlighted. A figure the contract does not carry is an em-dash, never a zero, and a pile where no order has a recorded cost shows no margin at all rather than a confident 100%.",
       },
     },
   },
-  args: { rows: ROWS, total: TOTAL, badge },
+  args: { rows: ROWS, total: TOTAL, badge, nameOf },
 } satisfies Meta<typeof OrderSummary>;
 
 export default meta;
@@ -172,9 +186,10 @@ export const APileWithNoRecordedCostShowsNoMargin: Story = {
 // needs the figure AND its population; either alone is misleading.
 export const APartlyPricedTotalSaysHowManyItLeftOut: Story = {
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
+    // Under the piles there is no margin to qualify — the note is in the dialog, under the total's.
+    await expect(within(canvasElement).queryByTestId("order-summary-cost-unknown")).toBeNull();
 
-    const note = canvas.getByTestId("order-summary-cost-unknown");
+    const note = (await figuresOf(canvasElement, "order-summary-total")).getByTestId("order-summary-dialog-cost-unknown");
     await expect(note).toHaveTextContent("1");
     await expect(note).toHaveTextContent(String(TOTAL.count));
     await expect(note).not.toHaveTextContent(/no margin to show/i);
@@ -208,39 +223,90 @@ export const TheMarginIsMeasuredAgainstTheMarketplacePrice: Story = {
   },
 };
 
-// ⚠ A CARD IS A HEADLINE, NOT SEVEN FIGURES. Each pile shows what it is worth, how many orders and
-// whether it is earning — the rest lives on the one line below. A card carrying all seven was a
-// table, and a table above a table is what this replaced.
+// ⚠ A CARD IS A HEADLINE, NOT SEVEN FIGURES — how many orders, then their pieces and what they are worth, the amount short
+// enough to stand beside the pieces. The rest is one click away.
 export const ACardIsAHeadline: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
     const card = canvas.getByTestId("order-summary-row-shipped");
-    await expect(card).toHaveTextContent("Rp 640.000");
-    await expect(card).toHaveTextContent("2 tx");
-    await expect(card).toHaveTextContent("37%");
-    // Not the supporting measures — those are on the line.
+    await expect(within(card).getByTestId("order-summary-row-shipped-value")).toHaveTextContent("2");
+    await expect(card).toHaveTextContent(/tx/);
+    await expect(within(card).getByTestId("order-summary-row-shipped-items")).toHaveTextContent("6");
+    await expect(within(card).getByTestId("order-summary-row-shipped-worth")).toHaveTextContent(formatRupiahCompact(640_000));
+    // Not the supporting measures.
     await expect(card).not.toHaveTextContent("UPT");
+    await expect(card).not.toHaveTextContent("%");
   },
 };
 
-// ⚠ THE STRIP IS NOT A CONTROL (owner). It sits BELOW the status tabs and navigates, filters and
-// selects nothing — the tab above is how a status is chosen. An earlier version made every card a
-// button, which put two controls on one job directly above each other.
-export const NoCardIsPressable: Story = {
+// A CARD OPENS ITS SEVEN FIGURES, a line each, in the strip's own order; the total reads any pile from its pills. Each copies
+// as the bare number — 640000, never "Rp 640.000" — for a sheet.
+export const ACardOpensItsFigures: Story = {
+  play: async ({ canvasElement }) => {
+    const figures = await figuresOf(canvasElement, "order-summary-total");
+
+    for (const key of ["tx", "items", "upt", "value", "atv", "spend", "margin"]) {
+      await expect(figures.getByTestId(`order-summary-dialog-${key}`)).toBeVisible();
+    }
+    await expect(figures.getByTestId("order-summary-dialog-tx")).toHaveTextContent(String(TOTAL.count));
+
+    await userEvent.click(figures.getByTestId("order-summary-pick-shipped"));
+    await expect(figures.getByTestId("order-summary-dialog-value")).toHaveTextContent("Rp 640.000");
+    await expect(figures.getByTestId("order-summary-dialog-value-copy")).toHaveAccessibleName("Copy: 640000");
+    await expect(figures.getByTestId("order-summary-dialog-margin-copy")).toHaveAccessibleName("Copy: 232336");
+    await expect(figures.getByTestId("order-summary-dialog-upt-copy")).toHaveAccessibleName("Copy: 3");
+
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByTestId("order-summary-dialog")).toBeNull());
+
+    // Opened again it starts at the whole card, whatever was picked before.
+    const again = await figuresOf(canvasElement, "order-summary-total");
+    await expect(again.getByTestId("order-summary-dialog-tx")).toHaveTextContent(String(TOTAL.count));
+  },
+};
+
+// A card that is ONE status has nothing to choose between: no pills, its own figures.
+export const ACardOfOneStatusHasNoPills: Story = {
+  play: async ({ canvasElement }) => {
+    const figures = await figuresOf(canvasElement, "order-summary-row-shipped");
+
+    await expect(figures.getByTestId("order-summary-dialog-value")).toHaveTextContent("Rp 640.000");
+    await expect(figures.queryByTestId(/^order-summary-pick-/)).toBeNull();
+  },
+};
+
+// A CARD THAT ADDS UP SEVERAL STATUSES — Proses Gudang — offers its own piles, and no others.
+export const ACardOfSeveralStatusesOffersThem: Story = {
+  args: { underOf: (row) => (row.key === "shipped" ? [priced("packed", 1, 200_000), priced("handed", 1, 440_000)] : undefined) },
+  play: async ({ canvasElement }) => {
+    const figures = await figuresOf(canvasElement, "order-summary-row-shipped");
+
+    await expect(figures.getAllByTestId(/^order-summary-pick-/).map((pill) => pill.textContent)).toEqual(["All", "packed", "handed"]);
+    await userEvent.click(figures.getByTestId("order-summary-pick-packed"));
+    await expect(figures.getByTestId("order-summary-dialog-value")).toHaveTextContent("Rp 200.000");
+  },
+};
+
+// ⚠ THE STRIP PICKS NOTHING (owner). On a status tab the figures are the cards: the only thing to press in one is its copy,
+// and there is no dialog behind it.
+export const AStatussCardsOnlyCopy: Story = {
   args: { selectedKey: "shipped" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    const strip = canvas.getByTestId("order-summary");
-    await expect(strip.querySelectorAll("button").length).toBe(0);
-    await expect(strip.querySelectorAll("a").length).toBe(0);
+    await expect(canvas.getByTestId("order-summary-measure-value-copy")).toHaveAccessibleName("Copy: 640000");
+    for (const button of within(canvas.getByTestId("order-summary")).getAllByRole("button")) {
+      await expect(button.dataset.testid).toMatch(/^order-summary-measure-.*-copy$/);
+    }
+    fireEvent.click(canvas.getByTestId("order-summary-measure-value"));
+    await expect(screen.queryByTestId("order-summary-dialog")).toBeNull();
   },
 };
 
 // ⚠ NO CARD IS HIGHLIGHTED EITHER (owner). Every card draws identically whatever the tab says — the
 // active tab sits directly above the strip and already names the pile, so marking the card as well
-// says it twice, and a highlight on something unpressable reads as a control that is broken.
+// says it twice.
 export const NoCardIsHighlighted: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -291,10 +357,10 @@ export const TheTotalAgreesWithTheCardsBesideIt: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    const total = canvas.getByTestId("order-summary-total");
-    await expect(total).toHaveTextContent(`${TOTAL.count} tx`);
+    await expect(canvas.getByTestId("order-summary-total-value")).toHaveTextContent(String(TOTAL.count));
     // 430 + 420 + 640 + 360, summed from the rows rather than sent separately by the server.
-    await expect(total).toHaveTextContent("Rp 1.850.000");
+    const figures = await figuresOf(canvasElement, "order-summary-total");
+    await expect(figures.getByTestId("order-summary-dialog-value")).toHaveTextContent("Rp 1.850.000");
   },
 };
 
@@ -306,13 +372,16 @@ export const AFigureTheContractDoesNotCarryIsADash: Story = {
     const canvas = within(canvasElement);
 
     // The count and the transaction value are real and still render.
-    const total = canvas.getByTestId("order-summary-total");
-    await expect(total).toHaveTextContent("Rp 1.850.000");
-    await expect(total).toHaveTextContent("—");
-    await expect(total).not.toHaveTextContent("%");
+    await expect(canvas.getByTestId("order-summary-total-items")).toHaveTextContent("—");
+    const figures = await figuresOf(canvasElement, "order-summary-total");
+    await expect(figures.getByTestId("order-summary-dialog-value")).toHaveTextContent("Rp 1.850.000");
+    const margin = figures.getByTestId("order-summary-dialog-margin");
+    await expect(margin).toHaveTextContent("—");
+    // Nothing to copy where there is no figure.
+    await expect(figures.queryByTestId("order-summary-dialog-margin-copy")).toBeNull();
 
     // …and with no cost recorded anywhere, there is no note to write either.
-    await expect(canvas.queryByTestId("order-summary-cost-unknown")).toBeNull();
+    await expect(figures.queryByTestId("order-summary-dialog-cost-unknown")).toBeNull();
   },
 };
 

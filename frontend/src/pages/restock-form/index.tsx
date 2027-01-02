@@ -249,9 +249,10 @@ function CardTitle({ children, aside }: { children: ReactNode; aside?: ReactNode
 //
 //   ← Buat Batch
 //     Stok yang sudah ada di gudang — tanpa pembayaran. Gudang menerimanya di Terima, lalu jadi batch.
-//   ┌ Supplier ┄ Produk — Jumlah · Harga satuan · Dibeli dari · ⚠ open loss ┐   ┌ Produk · Total ┐
-//   └ Gudang ───────────────────────────────────────────────────────────────┘   ├ Catatan        ┤
-//                                                                               └ [+ Buat Batch] ┘
+//   ┌ Supplier ────────────────┐ ┌ Gudang ─────────────────────────┐   ┌ Produk · Total ┐
+//   └──────────────────────────┘ └─────────────────────────────────┘   ├ Catatan        ┤
+//   ┌ Produk — Jumlah · Harga satuan · Dibeli dari · ⚠ open loss ────┐   └ [+ Buat Batch] ┘
+//   └────────────────────────────────────────────────────────────────┘
 //
 // LIVE (#561): *Buat Batch* sends RestockRequestCreate with `kind` CREATE_BATCH (no account, no parcel, each line's
 // `price_unit`), and the open-loss notice reads CreatedBatchOpenLosses. The edit route needs no prop: a restock whose
@@ -893,18 +894,56 @@ function RestockForm({
     </Stack>
   );
 
+  const warehousePick = (
+    <Box w="full" data-testid="restock-warehouse">
+      {/* Warehouses only, so the pick is the name alone (a-one-type-picker-shows-the-name-alone). */}
+      <TeamSelect
+        teamType={TeamType.WAREHOUSE}
+        showType={false}
+        value={warehouseId}
+        onChange={setWarehouseId}
+        disabled={headerLocked}
+        placeholder={t("restock.form.warehousePlaceholder")}
+        sheetTitle={t("restock.form.warehouse")}
+      />
+    </Box>
+  );
+
+  // ON A CREATED BATCH THE WAREHOUSE STANDS BESIDE THE SUPPLIER, over the products and in its look — the form has no
+  // *Pembayaran dan Paket* for it to stand over, so under the products it was one field alone; and it is picked before the
+  // lines, since an open loss under a line (point 7) is read for the picked warehouse.
+  const warehouseSection = createdBatch && (
+    <Field.Root required disabled={headerLocked} gap="card" data-testid="create-batch-warehouse">
+      <Stack gap="0.5" w="full">
+        <Flex align="center" gap="card" justify="space-between" wrap="wrap">
+          {/* The label is the section's title, in Supplier's and Produk's size. */}
+          <Field.Label fontSize="0.9375rem" lineHeight="1.35" color="fg">
+            {t("restock.form.warehouse")}
+            <Field.RequiredIndicator />
+          </Field.Label>
+          {headerLocked && <LockedNote testId="restock-warehouse-locked" label={t("restock.createBatch.lockedWarehouse")} />}
+        </Flex>
+        {/* The supplier help line's height, so the two boxes start on one line. */}
+        <Field.HelperText lineHeight="1.5">{t("restock.form.warehouseHelp")}</Field.HelperText>
+      </Stack>
+      {warehousePick}
+    </Field.Root>
+  );
+
   // ── THE CARDS, built once and laid out by the width below ───────────────────────────────────────
   // ONE CARD, SUPPLIER THEN PRODUK (the-card-is-supplier-then-produk): the supplier's part, a rule, then the products'
   // part with Pilih Produk in its own title — under the supplier, not in the card's corner.
   // THE PRODUCTS ON GREY, EDGE TO EDGE (owner, 2026-12-22) — every rule runs the card's full width, the lines sit on a
   // grey ground down to the card's foot, and the line under the pointer is a shade darker.
   const bleed = "calc(var(--card-padding) * -1)";
+  // In a card of its own on a phone, and beside the warehouse on a created batch.
+  const supplierApart = phone || createdBatch;
   const productsCard = (
     <Card.Root>
       <Card.Body>
         <Stack gap="card">
-          {!phone && supplierSection}
-          {!phone && supplierSection && <Separator mx={bleed} data-testid="restock-supplier-products-rule" />}
+          {!supplierApart && supplierSection}
+          {!supplierApart && supplierSection && <Separator mx={bleed} data-testid="restock-supplier-products-rule" />}
 
           <CardTitle aside={lines.length > 0 && picker("restock-pick-products")}>{t("restock.form.products")}</CardTitle>
 
@@ -987,10 +1026,27 @@ function RestockForm({
   );
 
   // ON A PHONE THE SUPPLIER IS ITS OWN CARD (owner, 2026-12-22) — over the products, which keep theirs.
-  const supplierCard = supplierSection && (
+  const supplierCard = supplierApart && supplierSection && (
     <Card.Root data-testid="restock-supplier-card">
       <Card.Body>{supplierSection}</Card.Body>
     </Card.Root>
+  );
+
+  // SUPPLIER | GUDANG, SIDE BY SIDE over the products of a created batch — one over the other on a phone. Its edit has no
+  // supplier part, so the warehouse takes the width.
+  const leadCards = createdBatch ? (
+    <Grid
+      templateColumns={!phone && supplierCard ? "repeat(2, minmax(0, 1fr))" : "minmax(0, 1fr)"}
+      gap="section"
+      data-testid="create-batch-leads"
+    >
+      {supplierCard}
+      <Card.Root>
+        <Card.Body>{warehouseSection}</Card.Body>
+      </Card.Root>
+    </Grid>
+  ) : (
+    supplierCard
   );
 
   // NONE ON A CREATED BATCH (point 5 part 2): no paying account, no Order ID, no courier, resi, its photo or shipping.
@@ -1136,33 +1192,17 @@ function RestockForm({
 
   // THE WAREHOUSE OVER THE PAYMENT (owner: *"gudang taruh di atas pembayaran dan paket"*,
   // the-note-sits-over-buat-restok) — where the goods go, then how they were paid and sent.
-  const warehouseCard = (
+  const warehouseCard = !createdBatch && (
     <Card.Root>
       <Card.Body>
         <Stack gap="card">
-          {headerLocked && (
-            <LockedNote
-              testId="restock-warehouse-locked"
-              label={createdBatch ? t("restock.createBatch.lockedWarehouse") : undefined}
-            />
-          )}
+          {headerLocked && <LockedNote testId="restock-warehouse-locked" />}
           <Field.Root required disabled={headerLocked}>
             <Field.Label>
               {t("restock.form.warehouse")}
               <Field.RequiredIndicator />
             </Field.Label>
-            <Box w="full" data-testid="restock-warehouse">
-              {/* Warehouses only, so the pick is the name alone (a-one-type-picker-shows-the-name-alone). */}
-              <TeamSelect
-                teamType={TeamType.WAREHOUSE}
-                showType={false}
-                value={warehouseId}
-                onChange={setWarehouseId}
-                disabled={headerLocked}
-                placeholder={t("restock.form.warehousePlaceholder")}
-                sheetTitle={t("restock.form.warehouse")}
-              />
-            </Box>
+            {warehousePick}
             <Field.HelperText>{t("restock.form.warehouseHelp")}</Field.HelperText>
           </Field.Root>
         </Stack>
@@ -1292,9 +1332,10 @@ function RestockForm({
             below Produk · Gudang · Pembayaran · Rincian · Catatan · Buat   — one column
             phone Supplier · Produk · Gudang · Pembayaran · Rincian · Catatan, and Buat at the screen's foot
 
-          A JS breakpoint, so no card exists twice. */}
+          A JS breakpoint, so no card exists twice. A created batch has no Gudang and no Pembayaran card, so it is two
+          columns at every width from lg. */}
       <form onSubmit={save} noValidate>
-        {columns === "three" ? (
+        {columns === "three" && !createdBatch ? (
           <Grid templateColumns="minmax(0, 2fr) minmax(0, 1fr) 22rem" gap="section" alignItems="start" data-testid="restock-form-columns" data-columns="3">
             {productsCard}
             <Stack gap="section" minW="0">
@@ -1303,9 +1344,10 @@ function RestockForm({
             </Stack>
             {moneyColumn}
           </Grid>
-        ) : columns === "two" ? (
+        ) : columns !== "one" ? (
           <Grid templateColumns="minmax(0, 1fr) 22rem" gap="section" alignItems="start" data-testid="restock-form-columns" data-columns="2">
             <Stack gap="section" minW="0">
+              {leadCards}
               {productsCard}
               {warehouseCard}
               {paymentCard}
@@ -1314,7 +1356,7 @@ function RestockForm({
           </Grid>
         ) : (
           <Stack gap="section" data-testid="restock-form-columns" data-columns="1">
-            {phone && supplierCard}
+            {leadCards}
             {productsCard}
             {warehouseCard}
             {paymentCard}

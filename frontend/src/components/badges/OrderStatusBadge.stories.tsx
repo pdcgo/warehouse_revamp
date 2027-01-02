@@ -41,8 +41,8 @@ export const AllStatuses: Story = {
 
     // The badge is keyed by status, so this also proves each status renders a DISTINCT node rather
     // than twelve copies of the default branch.
-    await expect(canvas.getByTestId(`order-status-${OrderStatus.PENDING}`)).toHaveTextContent("Pending");
-    await expect(canvas.getByTestId(`order-status-${OrderStatus.PROCESSED}`)).toHaveTextContent("Processed");
+    await expect(canvas.getByTestId(`order-status-${OrderStatus.PENDING}`)).toHaveTextContent("To confirm");
+    await expect(canvas.getByTestId(`order-status-${OrderStatus.PROCESSED}`)).toHaveTextContent("Picking");
     await expect(canvas.getByTestId(`order-status-${OrderStatus.PICKED}`)).toHaveTextContent("Packing");
     await expect(canvas.getByTestId(`order-status-${OrderStatus.PACKED}`)).toHaveTextContent("Packed");
     await expect(canvas.getByTestId(`order-status-${OrderStatus.SHIPPING}`)).toHaveTextContent("Handed over");

@@ -1,3 +1,6 @@
+import { useState } from "react";
+
+import { Button } from "@chakra-ui/react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, waitFor, within } from "storybook/test";
 
@@ -222,5 +225,56 @@ export const FoundByASearch: Story = {
     await expect(trigger).toHaveTextContent(/\+2 more$/);
     const name = trigger.querySelector("mark")!.parentElement!;
     await expect(name.scrollWidth).toBeGreaterThan(name.clientWidth);
+  },
+};
+
+/** A list whose rows carry no lines: the row's own figure opens it, and the lines are read as it opens. */
+function ReadsAsItOpens() {
+  const [open, setOpen] = useState(false);
+  const [read, setRead] = useState<ProductLine[]>();
+
+  return (
+    <ProductLinesDialog
+      lines={read}
+      open={open}
+      onOpenChange={setOpen}
+      // Pressed, the read answers.
+      placeholder={
+        <Button variant="plain" onClick={() => setRead(lines)} data-testid="reading">
+          Reading…
+        </Button>
+      }
+      trigger={
+        <Button size="xs" variant="plain" data-testid="units">
+          15 pcs
+        </Button>
+      }
+    />
+  );
+}
+
+// READ AS IT OPENS (an-order-row-opens-the-products-ordered) — the caller's own button opens it and the caller is told; until
+// the lines are in, its placeholder stands there and no count of zero is said.
+export const ReadAsItIsOpened: Story = {
+  name: "Read as it is opened",
+  render: () => <ReadsAsItOpens />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await expect(canvas.queryByTestId("product-lines-more")).toBeNull();
+    await userEvent.click(canvas.getByTestId("units"));
+
+    const reading = await screen.findByTestId("reading");
+    await waitFor(() => expect(reading).toBeVisible());
+    await expect(screen.queryByTestId("product-lines-size")).toBeNull();
+    await expect(screen.queryByTestId("product-lines")).toBeNull();
+
+    await userEvent.click(reading);
+    await expect(within(await screen.findByTestId("product-lines")).getByText("SKU-GULA-1K")).toBeInTheDocument();
+    await expect(screen.getByTestId("product-lines-size-units")).toHaveTextContent("15");
+    await expect(screen.queryByTestId("reading")).toBeNull();
+
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByTestId("product-lines")).toBeNull());
   },
 };

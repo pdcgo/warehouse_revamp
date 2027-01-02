@@ -66,6 +66,9 @@ and priced, is the business record: [batch.md](../../business/inventory/batch.md
 | [a-placement-is-a-line-of-a-list](#a-placement-is-a-line-of-a-list) | on a batch's page Penempatan is a list, not a table — the rack's pill, its last count, how many |
 | [the-create-batch-prototype-is-accepted](#the-create-batch-prototype-is-accepted) | the create-batch prototype (#559) is accepted as drawn: the button on Produk ▸ Batch, the trimmed form page, the teal Buat Batch badge on the restock lists and as the batch source, both refusal words; #561 builds it live |
 | [the-selling-batch-strip-is-one-line](#the-selling-batch-strip-is-one-line) | on the selling team's Batch list the expiry filter folds behind Filter, so the strip is one line on a laptop with Reset at its end; what is folded is named under it |
+| [a-batch-row-reads-ready-of-arrived](#a-batch-row-reads-ready-of-arrived) | *Siap* is what is left of what arrived, *17 / 20*; *Nilai siap* has the arrival's worth under it; the cost column is *Harga / pcs* |
+| [koreksi-harga-reads-from-its-card](#koreksi-harga-reads-from-its-card) | *Koreksi Harga* says the price now and what is ready in its identity card, and what changes as a small table *Sekarang · Menjadi* |
+| [buat-batch-puts-supplier-and-warehouse-side-by-side](#buat-batch-puts-supplier-and-warehouse-side-by-side) | the create-batch form opens with Supplier at the left and Gudang at the right, over the products |
 
 ## the-batches-follow-the-screen-rules
 
@@ -1608,3 +1611,73 @@ flowchart LR
 | unchanged | the row and the phone card: they are the warehouse list's too (`BatchRowCells`) |
 | the warehouse's list | keeps the expiry on its strip, where Reset still wraps on a laptop — not asked |
 | pinned by | *Pages/Selling/Products/Batches/List/Filters* |
+
+## a-batch-row-reads-ready-of-arrived
+
+> Owner, 2027-01-01 — as understood: *Siap* says n / n, only the ready one bold; under *Nilai siap* the worth it arrived with,
+> small and quiet; *Biaya / pcs* reads *Harga / pcs*.
+
+```
+ Harga / pcs      Siap         Nilai siap
+   Rp 45.700     17 / 20       Rp 776.900
+               [Sisa 85%]    / Rp 914.000
+```
+
+| | |
+| --- | --- |
+| both lists | the selling team's and the warehouse's — one set of cells (`BatchRowCells`) |
+| an unknown cost | a dash, and no second line |
+| the phone's card | as it was: *Siap 17* |
+| pinned by | *Pages/Warehouse/Inventories/Batches/List*, *Pages/Selling/Products/Batches/List* |
+
+## koreksi-harga-reads-from-its-card
+
+> Owner, 2027-01-01 — as understood: the price now and what is ready go inside the identity card under a line; the summary is
+> redrawn as price, stock value and difference; what it changes is said in one sentence; the line under the new price goes.
+
+```
+Koreksi Harga                                               ×
+┌──────────────────────────────────────────────────────────┐
+│ [▣] Minyak Goreng Sawit 2L                               │
+│     Batch #7001 · Gudang Pusat                           │
+├──────────────────────────────────────────────────────────┤
+│ Harga / pcs saat ini                                Siap │
+│ Rp 45.700                                        30 / 60 │
+└──────────────────────────────────────────────────────────┘
+Harga satuan baru *   [ Rp 44.500                         ]
+Alasan *              [ Ingin mengoreksi / …              ]
+┌ Yang berubah ───────────── Sekarang ──────────── Menjadi ┐   ← the heading row grey
+│ Harga                     Rp 45.700            Rp 44.500 │
+│ Nilai stok (30)        Rp 1.371.000         Rp 1.335.000 │
+│ Selisih                                       −Rp 36.000 │
+└──────────────────────────────────────────────────────────┘
+ⓘ Harga yang berubah hanya stok yang siap sekarang, …
+```
+
+| | |
+| --- | --- |
+| the card | `IdentityCard`'s `foot`: the record's own figures under a line across it, for any dialog that states them |
+| *Alasan* | three rows high |
+| unchanged | what it posts, who may, the reason's limit |
+| pinned by | *Features/Inventory/CorrectPrice* |
+
+## buat-batch-puts-supplier-and-warehouse-side-by-side
+
+> Owner, 2027-01-01 — as understood: the warehouse was one field alone under the products; the supplier and the warehouse
+> stand left and right, the supplier at the left — two cards, not one.
+
+```
+┌ Supplier * ──────────────┐ ┌ Gudang * ─────────────────┐   ┌ Ringkasan ┐
+│ [ Cari supplier …      ] │ │ [ Gudang Pusat         ⌄ ] │   │           │
+└──────────────────────────┘ └────────────────────────────┘   │ [Buat     │
+┌ Produk ───────────────────────────────────────────────────┐ │   Batch]  │
+└───────────────────────────────────────────────────────────┘ └───────────┘
+```
+
+| | |
+| --- | --- |
+| why over the products | an open loss under a line is read for the picked warehouse, so it is picked first; the ready line asks for it first too |
+| a phone | one over the other |
+| its edit | has no supplier part: Gudang takes the width |
+| the restock form | unchanged — its Gudang stands over *Pembayaran dan Paket* |
+| pinned by | *Pages/Selling/Products/Batches/Create* |

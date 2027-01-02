@@ -252,7 +252,7 @@ export const Indonesian: Story = {
     await expect(canvas.getByTestId("transfer-direction-incoming")).toHaveTextContent("Masuk");
     await waitFor(() => expect(canvas.getByTestId("transfer-other-601")).toHaveTextContent(/^Ke gudang\s*Gudang Cabang$/));
     await waitFor(() => expect(canvas.getByTestId("transfer-created-by-601")).toHaveTextContent("Ani Rahayu"));
-    await expect(canvas.getByTestId("transfer-tab-all")).toHaveTextContent("Semua Status");
+    await expect(canvas.getByTestId("transfer-tab-all")).toHaveTextContent("Semua");
     await tabsDoNotOverlap(canvasElement);
     await fitsTheScreen(canvasElement);
   },

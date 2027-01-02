@@ -4,7 +4,7 @@ import { Ban, ClipboardCheck, ClipboardList, List, PackageCheck, PackageOpen, Pa
 import { WarehouseTransferStatus } from "../../gen/warehouse/inventory/v1/warehouse_transfer_pb";
 
 // The status tabs both transfer lists show, so the selling side and the warehouse side cannot filter one lifecycle by
-// different names. UNSPECIFIED is the absence of a filter — "All Status". The labels are the
+// different names. UNSPECIFIED is the absence of a filter — "All". The labels are the
 // `warehouseTransfer.status.*` keys the badge renders, so a tab and the badges under it never disagree. The order is
 // the transfer's journey (a-transfer-has-seven-statuses), then the two ends it never reached.
 export interface TransferStatusTab {

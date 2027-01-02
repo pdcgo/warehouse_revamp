@@ -235,6 +235,7 @@ function middle(el: Element): number {
 async function expectOneHeaderRow(
   parts: { back: HTMLElement; title: HTMLElement; badge: HTMLElement; action: HTMLElement },
   names: { back: string; action: string },
+  { titleMayBeCut = false }: { titleMayBeCut?: boolean } = {},
 ) {
   const { back, title, badge, action } = parts;
 
@@ -253,7 +254,7 @@ async function expectOneHeaderRow(
   }
   await expect(back.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
   await expect(action.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
-  await expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth);
+  if (!titleMayBeCut) await expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth);
   await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
 }
 
@@ -381,7 +382,10 @@ export const ReportFoundIsAnIconOnAPhone: Story = {
   },
 };
 
-/** THE NARROWEST PHONE IN INDONESIAN (320): the row whole and on the screen, the blocks inside their card. */
+/**
+ * THE NARROWEST PHONE IN INDONESIAN (320): one row on the screen, the blocks inside their card. *Perlu konfirmasi* beside it,
+ * the title is cut there rather than anything running past the edge (nothing-runs-past-a-phones-edge).
+ */
 export const HeaderAndLinesFitTheNarrowestPhone: Story = {
   name: "Warehouse — at 320 the header row and the blocks fit",
   globals: { viewport: { value: "phone320" }, locale: "id" },
@@ -389,7 +393,7 @@ export const HeaderAndLinesFitTheNarrowestPhone: Story = {
     const parts = await header(canvasElement, "order-cancel");
     await expect(window.innerWidth).toBe(320);
 
-    await expectOneHeaderRow(parts, { back: "Kembali ke Pesanan", action: "Batalkan Pesanan" });
+    await expectOneHeaderRow(parts, { back: "Kembali ke Pesanan", action: "Batalkan Pesanan" }, { titleMayBeCut: true });
     await expectLinesAsBlocks(canvasElement);
   },
 };

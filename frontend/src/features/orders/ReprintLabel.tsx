@@ -11,7 +11,7 @@ import { IconHint } from "../../components/feedback/IconHint";
 // `OrderPick.reprint_label`: printed (the print page's Print records it, OrderLabels `record_print`), changed after (Edit
 // Resi stamps it), and still in the building (pending, processed, packed). These pieces only draw that answer:
 //
-//   the badge          the seller list's *No settlement account* badge, copied (SellerOrders.tsx `rowBadgesFor`: warning,
+//   the badge          the seller list's *No settlement* badge, copied (SellerOrders.tsx `rowBadgesFor`: warning,
 //                      `sm`, a 3-sized icon) — under the status on the row; a line of its own on a phone's card
 //   the pick page      a line under the title: the badge, why, and Cetak Resi — the print page with this one order
 //   the print page     the badge's ICON on the order's AWB row, its resi highlighted yellow — no words under it;

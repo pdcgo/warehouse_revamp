@@ -1,14 +1,13 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge, Box, Flex, Icon, Span, Stack, Text } from "@chakra-ui/react";
-import { Phone, ReceiptText, Store, UserRound, Users } from "lucide-react";
+import { ReceiptText, Store, UserRound, Users } from "lucide-react";
 
 import { BrandLogo } from "../../../components/badges/BrandLogo";
 import { marketplaceLabel } from "../../../components/badges/MarketplaceBadge";
 import { CopyText } from "../../../components/chrome/CopyText";
-import { SearchMark } from "../../../components/chrome/SearchMark";
 import { RootTeamBadge } from "../../../components/entity/ActorName";
-import { DeadlineCell, Nothing } from "../../../features/orders/OrderRowCells";
+import { DeadlineCell, FoundBuyer, Nothing, OrderNumber } from "../../../features/orders/OrderRowCells";
 import { deadlineUrgency, hoursFromNow, orderDeadline, orderPlatformDate } from "../../../features/orders/deadline";
 import { ReprintLabelBadge } from "../../../features/orders/ReprintLabel";
 import { tagsOfOrder } from "../../../features/orders/tags/orderTags";
@@ -19,7 +18,6 @@ import { useShippingCatalogue } from "../../../features/shipping/catalogue";
 import type { Order } from "../../../gen/warehouse/selling/v1/order_pb";
 import { formatUnixDateTimeShort, formatUnixDateTimeShortHover } from "../../../lib/datetime";
 import { PRESSABLE } from "../../../lib/motion";
-import { isFoundIn, isRecordNumber } from "../../../lib/searchHit";
 import { useHold } from "../../../lib/useHold";
 import { CourierPicture } from "../../../features/picking/CourierPicture";
 
@@ -92,51 +90,6 @@ export function rowFacts(order: Order, shops: ShopNames) {
     deadline,
     overdue: deadline !== undefined && deadlineUrgency(hoursFromNow(deadline)) === "overdue",
   };
-}
-
-/** Its number — marked only when the search is that number, whole. */
-export function OrderNumber({ id, term }: { id: bigint; term?: string }) {
-  return <SearchMark text={`#${id}`} term={isRecordNumber(id, term) ? `#${id}` : undefined} />;
-}
-
-/**
- * WHAT THE SEARCH FOUND IT BY THAT THE ROW DOES NOT DRAW — its buyer's name or phone (a-search-marks-what-it-found).
- * Nothing when the row is there for something it shows.
- */
-export function FoundBuyer({ order, term }: { order: Order; term?: string }) {
-  const found = [
-    { icon: UserRound, text: order.customerName },
-    { icon: Phone, text: order.customerPhone },
-  ].filter((fact) => isFoundIn(fact.text, term));
-
-  if (found.length === 0) return null;
-
-  return (
-    <Stack gap="0.5" fontSize="xs" minW="0" data-testid={`pick-queue-found-buyer-${order.id}`}>
-      {found.map((fact) => (
-        <Flex key={fact.text} align="center" gap="1.5" minW="0">
-          <Icon as={fact.icon} boxSize="3.5" color="fg.muted" flexShrink={0} />
-          <Span truncate title={fact.text}>
-            <SearchMark text={fact.text} term={term} />
-          </Span>
-        </Flex>
-      ))}
-    </Stack>
-  );
-}
-
-/** WHOSE ORDER — the selling team's name over its code (a-lists-team-is-its-name-over-its-code). */
-export function SellerCell({ orderId, name, code }: { orderId: bigint; name: string; code?: string }) {
-  return (
-    <Stack gap="1" align="start" minW="0" data-testid={`pick-queue-seller-${orderId}`}>
-      <Span lineClamp={1}>{name || "—"}</Span>
-      {code && (
-        <Badge colorPalette="gray" variant="subtle" data-testid={`pick-queue-seller-code-${orderId}`}>
-          {code}
-        </Badge>
-      )}
-    </Stack>
-  );
 }
 
 /** WHEN IT WAS PLACED, AND WHO TYPED IT IN — "by Root team" after the name when Root did it from outside the team. */
@@ -286,7 +239,7 @@ export function OrderPhoneBlock({
         </Badge>
       </Flex>
 
-      <FoundBuyer order={order} term={term} />
+      <FoundBuyer order={order} term={term} testId={`pick-queue-found-buyer-${id}`} />
 
       {order.reprintLabel && (
         <Flex>

@@ -140,7 +140,7 @@ const NAME_LOOKUP_SIZE = 200;
 //
 //   Restok                                                        [+ Restok Baru]
 //   [⌕ Cari restok, resi, faktur, atau SKU] [Semua gudang ⌄] [Siapa saja yang membuat ⌄] [… menerima ⌄] [Dibuat · …]
-//   Semua Status · Dalam Perjalanan · Tiba · Diterima · Hilang · Dibatalkan       [📊 Statistik ⌄]   ← picked tab bold
+//   Semua · Dalam Perjalanan · Tiba · Diterima · Hilang · Dibatalkan       [📊 Statistik ⌄]   ← picked tab bold
 //   (opened: RestockSummary for the tab, under the row)          on a phone: [⌕ Cari …] [Filter] [📊]
 //   Referensi              Pemasok  Gudang  Produk  Total  Pengiriman  Status  Dibuat        Diterima  Aksi
 //   Faktur INV/…/1001 ⧉    …                                               29 Okt 13:05  —         ⋯
@@ -352,7 +352,7 @@ export function RestockSellingPage() {
   ];
 
   // Any change to a filter restarts at page 1 — the page number belongs to the OLD question, and
-  // page 5 of "All Status" is very likely past the end of "Cancelled".
+  // page 5 of "All" is very likely past the end of "Cancelled".
   function refilter(apply: () => void) {
     apply();
     setPage(1);
@@ -994,7 +994,7 @@ export function RestockSellingPage() {
         {/* THE STATISTICS, UNDER THE TABS AND SHUT (owner: *"statistiknya adalah di bawah tab status"*, *"kita tutup
             saja"*; the-restock-statistics-count-transactions-under-the-tabs) — the order list's Statistik button. Shut on
             every visit, page state only; the strip mounts, and the census is read, only while open. The tab above decides
-            which strip: the piles on Semua Status, that status's figures on a status. */}
+            which strip: the piles on Semua, that status's figures on a status. */}
         <Collapsible.Root open={statsOpen} lazyMount unmountOnExit>
           <Collapsible.Content>
             <Box pt="card" data-testid="restock-summary-panel">

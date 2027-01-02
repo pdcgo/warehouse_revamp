@@ -10,6 +10,7 @@ import {
   formatSignedRupiah,
   isZeroRupiah,
   rupiahNumber,
+  rupiahToCopy,
   signOfRupiah,
 } from "./money";
 
@@ -125,6 +126,17 @@ describe("a fraction of a rupiah shows up to three decimals", () => {
   it("reads NaN and the infinities as Rp 0 rather than throwing", () => {
     expect(formatRupiah(Number.NaN)).toBe("Rp 0");
     expect(formatRupiah(Number.NEGATIVE_INFINITY)).toBe("Rp 0");
+  });
+});
+
+describe("what a copied amount lands as", () => {
+  it("is the bare number a sheet takes, to the places the screen shows", () => {
+    expect(rupiahToCopy(763_000)).toBe("763000");
+    expect(rupiahToCopy(763_000n)).toBe("763000");
+    expect(rupiahToCopy(1_200.5)).toBe("1200.5");
+    expect(rupiahToCopy(316.674_75)).toBe("316.675");
+    expect(rupiahToCopy(-2_500)).toBe("-2500");
+    expect(rupiahToCopy(0)).toBe("0");
   });
 });
 

@@ -56,7 +56,7 @@ export const ALiveOrderOnTheRefWarns: Story = {
     await expect(link).toHaveTextContent("Order #101");
     await expect(link).toHaveAttribute("href", "/orders/101");
     await expect(link).toHaveAttribute("target", "_blank");
-    await expect(row).toHaveTextContent("Pending");
+    await expect(row).toHaveTextContent("To confirm");
     await expect(row).toHaveTextContent(`created ${formatUnixDate(yesterday)}`);
 
     await expect(within(dialog).queryAllByTestId(/^not-implemented-/)).toHaveLength(0);

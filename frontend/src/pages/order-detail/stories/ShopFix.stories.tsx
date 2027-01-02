@@ -233,22 +233,20 @@ export const SellerFixesACancelledOrdersShop: Story = {
 
 /**
  * The open dialog once its picker has its shops — the options in the DOM, the list still closed, then two frames and a
- * task — and the focus STILL on the picker's field, where the dialog started it. The picker used to draw its field
- * afresh the moment the shops landed (ShopSelect's `key`, loading → ready), and the focused field went with it: the
- * focus fell to the page (`<body>`), behind the open dialog (#388).
+ * task — and the focus STILL inside the dialog, never on the page (`<body>`) behind it (#388).
  */
 async function keepsTheFocusOnceTheShopsLand(dialog: HTMLElement) {
   await waitFor(() => expect(within(dialog).getAllByTestId(/^shop-select-option-/).length).toBeGreaterThan(0), { timeout: 4000 });
   await menuHearsOutside();
   const at = document.activeElement;
-  await expect(at, `focus on ${at?.tagName} ${at?.getAttribute("data-testid") ?? ""}`).toBe(within(dialog).getByTestId("shop-select"));
+  await expect(dialog.contains(at), `focus on ${at?.tagName} ${at?.getAttribute("data-testid") ?? ""}`).toBe(true);
 }
 
 /**
  * UBAH TOKO'S DIALOG HOLDS THE FOCUS ON ITS FIRST OPENING (#388, the app's dialog rule: a dialog that opens holds the
- * focus). Its focus starts on the shop picker's field, and the team's shops arrive a beat later — held back here until
- * the field has the focus, the order a first opening has at a normal speed. Once they land the field is still there, with
- * the focus; Esc then hands it back to Ubah Toko.
+ * focus). Its focus starts on the dialog itself — the order is still being read, and the first control there is Batal — and
+ * the team's shops arrive a beat later, held back here until the dialog has the focus. Once they land it still holds it; Esc
+ * then hands it back to Ubah Toko.
  */
 export const UbahTokoKeepsTheFocusOnceTheShopsLand: Story = {
   name: "Ubah Toko's dialog keeps the focus once its shops land",
@@ -265,13 +263,14 @@ export const UbahTokoKeepsTheFocusOnceTheShopsLand: Story = {
     await waitFor(() => expect(canvas.getByTestId("order-shop-name")).toHaveTextContent("Melati Official"));
     const button = canvas.getByTestId("order-change-shop");
 
-    // The dialog's own shop read (the writable Shopee shops) is held until its field has the focus.
+    // The dialog's own shop read (the writable Shopee shops) is held until the dialog has the focus.
     const held = holdRpc(shopClient, "shopList");
     try {
       await userEvent.click(button);
       const box = await screen.findByTestId("change-shop-dialog");
-      // The dialog's trap puts the first focus on the field in a frame: that frame first, then the clock (#437).
-      await layerTakesTheFocus(await within(box).findByTestId("shop-select"));
+      await within(box).findByTestId("shop-select");
+      // The dialog's trap takes the focus in a frame: that frame first, then the clock (#437).
+      await layerTakesTheFocus(box);
       await expect(within(box).queryAllByTestId(/^shop-select-option-/)).toHaveLength(0);
 
       held.release();
@@ -288,7 +287,7 @@ export const UbahTokoKeepsTheFocusOnceTheShopsLand: Story = {
 
 /**
  * …AND EVERY TIME, AT THE PAGE'S OWN SPEED: three openings, nothing held — the first reads the shops afresh, the next
- * two from the cache — and each time, once the picker has its shops, the focus is still on its field; Esc gives it back
+ * two from the cache — and each time, once the picker has its shops, the dialog still holds the focus; Esc gives it back
  * to Ubah Toko (`buttonDialogGivesTheFocusBack`).
  */
 export const UbahTokoHoldsTheFocusEveryTime: Story = {

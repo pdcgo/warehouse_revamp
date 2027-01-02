@@ -1090,10 +1090,6 @@
     "rowMenuTitle": "Bundel {{name}}"
   },
   "orders": {
-    "rowStep": {
-      "complete": "Selesai",
-      "ship": "Kirim"
-    },
     "rowMenu": {
       "title": "Pesanan {{ref}}"
     },
@@ -1113,8 +1109,8 @@
       "handover": "Sudah diserahkan"
     },
     "stage": {
-      "pending": "Menunggu",
-      "processed": "Diproses",
+      "pending": "Perlu konfirmasi",
+      "processed": "Pengambilan",
       "picked": "Pengemasan",
       "packed": "Selesai dikemas",
       "shipping": "Sudah diserahkan",
@@ -1124,12 +1120,12 @@
       "lost": "Hilang",
       "return": "Retur",
       "return_completed": "Retur diterima",
-      "cancel": "Batal",
+      "cancel": "Dibatalkan",
       "unknown": "Tidak diketahui"
     },
     "summary": {
       "tx": "Tx",
-      "cardLine": "{{count}} tx",
+      "cardUnit": "tx",
       "notOnTheWire": "belum ada di kontrak",
       "items": "Item",
       "upt": "UPT",
@@ -1139,13 +1135,23 @@
       "margin": "Margin kotor",
       "total": "Total",
       "toggle": "Statistik",
+      "about": {
+        "value": "total harga jual",
+        "tx": "jumlah pesanan",
+        "items": "pcs terjual",
+        "upt": "pcs per pesanan",
+        "atv": "rata-rata per pesanan",
+        "spend": "modal + biaya gudang",
+        "margin": "harga jual − belanja",
+        "marginPct": "{{pct}} dari harga jual"
+      },
       "costNone_one": "Pesanan ini belum punya HPP atau harga MP-nya, jadi belum ada margin yang bisa ditampilkan.",
       "costNone_other": "Tidak satu pun dari {{total}} pesanan ini punya HPP sekaligus harga MP, jadi belum ada margin yang bisa ditampilkan.",
       "marginUnknown_one": "{{count}} dari {{total}} pesanan belum punya HPP atau harga MP-nya — margin di atas dihitung dari sisanya.",
       "marginUnknown_other": "{{count}} dari {{total}} pesanan belum punya HPP atau harga MP-nya — margin di atas dihitung dari sisanya."
     },
     "warehouseAll": "Semua gudang",
-    "creatorAll": "Siapa saja",
+    "creatorAll": "Dibuat oleh",
     "export": {
       "action": "Ekspor",
       "running": "Mengekspor {{done}} / {{total}}",
@@ -1202,12 +1208,25 @@
       }
     },
     "title": "Pesanan",
+    "subtitle": "Pesanan dari toko tim ini, dikirim gudang ke pembeli.",
+    "subtitleShort": "Penjualan toko ke pembeli.",
+    "subtitleAll": "Pesanan dari toko semua tim, dikirim gudang ke pembeli.",
+    "subtitleAllShort": "Penjualan toko semua tim.",
+    "numberColumn": "Nomor pesanan",
+    "filterGroup": {
+      "marketplace": "Marketplace",
+      "warehouse": "Gudang",
+      "creator": "Dibuat oleh",
+      "tag": "Tag",
+      "settlement": "Akun settlement",
+      "settlementNotOpened": "Belum terbuka"
+    },
     "selectTeamView": "Pilih tim untuk melihat pesanannya.",
     "customer": "Pelanggan",
     "buyerUsername": "Username pembeli",
     "total": "Total",
-    "cost": "Beli",
-    "margin": "Margin",
+    "cost": "Total beli",
+    "margin": "Margin kotor",
     "totalMp": "MP {{amount}}",
     "buyerPaid": "Dibayar pembeli",
     "buyerPaidLine": "Dibayar pembeli {{amount}}",
@@ -1289,8 +1308,10 @@
     "shopAll": "Semua toko",
     "clearFilters": "Hapus Filter",
     "tab": {
-      "allStatus": "Semua Status",
-      "drafts": "Draf"
+      "allStatus": "Semua",
+      "drafts": "Draf",
+      "nav": "Status pesanan",
+      "warehouse": "Proses Gudang"
     },
     "stat": {
       "toConfirm": "Perlu konfirmasi",
@@ -1412,13 +1433,17 @@
       "someLeftOut_other": "{{count}} resi tidak ada di PDF",
       "noneToPrint": "Tidak ada resi yang bisa dicetak"
     },
+    "units": {
+      "column": "Unit",
+      "title": "Produk Pesanan #{{id}}",
+      "readFailed": "Produk pesanan ini tidak bisa dibaca"
+    },
     "settlementMissing": {
       "filter": "Settlement belum terbuka",
-      "badge": "Belum ada akun settlement"
+      "badge": "Tanpa settlement"
     },
     "changeShop": {
       "action": "Ubah Toko",
-      "intro": "Untuk pesanan yang tercatat di toko yang salah. Hanya toko dengan marketplace yang sama dan yang boleh Anda kelola yang ditawarkan. Catatan pesanan menyebut kedua toko, dan laporan menghitung perpindahannya hari ini.",
       "current": "Toko sekarang",
       "newShop": "Toko baru",
       "placeholder": "Pilih toko",
@@ -1426,8 +1451,6 @@
       "back": "Kembali",
       "confirm": "Pindahkan pesanan #{{id}} dari {{from}} ke {{to}}? Settlement-nya ikut pindah, jadi statement {{to}} bisa diimpor.",
       "saved": "Toko diubah",
-      "rowEdit": "Ubah toko pesanan {{ref}}",
-      "rowOrder": "Pesanan {{ref}}",
       "hint": "Hanya toko {{marketplace}} tim ini yang boleh Anda kelola."
     },
     "reprintLabel": {
@@ -1869,7 +1892,7 @@
       "noProducts": "Belum ada produk dipilih."
     },
     "tab": {
-      "allStatus": "Semua Status"
+      "allStatus": "Semua"
     },
     "status": {
       "cancelled": "Dibatalkan",
@@ -3892,7 +3915,7 @@
     "dateFrom": "Dari tanggal",
     "dateTo": "Sampai tanggal",
     "colReady": "Siap",
-    "colCost": "Biaya / pcs",
+    "colCost": "Harga / pcs",
     "colReadyValue": "Nilai siap",
     "colExpiring": "Kedaluwarsa",
     "costUnknown": "Tidak diketahui",
@@ -5800,7 +5823,7 @@
       "lost": "Hilang"
     },
     "tab": {
-      "allStatus": "Semua Status"
+      "allStatus": "Semua"
     },
     "table": {
       "transfer": "Transfer",
@@ -7722,21 +7745,22 @@
     "actionsColumn": "Aksi",
     "title": "Koreksi Harga",
     "batchLine": "Batch #{{id}} · {{warehouse}}",
-    "current": "Harga satuan sekarang",
+    "current": "Harga / pcs saat ini",
+    "ready": "Siap",
     "newPrice": "Harga satuan baru",
-    "newPriceHelper": "Untuk salah ketik atau penurunan harga. Ongkos yang datang setelah diterima dicatat sebagai pengeluaran, bukan koreksi harga.",
     "reason": "Alasan",
-    "reasonPlaceholder": "Contoh: di nota Rp 44.500 — salah ketik Rp 45.700 saat diterima",
+    "reasonPlaceholder": "Ingin mengoreksi / melakukan penyesuaian harga",
     "reasonHelper": "Tampil di riwayat batch — gudang yang menyimpannya ikut membacanya.",
     "save": "Simpan Harga",
     "saved": "Batch #{{id}}: {{from}} → {{to}}",
     "effect": {
       "title": "Yang berubah",
-      "units": "Unit tersisa",
-      "unitsValue": "{{n}} pcs · tetap",
-      "value": "Nilai stoknya",
+      "now": "Sekarang",
+      "after": "Menjadi",
+      "price": "Harga",
+      "value": "Nilai stok ({{n}})",
       "delta": "Selisih",
-      "sold": "Unit yang sudah terpakai, terjual, atau hilang tetap dengan harga saat keluar. Tidak ada unit yang berpindah dan tidak ada rak yang berubah."
+      "readyOnly": "Harga yang berubah hanya stok yang siap sekarang, stok terpakai sebelumnya tidak akan terdampak perubahan harga."
     },
     "confirm": {
       "title": "Koreksi harga batch #{{id}}?",

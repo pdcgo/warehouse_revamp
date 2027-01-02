@@ -1103,10 +1103,6 @@
     "rowMenuTitle": "Bundle {{name}}"
   },
   "orders": {
-    "rowStep": {
-      "complete": "Complete",
-      "ship": "Ship"
-    },
     "rowMenu": {
       "title": "Order {{ref}}"
     },
@@ -1126,8 +1122,8 @@
       "handover": "Handed over"
     },
     "stage": {
-      "pending": "Pending",
-      "processed": "Processed",
+      "pending": "To confirm",
+      "processed": "Picking",
       "picked": "Packing",
       "packed": "Packed",
       "shipping": "Handed over",
@@ -1142,7 +1138,7 @@
     },
     "summary": {
       "tx": "Tx",
-      "cardLine": "{{count}} tx",
+      "cardUnit": "tx",
       "notOnTheWire": "not in the contract yet",
       "items": "Items",
       "upt": "UPT",
@@ -1152,13 +1148,23 @@
       "margin": "Gross margin",
       "total": "Total",
       "toggle": "Statistics",
+      "about": {
+        "value": "total selling price",
+        "tx": "number of orders",
+        "items": "pcs sold",
+        "upt": "pcs per order",
+        "atv": "average per order",
+        "spend": "cost + warehouse fee",
+        "margin": "selling price − purchase",
+        "marginPct": "{{pct}} of selling price"
+      },
       "costNone_one": "This order is missing a cost or a marketplace figure, so there is no margin to show.",
       "costNone_other": "None of these {{total}} orders has both a cost and a marketplace figure, so there is no margin to show.",
       "marginUnknown_one": "{{count}} of {{total}} orders is missing a cost or a marketplace figure — the margin above is taken over the rest.",
       "marginUnknown_other": "{{count}} of {{total}} orders are missing a cost or a marketplace figure — the margin above is taken over the rest."
     },
     "warehouseAll": "All warehouses",
-    "creatorAll": "Anyone",
+    "creatorAll": "Created by",
     "export": {
       "action": "Export",
       "running": "Exporting {{done}} / {{total}}",
@@ -1215,12 +1221,25 @@
       }
     },
     "title": "Orders",
+    "subtitle": "Orders from this team's shops, sent by the warehouse to the buyer.",
+    "subtitleShort": "Shop sales to buyers.",
+    "subtitleAll": "Orders from every team's shops, sent by the warehouse to the buyer.",
+    "subtitleAllShort": "Every team's shop sales.",
+    "numberColumn": "Order number",
+    "filterGroup": {
+      "marketplace": "Marketplace",
+      "warehouse": "Warehouse",
+      "creator": "Created by",
+      "tag": "Tag",
+      "settlement": "Settlement account",
+      "settlementNotOpened": "Not opened"
+    },
     "selectTeamView": "Select a team to view its orders.",
     "customer": "Customer",
     "buyerUsername": "Buyer username",
     "total": "Total",
-    "cost": "Cost",
-    "margin": "Margin",
+    "cost": "Total cost",
+    "margin": "Gross margin",
     "totalMp": "MP {{amount}}",
     "buyerPaid": "Paid by buyer",
     "buyerPaidLine": "Paid by buyer {{amount}}",
@@ -1302,8 +1321,10 @@
     "shopAll": "All shops",
     "clearFilters": "Clear Filters",
     "tab": {
-      "allStatus": "All Status",
-      "drafts": "Drafts"
+      "allStatus": "All",
+      "drafts": "Drafts",
+      "nav": "Order statuses",
+      "warehouse": "Warehouse Process"
     },
     "stat": {
       "toConfirm": "To confirm",
@@ -1425,13 +1446,17 @@
       "someLeftOut_other": "{{count}} labels are not in the PDF",
       "noneToPrint": "No label could be printed"
     },
+    "units": {
+      "column": "Units",
+      "title": "Products of Order #{{id}}",
+      "readFailed": "This order's products could not be read"
+    },
     "settlementMissing": {
       "filter": "Settlement not opened",
-      "badge": "No settlement account"
+      "badge": "No settlement"
     },
     "changeShop": {
       "action": "Change Shop",
-      "intro": "For an order filed under the wrong shop. Only shops of the same marketplace that you may write are offered. The order's notes name both shops, and the reports count the move today.",
       "current": "Current shop",
       "newShop": "New shop",
       "placeholder": "Choose a shop",
@@ -1439,8 +1464,6 @@
       "back": "Back",
       "confirm": "Move order #{{id}} from {{from}} to {{to}}? Its settlement moves too, so {{to}}'s statement can import it.",
       "saved": "Shop changed",
-      "rowEdit": "Change the shop of order {{ref}}",
-      "rowOrder": "Order {{ref}}",
       "hint": "Only this team's {{marketplace}} shops that you may write."
     },
     "reprintLabel": {
@@ -1889,7 +1912,7 @@
       "noProducts": "No products picked yet."
     },
     "tab": {
-      "allStatus": "All Status"
+      "allStatus": "All"
     },
     "status": {
       "cancelled": "Cancelled",
@@ -5834,7 +5857,7 @@
       "lost": "Lost"
     },
     "tab": {
-      "allStatus": "All Status"
+      "allStatus": "All"
     },
     "table": {
       "transfer": "Transfer",
@@ -7759,21 +7782,22 @@
     "actionsColumn": "Actions",
     "title": "Correct Price",
     "batchLine": "Batch #{{id}} · {{warehouse}}",
-    "current": "Current unit price",
+    "current": "Current price / pc",
+    "ready": "Ready",
     "newPrice": "New unit price",
-    "newPriceHelper": "For a typo or a markdown. A cost that arrived after the accept is an expense, not a price correction.",
     "reason": "Reason",
-    "reasonPlaceholder": "e.g. the invoice says Rp 44.500 — typed Rp 45.700 at the accept",
+    "reasonPlaceholder": "To correct or adjust the price",
     "reasonHelper": "Shown in the batch's history — the warehouse holding it reads it too.",
     "save": "Save Price",
     "saved": "Batch #{{id}}: {{from}} → {{to}}",
     "effect": {
       "title": "What changes",
-      "units": "Units left",
-      "unitsValue": "{{n}} pcs · unchanged",
-      "value": "Their stock value",
+      "now": "Now",
+      "after": "After",
+      "price": "Price",
+      "value": "Stock value ({{n}})",
       "delta": "Difference",
-      "sold": "Units already used, sold or lost keep the price they left at. No unit moves and no rack changes."
+      "readyOnly": "Only the stock ready now changes price; stock used before is not affected."
     },
     "confirm": {
       "title": "Correct the price of batch #{{id}}?",

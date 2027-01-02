@@ -91,8 +91,8 @@ export const Unavailable: Story = {
   },
 };
 
-// a-filter-keeps-former-and-suspended-people: Citra is suspended and still offered, with a badge — last year's
-// restocks are still hers. A former user reads as one, never by the synthetic username.
+// a-filter-keeps-former-and-suspended-people: Citra is suspended and still offered, with a warning icon whose word is its
+// tooltip (a-picker-option-leads-with-its-kind) — last year's restocks are still hers. A former user reads as one, never by the synthetic username.
 export const KeepsSuspendedAndFormerPeople: Story = {
   play: async ({ canvasElement }) => {
     await open(canvasElement);
@@ -100,14 +100,30 @@ export const KeepsSuspendedAndFormerPeople: Story = {
     const suspended = await screen.findByTestId(`person-filter-option-${citra.id}`);
     await waitFor(() => expect(suspended).toBeVisible());
     await expect(suspended).toHaveTextContent(citra.name);
-    await expect(screen.getByTestId(`person-filter-suspended-${citra.id}`)).toHaveTextContent("Suspended");
+    const mark = screen.getByTestId(`person-filter-suspended-${citra.id}`);
+    await expect(mark).toHaveAccessibleName("Suspended");
+    await expect(mark).toHaveTextContent("");
 
-    // Budi is not suspended, so no badge.
+    // Budi is not suspended, so no mark.
     await expect(screen.queryByTestId(`person-filter-suspended-${budi.id}`)).toBeNull();
 
     const former = screen.getByTestId("person-filter-option-69");
     await expect(former).toHaveTextContent("Former user #69");
     await expect(former).not.toHaveTextContent("erased69");
+  },
+};
+
+// A PERSON AS AN OPTION (a-picker-option-leads-with-its-kind) — the picture, the name, and the username as a badge UNDER it:
+// the shape of the warehouse and the shop beside it on the strip.
+export const TheUsernameIsABadgeUnderTheName: Story = {
+  play: async ({ canvasElement }) => {
+    await open(canvasElement);
+
+    const option = await screen.findByTestId(`person-filter-option-${budi.id}`);
+    await waitFor(() => expect(option).toBeVisible());
+    const name = within(option).getByText(budi.name);
+    const username = within(option).getByText(`@${budi.username}`);
+    await expect(username.getBoundingClientRect().top).toBeGreaterThanOrEqual(name.getBoundingClientRect().bottom - 1);
   },
 };
 

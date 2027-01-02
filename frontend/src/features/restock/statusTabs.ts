@@ -6,7 +6,7 @@ import { RestockRequestStatus } from "../../gen/warehouse/inventory/v1/restock_r
 // The status tabs both restock lists show, shared so the selling side and the warehouse side cannot end up filtering
 // the same lifecycle by different names.
 //
-// UNSPECIFIED is the ABSENCE of a filter, which is exactly what "All Status" means to the RPC. The labels are the
+// UNSPECIFIED is the ABSENCE of a filter, which is exactly what "All" means to the RPC. The labels are the
 // `restock.status.*` keys RestockStatusBadge renders, so a tab and the badges under it can never disagree. The order is
 // the restock's journey: on its way, at the door, counted in — then the two ends that are not
 // (the-warehouse-signs-and-accepts-the-team-does-the-rest).

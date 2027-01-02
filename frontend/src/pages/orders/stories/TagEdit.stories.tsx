@@ -1,17 +1,19 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
-import { LocationProbe, asTeam, routedPage } from "../../../.storybook/pageStory";
-import { DESKTOP, NEXT_TAG_ID, PHONE, TAG, TAG_VIEWPORTS, orderTagScenario } from "../../../.storybook/orderTagScenario";
-import { asAdminTeam, asPlatformOnly } from "../../../.storybook/sessionScenario";
-import { callsOf, holdRpc } from "../../../.storybook/holdRpc";
-import { orderClient } from "../../api/clients";
-import { dialogGivesTheFocusBack, openRowMenu, openRowSheet, pickRowMenuItem, rowMenuOrder } from "../../components/chrome/rowMenuStory";
-import { comboboxListTakesAClick, comboboxPickSettled, layerHears } from "../../components/chrome/layerStory";
-import { Role } from "../../gen/warehouse/role_base/v1/role_pb";
-import { userEvent } from "../../lib/userEventStory";
-import { OrderDetailPage } from "../order-detail";
-import { OrdersPage } from "./index";
+import { LocationProbe, asTeam, routedPage } from "../../../../.storybook/pageStory";
+import { DESKTOP, NEXT_TAG_ID, PHONE, TAG, TAG_VIEWPORTS, orderTagScenario } from "../../../../.storybook/orderTagScenario";
+import { asAdminTeam, asPlatformOnly } from "../../../../.storybook/sessionScenario";
+import { callsOf, holdRpc } from "../../../../.storybook/holdRpc";
+import { orderClient } from "../../../api/clients";
+import { dialogGivesTheFocusBack, openRowMenu, openRowSheet, pickRowMenuItem, rowMenuOrder } from "../../../components/chrome/rowMenuStory";
+import { comboboxListTakesAClick, comboboxPickSettled, layerHears } from "../../../components/chrome/layerStory";
+import { Role } from "../../../gen/warehouse/role_base/v1/role_pb";
+import { holdForActs } from "../../../lib/holdStory";
+import { userEvent } from "../../../lib/userEventStory";
+import { OrderDetailPage } from "../../order-detail";
+import { OrdersPage } from "../index";
+import { rowIds } from "./kit";
 
 // PESANAN — AN ORDER'S TAGS EDITED FROM ITS ROW (backlog #233, ubah-tag-is-in-every-tagged-lists-row-menu). For whoever may
 // tag the order — the order pages' own gate: the acting team is one of the order's two sides, every role but a monitor,
@@ -21,7 +23,7 @@ import { OrdersPage } from "./index";
 // a bottom sheet on a phone — holding the order pages' Tag box (OrderTagsBox `compact`: no hint, no *Manage order tags*).
 // The answer is set into the list's cached page, so the row's chip changes in place before the list re-reads — each
 // story holds that re-read (holdRpc) to prove it — and into the order page's cache when it was opened before. Nothing of
-// it opens the order. The chips and the filter: SellerOrderListTags.stories.tsx.
+// it opens the order. The chips and the filter: Tags.stories.tsx.
 //
 // The scene (orderTagScenario.ts): Toko Melati's 101 carries Kemasan Ulang + Kirim Pagi + VIP, 103 an admin's *Audit
 // Admin*, 104 VIP, 105 Kemasan Ulang, 102 none; 107 is cancelled (shipped from Gudang Cabang); Toko Kenanga's 110 carries
@@ -74,17 +76,14 @@ function rowTags(canvas: Canvas, id: string): string[] {
 
 const chipNames = (el: HTMLElement) => [...el.querySelectorAll("[data-tag-type]")].map((chip) => chip.textContent);
 
-const rowIds = (canvasElement: HTMLElement) =>
-  [...canvasElement.querySelectorAll("[data-testid^='order-row-']")].map((el) => el.getAttribute("data-testid")!.replace("order-row-", "")).sort();
-
 /**
- * The row's ⋯ → *Edit Tags* — the dialog (a sheet on a phone), once it is live: in, holding the focus and hearing Esc and
+ * The row's ⋯ → *Edit Tags* — a phone's card held — and the dialog (a sheet on a phone), once it is live: in, holding the focus and hearing Esc and
  * a click outside (layerHears).
  */
 async function openRowTags(canvas: Canvas, id: string): Promise<HTMLElement> {
   const menu =
     window.innerWidth < 768
-      ? await openRowSheet(canvas.getByTestId(`order-actions-${id}`), `order-menu-${id}`)
+      ? await holdForActs(canvas.getByTestId(`order-row-${id}`), `order-menu-${id}`)
       : (await openRowMenu(canvas.getByTestId(`order-row-${id}`), `order-menu-${id}`)).menu;
   await pickRowMenuItem(menu, `order-editTags-${id}`);
   const popup = await screen.findByTestId(`order-list-tag-popup-${id}`, {}, { timeout: 3000 });
@@ -156,6 +155,29 @@ const rowClickable = (canvas: Canvas, id: string) =>
   waitFor(() => expect(canvas.getByTestId(`order-row-${id}`)).toHaveStyle({ pointerEvents: "auto" }));
 
 /**
+ * THE TAG CELL OPENS THE EDITOR TOO (a-tag-cell-offers-a-plus-and-opens-its-editor) — a click on 102's round + opens its
+ * dialog, and so does a click on 101's chips; never the order.
+ */
+export const TheTagCellOpensIt: Story = {
+  name: "Desktop — the tag cell opens Edit Tags",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    for (const [id, target] of [
+      ["102", "order-tags-add-102"],
+      ["101", "order-tags-101"],
+    ] as const) {
+      await rowClickable(canvas, id);
+      await userEvent.click(canvas.getByTestId(target));
+      await layerHears(await screen.findByTestId(`order-list-tag-popup-${id}`, {}, { timeout: 3000 }));
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByTestId(`order-list-tag-popup-${id}`)).toBeNull());
+    }
+    await expect(canvas.queryByTestId("order-detail-back")).toBeNull();
+  },
+};
+
+/**
  * ADD FROM THE ROW — 102 carries no tag. Its ⋯ offers *Edit Tags*; it opens a dialog (modal, centred across the screen,
  * over a backdrop) titled *Tags · TK-88120347* — the row's name as its menu's title says it — holding the order pages'
  * box: its empty line and the add box, no hint, no *Manage order tags*. Picking VIP puts it on (OrderTagAdd, 102) and the
@@ -165,7 +187,7 @@ export const AddFromTheRow: Story = {
   name: "Desktop — ⋯ → Edit Tags → add, the chip shows in place",
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);
-    await expect(canvas.getByTestId("order-tags-cell-102")).toBeEmptyDOMElement();
+    await expect(rowTags(canvas, "102")).toEqual([]);
 
     const { menu } = await openRowMenu(canvas.getByTestId("order-row-102"), "order-menu-102");
     await expect(within(menu).getByTestId("order-menu-102-title")).toHaveTextContent("Order TK-88120347");
@@ -399,11 +421,11 @@ export const TheOrderPageFollows: Story = {
 };
 
 /**
- * ON A PHONE — 102's ⋯ opens the row's menu as a sheet, whose *Edit Tags* opens a bottom sheet holding the same box (the
+ * ON A PHONE — 102's card, held, opens its acts as a sheet, whose *Edit Tags* opens a bottom sheet holding the same box (the
  * menu's sheet gone); VIP goes on and the row shows it; *Done* closes the sheet; the order never opened.
  */
 export const PhoneSheet: Story = {
-  name: "Phone — ⋯ then Edit Tags opens a sheet",
+  name: "Phone — a held card's Edit Tags opens a sheet",
   globals: PHONE,
   play: async ({ canvasElement }) => {
     const canvas = await loaded(canvasElement);

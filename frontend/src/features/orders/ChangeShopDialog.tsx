@@ -1,15 +1,17 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, CloseButton, Dialog, Icon, Portal } from "@chakra-ui/react";
+import { Button, CloseButton, Dialog, Drawer, HStack, Icon, Portal, Spinner, Stack } from "@chakra-ui/react";
 import { Store } from "lucide-react";
 
+import { useIsMobile } from "../../layouts/shell";
 import { useCanWrite } from "../team/TeamContext";
-import { ChangeShopButtons, ChangeShopFields, useChangeShopEditor } from "./ChangeShopEditor";
+import { ChangeShopFields, CurrentShop, useChangeShopEditor } from "./ChangeShopEditor";
+import { OrderIdentityCard } from "./OrderIdentityCard";
 import { useOrder } from "./queries";
 import { mayFixOrderShop } from "./shopFix";
 
 export const description =
-  "Ubah Toko: the selling team moves an order filed under the wrong shop to another shop of the same team and marketplace that the person may write, in any status. Pick the shop, then confirm — the order's notes name both shops, and the reports count the move today.";
+  "Ubah Toko: the selling team moves an order filed under the wrong shop to another shop of the same team and marketplace that the person may write, in any status. Pick the shop, then confirm — the order's notes name both shops, and the reports count the move today. The order's identity card heads it with the shop it is in now; a modal on a desktop, a drawer from the bottom on a phone.";
 
 // WHERE THE SHOP MAY BE FIXED — in every status, a cancelled order included (`mayFixOrderShop`, ./shopFix.ts: the one
 // gate, which the Pesanan row's fix asks too).
@@ -47,14 +49,27 @@ export function ChangeShopAction({
   );
 }
 
-// FIX AN ORDER'S SHOP (an-orders-shop-is-fixed-and-counted-on-the-day) — opened from the shop on the seller's order page
-// (SellerOrderDetail's Info card), beside the shop it changes. Not in the header's action bar: that bar is the order's
-// MOVES (rowActions.ts), and a fix moves no status.
+// FIX AN ORDER'S SHOP (an-orders-shop-is-fixed-and-counted-on-the-day) — ONE dialog, opened from the shop on the seller's
+// order page (SellerOrderDetail's Info card) and from a row's *Ubah Toko* on the order list
+// (an-orders-shop-is-fixed-from-the-list-row). Not in the order page's action bar: that bar is the order's MOVES
+// (rowActions.ts), and a fix moves no status.
 //
-// ITS BODY IS UBAH TOKO'S ONE EDITOR (./ChangeShopEditor.tsx — an-orders-shop-is-fixed-from-the-list-row), which the
-// Pesanan row's popover draws too: the picker offering only what the server takes, the two steps, the refusal, the toast.
+//   Ubah Toko                                        ×
+//   ┌ [🛒] AJ0954… ⧉                  [Selesai dikemas] ┐   the order's identity card, the shop it is in now under it
+//   │      [JNE]                                       │
+//   │ ──────────────────────────────────────────────── │
+//   │ Toko sekarang                                    │
+//   │ [S] Melati Official                              │
+//   └──────────────────────────────────────────────────┘
+//   Toko baru *
+//   [Pilih toko                                     ⌄]
+//   Hanya toko Shopee tim ini yang boleh Anda kelola.
+//                                    [Batal] [Lanjut]     → the confirm sentence, [Kembali] [Ubah Toko]
 //
-// ⚠ MOUNT IT ONLY WHILE OPEN — the page does. Mounted, it reads the order and the team's shops.
+// A modal on a desktop, a drawer from the bottom on a phone. What it edits is ./ChangeShopEditor.tsx.
+//
+// ⚠ MOUNT IT ONLY WHILE OPEN — both callers do. Mounted, it reads the order and the team's shops. And BESIDE a list's row,
+// never inside it: a click in it must not reach the row, which opens the order.
 export function ChangeShopDialog({
   open,
   onOpenChange,
@@ -68,6 +83,9 @@ export function ChangeShopDialog({
   orderId: bigint;
 }) {
   const { t } = useTranslation();
+  const phone = useIsMobile();
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const order = useOrder({ teamId, orderId });
   const editor = useChangeShopEditor({
     open,
@@ -76,35 +94,91 @@ export function ChangeShopDialog({
     currentShopId: order.data?.shopId,
     onSaved: () => onOpenChange(false),
   });
+  const { confirming, busy, changed } = editor;
 
+  const title = t("orders.changeShop.action");
+  const body =
+    !order.data || !editor.currentShop ? (
+      <Spinner size="sm" />
+    ) : (
+      <Stack gap="field">
+        {/* WHICH ORDER it is about, first (an-act-names-its-record-and-its-status-move), and the shop it is in now. */}
+        <OrderIdentityCard order={order.data} foot={<CurrentShop editor={editor} />} testId="change-shop-order" />
+        <ChangeShopFields editor={editor} />
+      </Stack>
+    );
+
+  // On a phone the two buttons share the drawer's width; in a dialog they sit at its right.
+  const half = phone ? "1" : undefined;
+  const cancel = (
+    <Button variant="outline" flex={half} disabled={busy} data-testid="change-shop-cancel">
+      {t("common.cancel")}
+    </Button>
+  );
+  const back = (
+    <Button variant="outline" flex={half} disabled={busy} data-testid="change-shop-back" onClick={() => editor.setConfirming(false)}>
+      {t("orders.changeShop.back")}
+    </Button>
+  );
+  const next = (
+    <Button
+      type="submit"
+      colorPalette="brand"
+      flex={half}
+      loading={busy}
+      disabled={!changed}
+      data-testid={confirming ? "change-shop-save" : "change-shop-next"}
+    >
+      {confirming ? title : t("orders.changeShop.next")}
+    </Button>
+  );
+
+  // ON A PHONE, A DRAWER FROM THE BOTTOM — its focus starts on the ×, so the keyboard does not rise over it.
+  if (phone) {
+    return (
+      <Drawer.Root open={open} onOpenChange={(e) => onOpenChange(e.open)} placement="bottom" initialFocusEl={() => closeButton.current}>
+        <Portal>
+          <Drawer.Backdrop />
+          <Drawer.Positioner>
+            <Drawer.Content roundedTop="l3" maxH="90dvh" data-testid="change-shop-dialog" asChild>
+              <form onSubmit={editor.submit}>
+                <Drawer.Header>
+                  <Drawer.Title>{title}</Drawer.Title>
+                </Drawer.Header>
+                <Drawer.Body>{body}</Drawer.Body>
+                <Drawer.Footer>
+                  <HStack gap="2" w="full">
+                    {confirming ? back : <Drawer.ActionTrigger asChild>{cancel}</Drawer.ActionTrigger>}
+                    {next}
+                  </HStack>
+                </Drawer.Footer>
+                <Drawer.CloseTrigger asChild>
+                  <CloseButton ref={closeButton} size="sm" />
+                </Drawer.CloseTrigger>
+              </form>
+            </Drawer.Content>
+          </Drawer.Positioner>
+        </Portal>
+      </Drawer.Root>
+    );
+  }
+
+  // A MODAL — its focus starts on the panel: the order is still being read, and the first control there is Batal.
   return (
-    <Dialog.Root open={open} onOpenChange={(e) => onOpenChange(e.open)} placement="center">
+    <Dialog.Root open={open} onOpenChange={(e) => onOpenChange(e.open)} placement="center" initialFocusEl={() => panel.current}>
       <Portal>
         <Dialog.Backdrop />
         <Dialog.Positioner>
-          <Dialog.Content data-testid="change-shop-dialog">
+          <Dialog.Content ref={panel} data-testid="change-shop-dialog">
             <form onSubmit={editor.submit}>
               <Dialog.Header>
-                <Dialog.Title>{t("orders.changeShop.action")}</Dialog.Title>
+                <Dialog.Title>{title}</Dialog.Title>
               </Dialog.Header>
-
-              <Dialog.Body>
-                <ChangeShopFields editor={editor} />
-              </Dialog.Body>
-
+              <Dialog.Body>{body}</Dialog.Body>
               <Dialog.Footer>
-                <ChangeShopButtons
-                  editor={editor}
-                  cancel={
-                    <Dialog.ActionTrigger asChild>
-                      <Button variant="outline" disabled={editor.busy}>
-                        {t("common.cancel")}
-                      </Button>
-                    </Dialog.ActionTrigger>
-                  }
-                />
+                {confirming ? back : <Dialog.ActionTrigger asChild>{cancel}</Dialog.ActionTrigger>}
+                {next}
               </Dialog.Footer>
-
               <Dialog.CloseTrigger asChild>
                 <CloseButton size="sm" />
               </Dialog.CloseTrigger>

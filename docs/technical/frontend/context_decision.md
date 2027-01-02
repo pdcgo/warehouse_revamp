@@ -49,7 +49,7 @@ when it applies one of these.
 | [a-table-row-lights-up](#a-table-row-lights-up) | 🔄 reversed 2026-12-01: no table row lights up under the pointer (the bands carry the row); a phone block keeps its press tone ~~every table row lights up under the pointer~~ — 🔄 2026-12-11 the batch list's rows light up again, [a-batch-row-lights-up](batches_decision.md#a-batch-row-lights-up); every plain table? asked in that file's # Contradiction — 🔄 2026-12-16: a row that opens its record lights up, [a-row-that-opens-its-record-lights-up](#a-row-that-opens-its-record-lights-up) | [the settlement ledger](order_settlement_decision.md#the-ledger-margin-leads-and-says-where-it-comes-from) |
 | [every-form-field-shows-an-example](#every-form-field-shows-an-example) | every typed field in a form shows an example as its placeholder — *Contoh: …* | [the account dialogs](financial_accounts_decision.md#an-account-note-is-a-textarea) |
 | [an-action-button-carries-its-icon](#an-action-button-carries-its-icon) | a page's and a row's action buttons carry a leading icon, as a menu item does | the order list's header actions |
-| [a-breakdown-opens-from-rincian](#a-breakdown-opens-from-rincian) | a card with a breakdown opens it from **Rincian ›** at the end of its label — a dialog, a bottom sheet on a phone | [the settlement margin](order_settlement_decision.md#the-margin-breakdown-opens-from-rincian) |
+| [a-breakdown-opens-from-rincian](#a-breakdown-opens-from-rincian) | a card with a breakdown opens it from **Rincian ›** at the end of its label — a dialog, a bottom sheet on a phone — 🔄 2027-01-02: on the restock list's *Nilai transaksi* it stands beside what adds up, [rincian-stands-beside-the-sum](restock_decision.md#rincian-stands-beside-the-sum) | [the settlement margin](order_settlement_decision.md#the-margin-breakdown-opens-from-rincian) |
 | [every-page-has-a-mobile-story](#every-page-has-a-mobile-story) | every page's stories include one named **Mobile**, right after Default | the order screens |
 | [a-page-story-has-its-shells-gutter](#a-page-story-has-its-shells-gutter) | a page story is framed by its shell's gutter — 12px on a phone, 20px from `md` — never Storybook's padding on top | every page story |
 | [a-phone-pager-is-centred-without-a-page-size](#a-phone-pager-is-centred-without-a-page-size) | on a phone the pager's buttons are centred and it draws no per-page selector | `GrowingPager`, every list |
@@ -79,7 +79,7 @@ when it applies one of these.
 | [sticky-sticks-to-the-window](#sticky-sticks-to-the-window) | the desktop shell lets the window scroll, so `<main>` is `overflowX="clip"`, never `overflow="auto"` — anything else made every sticky header inside a page never stick | every desktop page |
 | [a-nav-jump-blinks-where-it-lands](#a-nav-jump-blinks-where-it-lands) | a detail page's section nav scrolls to the clicked section and that card BLINKS — a pale tint of the main tone, once, no ring or border | the product page and the order detail, every page on the shared `SectionNav` |
 | [a-selected-tab-is-bold](#a-selected-tab-is-bold) | the picked tab is **bold** as well as rose — on every tab row, set once in the theme | [the restock list](restock_decision.md#the-restock-statistics-count-transactions-under-the-tabs) |
-| [a-statistics-button-ends-the-tab-row](#a-statistics-button-ends-the-tab-row) | a list's **Statistik** button ends its status-tab row on a desktop and is an icon beside Filter on a phone — never a row of its own; `StatsToggle` | [the restock list](restock_decision.md#the-statistics-button-ends-the-tab-row), then the order list |
+| [a-statistics-button-ends-the-tab-row](#a-statistics-button-ends-the-tab-row) | a list's **Statistik** button ends its status-tab row on a desktop and is an icon beside Filter on a phone — never a row of its own; `StatsToggle` — 🔄 2027-01-02: the tab it starts from reads *Semua*, [the-all-tab-reads-semua](#the-all-tab-reads-semua) | [the restock list](restock_decision.md#the-statistics-button-ends-the-tab-row), then the order list |
 | [a-date-range-panel-fits-a-phone](#a-date-range-panel-fits-a-phone) | on a phone the date range panel is the screen's width, stacked — the date types wrap, the quick ranges a wrapped row over the calendar — and scrolls inside rather than off the screen | every `DateRangePicker`, found on the restock list |
 | [nothing-runs-past-a-phones-edge](#nothing-runs-past-a-phones-edge) | on a phone — down to 320px — nothing runs past the screen's edge: a panel is capped at the screen, a row of tabs or a table scrolls inside its own box, a row of controls lets its search give way | every screen; swept on every Mobile story |
 | [a-phone-card-shows-no-note](#a-phone-card-shows-no-note) | on a phone a summary card drops its NOTE — how the figure is made — and keeps its label, figure and data line; `SummaryCard` does it on every screen | [the supplier figures](suppliers_decision.md#a-phone-card-shows-no-note), then every card |
@@ -130,7 +130,7 @@ when it applies one of these.
 | [a-section-cards-filter-opens-from-the-bottom](#a-section-cards-filter-opens-from-the-bottom) | on a phone a filter inside a section card opens as a drawer from the bottom — a date's panel stacked in it, a kind's badges as 44px rows | a batch's Riwayat, 2026-11-28 |
 | [a-phone-sticks-at-the-screens-top](#a-phone-sticks-at-the-screens-top) | on a phone what sticks sticks at the screen's very top — the shell's gutter is on a box INSIDE the scrolling `<main>`, never on `<main>` | a batch's title bar, 2026-11-28 |
 | [a-section-cards-pager-steps-aside-when-it-fits](#a-section-cards-pager-steps-aside-when-it-fits) | a list inside a section CARD hides its pager on page 1 while it fits the smallest page size, and ends with no line under its last row; a page's own list keeps its pager always | a batch's Penempatan and Riwayat, 2026-11-28 |
-| [a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click](#a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click) | a row's actions are two groups: ONE short-labelled step button at its right end, the rest in a ⋯ beside it (🔄 2026-12-01: not right-click — right-click opens nothing of ours) — no ✎ in a cell (🔄 2026-12-03, the warehouse order list: a step that changes the order asks first — [a-move-confirms-first-and-a-bulk-one-lists-its-orders](warehouse_order_list_decision.md#a-move-confirms-first-and-a-bulk-one-lists-its-orders)) — 🔄 2026-12-29: the warehouse's order list is an exception, its rows have the ⋯ alone — [a-rows-acts-are-all-in-its-menu-by-status](warehouse_order_list_decision.md#a-rows-acts-are-all-in-its-menu-by-status) | owner, 2026-12-01 |
+| [a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click](#a-rows-crucial-actions-sit-at-its-right-the-rest-open-on-right-click) | a row's actions are two groups: ONE short-labelled step button at its right end, the rest in a ⋯ beside it (🔄 2026-12-01: not right-click — right-click opens nothing of ours) — no ✎ in a cell (🔄 2026-12-03, the warehouse order list: a step that changes the order asks first — [a-move-confirms-first-and-a-bulk-one-lists-its-orders](warehouse_order_list_decision.md#a-move-confirms-first-and-a-bulk-one-lists-its-orders)) — 🔄 2026-12-29: the warehouse's order list is an exception, its rows have the ⋯ alone — [a-rows-acts-are-all-in-its-menu-by-status](warehouse_order_list_decision.md#a-rows-acts-are-all-in-its-menu-by-status) — 🔄 2027-01-02: the selling order list has no step button, [an-order-rows-acts-are-all-behind-its-dots](order_list_decision.md#an-order-rows-acts-are-all-behind-its-dots) | owner, 2026-12-01 |
 | [a-statistic-table-is-banded-and-its-headings-bold](#a-statistic-table-is-banded-and-its-headings-bold) | every heading is bold and the sorted one rose; 🔄 2026-12-02: only the Analytic page bands every second row in the palest rose (for now) ~~every table bands~~ | Analytic and the statistic reports, 2026-12-01 |
 | [a-lit-section-nav-item-is-a-left-line-only](#a-lit-section-nav-item-is-a-left-line-only) | the lit item of a page's left section nav is marked by a brand line on its left edge only (with the muted tint and bold) — no box round it; every page with `SectionNav` | owner, 2026-12-02 |
 | [a-product-line-shows-its-picture](#a-product-line-shows-its-picture) | wherever a screen lists the products of an order or a pick, each shows its product's picture — read in one batched ProductByIds, the placeholder when there is none — and the picture opens big | the warehouse's pick page and order page, 2026-12-01 |
@@ -194,7 +194,7 @@ when it applies one of these.
 | [a-detail-shows-its-references-as-pills](#a-detail-shows-its-references-as-pills) | a detail page's order id and resi are outlined copy pills under its title, a size up on a phone | the restock, transfer and custom shipment pages, 2026-12-21 |
 | [a-product-dialog-is-titled-by-its-record](#a-product-dialog-is-titled-by-its-record) | the product dialog's title names the record — *Produk Restok #501* — and carries no identity card; two badges say how much | the restock, transfer and custom shipment lists, 2026-12-21 |
 | [a-phone-subtitle-is-one-short-line](#a-phone-subtitle-is-one-short-line) | on a phone the line under a page's title is a shorter sentence on one line | the selling restock list, 2026-12-21 |
-| [a-picker-option-leads-with-its-kind](#a-picker-option-leads-with-its-kind) | an account or a warehouse option is an identity: its kind's icon in a tile, the name on its own line, and under it the account's provider and last four, or the warehouse's code as a badge; the account picker is a search select | the restock form, 2026-12-22 |
+| [a-picker-option-leads-with-its-kind](#a-picker-option-leads-with-its-kind) | an account or a warehouse option is an identity: its kind's icon in a tile, the name on its own line, and under it the account's provider and last four, or the warehouse's code as a badge; the account picker is a search select — 🔄 2027-01-02: a shop by its marketplace's logo and a person by their picture too, the code or the username as the badge | the restock form, 2026-12-22 |
 | [a-phones-pickers-are-drawers](#a-phones-pickers-are-drawers) | on a phone every picker of a form opens a drawer from the bottom — a select's field opens its options there (`SelectSheet`), the product and supplier popups rise as drawers (`DialogSheet`); the product picker is a list a tap picks — 🔄 2026-12-26: a rack's and a product's select take `sheetTitle`, so the drawer says what is being picked | the restock form, 2026-12-22 |
 | [a-pager-with-a-total-numbers-every-page](#a-pager-with-a-total-numbers-every-page) | a pager whose list gives its total numbers every page at once, 1 2 3 … n; a short list in a popup that is only stepped through has the arrows alone | the restock form's popups, 2026-12-22 |
 | [own-pickers-carry-no-team-badge](#own-pickers-carry-no-team-badge) | a product picker that lists only the caller's own products draws no team badge on its rows | the restock and transfer forms, 2026-12-22 |
@@ -215,6 +215,9 @@ when it applies one of these.
 | [a-movement-names-and-opens-its-record](#a-movement-names-and-opens-its-record) | a stock history's line names the record behind it — *Restok #503* — and opens it | a rack's page, 2026-12-26 |
 | [a-search-alone-has-no-reset](#a-search-alone-has-no-reset) | a strip that is its search alone has no Reset — the search's own × empties it | the rack list, 2026-12-26 |
 | [the-workspace-is-a-window-in-the-middle](#the-workspace-is-a-window-in-the-middle) | the team card opens a *Ganti Tim* window in the middle — a search box on top, type chips with counts, the teams used last, every team by type A–Z three to a row; Root's *Semua tim* is a second tab; Ctrl K; the phone keeps its drawer | — |
+| [a-phones-statuses-are-pills-on-many-rows](#a-phones-statuses-are-pills-on-many-rows) | on a phone a list's statuses are pills with their icons on as many rows as they need — never a row that scrolls sideways | the warehouse's restock list, then every list with statuses, 2027-01-02 |
+| [the-all-tab-reads-semua](#the-all-tab-reads-semua) | the tab that narrows nothing is *Semua*, not *Semua Status* | orders, restocks, transfers, 2027-01-02 |
+| [a-status-tabs-figures-copy-as-bare-numbers](#a-status-tabs-figures-copy-as-bare-numbers) | under one status every figure of the statistics copies, as the number alone — *1175000*, never *Rp 1.175.000* | orders, restocks, transfers, 2027-01-02 |
 
 ## a-list-summary-is-the-order-lists-card-strip
 
@@ -2279,7 +2282,7 @@ BEFORE  RestockSelling (27 in one list)        NOW  RestockSelling
 | the parts | named by what is on the screen — Actions, Filters, Notes, Rows, Statistics on the restock list; another page has its own |
 | short names | `name: "Menu by status"` — a few words, the part's folder says the rest; a phone story starts *Phone ·*. The export keeps its long name, so a decision's *pinned by* and the comment above the story still read as the rule. A one-line story (`{ render: () => <AtX /> }`) keeps its automatic name, already short |
 | tests | unchanged — the same play() bodies, moved; only the story ids (the URL) follow the new titles |
-| applied | restock: the selling list and detail, the form, the warehouse list and detail · order create and detail · the pick queue · shops and a shop · suppliers, a supplier, its report, discover and its detail · products, a product, its form, discover and its detail · the accounts, an account, the report · categories |
+| applied | restock: the selling list and detail, the form, the warehouse list and detail · order create and detail · the selling order list, a selling batch and the create-batch form (2027-01-02) · the pick queue · shops and a shop · suppliers, a supplier, its report, discover and its detail · products, a product, its form, discover and its detail · the accounts, an account, the report · categories |
 | pinned by | every story of those pages, passing in their folders |
 
 What it replaces: one `index.stories.tsx` per page, every story in one list under its long name.
@@ -5808,3 +5811,50 @@ flowchart TB
 ✅ **Built 2026-12-30 (#572, card t_7f13c544 — the tester tests it next).** `layouts/TeamSwitcher.tsx`: every type group, on both tabs, on the desktop and the phone, carries a `GrowingPager compact` at the right end of its heading line (`team-pager-<type key>`, with its `-prev` / `-next` / `-page-<n>`), 12 teams a page (`TEAMS_PER_PAGE`, `layouts/teamSwitcherModel.ts`) — on screen on one page too, ‹ [1] › with both arrows off; a step moves that group alone. *Tim saya* pages in the browser (`mineView` → `pageOf`, unit-tested); *Semua tim* reads ONE server page per type (`useTeamSearch` with `pages` and `pageSize` 12 — one TeamList call per step of a pager, each page its own cache entry, the rows shown held while the next page lands). *Tampilkan Lebih Banyak* (`team-more`, `shell.moreTeams`) is gone. ⚠ *My spec* (build defaults): the window opens with every group on page 1, even when the current team sits on a later page (its ✓ shows under *Terakhir dipakai*); a typed search, a chip or a tab change takes every group back to page 1; *Terakhir dipakai* is not paged; ↑ ↓ walk the rows on screen, and a step of a pager puts the light where a search puts it (none at rest, the first row while something is typed); the window keeps the height it reached, as built; a page of *Semua tim* is the server's page of 12 less the person's own teams on it (TeamList cannot leave them out), so it can hold fewer than 12 — the pager follows the server's count, › waits while the next page loads, and a later page holding only their own teams stays drawn with its pager, the way back. Stories: *Layouts/TeamSwitcher* (*A Member On Sellings Second Page*, *A One Page Group*, *Root On All Teams Second Page*, *All Teams Pages Each Type On Its Own*, *My Teams Page Each Group In The Browser*, *A One Page Group Keeps Its Pager*, *A Search Or A Chip Takes Every Group Back To Page 1*, *A Tab Change Takes Every Group Back To Page 1*, *The Arrows Walk The Rows On Screen*), *Layouts/Desktop/AppShell* (*The Workspace Window On A Groups Second Page*), *Layouts/Mobile/AppShell* (*The Workspace Drawer With Many Teams*).
 
 ✅ **Built 2026-12-30 (#573, card t_a80a48bf — the tester tests it next).** `layouts/TeamSwitcher.tsx`: in the desktop window a step of a group's pager (‹ / ›) puts the cursor back in the search, as a chip and a tab already did (`onPage` focuses the input), so ↑ ↓ Enter work on the new page with no click on the search — the gap #572's tester saw (*Seen while testing*, `e2e_report/tester/20261230-1942-572-team-switcher-pages.md`). The phone's drawer leaves the focus where it is, as on opening (a field taking the focus would open the keyboard over the list). No test-id change. Stories: *Layouts/TeamSwitcher* — *A Pager Step Puts The Cursor Back In The Search* and *On The Phone A Pager Step Leaves The Search Alone* (new); *The Arrows Walk The Rows On Screen* no longer clicks the search after the step.
+
+## a-phones-statuses-are-pills-on-many-rows
+
+> Owner, 2027-01-02 — as understood, on the selling order list after the warehouse's restock list: on a phone the statuses
+> break onto more lines, they do not scroll to the right; then the sub tabs in the same look, and the same on the warehouse's
+> custom shipments.
+
+```
+before   Semua Status · Proses Gudang · Dikirim · Sel→        five of nine in sight
+now      (≡ Semua) (🏭 Proses Gudang) (🚚 Dikirim)
+         (✓ Selesai) (⚠ Bermasalah) (▣ Hilang) …              every one in sight
+```
+
+| | |
+| --- | --- |
+| how | `SectionNav compact wrap select`, each status with its icon, the picked one solid |
+| sub tabs | the same pills, a line over them |
+| a desktop | tabs on one row, as before |
+| applied | the restock lists ([the-phones-restock-list-is-compact](restock_decision.md#the-phones-restock-list-is-compact)), the transfers, the selling custom shipments, the order lists, *Kirim Paket* |
+
+## the-all-tab-reads-semua
+
+> Owner, 2027-01-02 — as understood: *Semua Status* becomes *Semua*, and so on the other lists.
+
+The row is the status row, so the word said it twice. On *Pesanan*, *Restok* and *Transfer Stok*; the lists that read
+*Semua* already are unchanged.
+
+## a-status-tabs-figures-copy-as-bare-numbers
+
+> Owner, 2027-01-02 — as understood: on a status tab the statistics' values copy, without formatting; the same on the
+> restock and transfer lists.
+
+```
+┌ Nilai transaksi ─────┐
+│ Rp 1.175.000 ⧉       │  →  1175000        what a sheet reads as a number
+│ barang + ongkir      │
+└──────────────────────┘
+```
+
+| | |
+| --- | --- |
+| what is copied | the figure to the places the screen shows, no *Rp*, no dots, no unit: `1175000`, `45`, `1.4` |
+| where | the cards of a status tab, and the amounts in a window a card opens (the order list's figures, the restock list's *Rincian*) |
+| not on *Semua* | its cards are piles with a short value (*Rp 1,6jt*) — copied, that is not the figure |
+| an unknown figure | a dash, and nothing to copy |
+| the code | `rupiahToCopy` (`lib/money.ts`), `SummaryCard`'s `copy` |
+| pinned by | *Pages/Selling/Orders/List/Statistics*, *Pages/Selling/Inventories/Restock/List/Statistics*, *Pages/Selling/Inventories/Transfers/List/Statistics* |

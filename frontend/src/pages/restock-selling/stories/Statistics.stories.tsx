@@ -25,7 +25,7 @@ type Story = StoryObj<typeof meta>;
 // The count, then "transactions" small after it (a-restock-pile-card-reads-count-then-badges) — no space in the text.
 const pileTransactions = (el: HTMLElement) => Number(/(\d+)\s*transactions?/.exec(el.textContent ?? "")?.[1]);
 
-// SHUT UNTIL OPENED, AND UNREAD UNTIL THEN (the-statistics-are-shut-and-read-when-opened) — opened on Semua Status, the
+// SHUT UNTIL OPENED, AND UNREAD UNTIL THEN (the-statistics-are-shut-and-read-when-opened) — opened on Semua, the
 // total and a card per status, each led by how many transactions, the units and the value compact under it. Real now:
 // no mark on the cards, and the page's strip no longer lists them.
 export const TheStatisticsAreShutThenCountTransactions: Story = {
@@ -96,6 +96,30 @@ export const AStatusTabShowsItsFigures: Story = {
     await userEvent.click(canvas.getByTestId("restock-tab-lost"));
     await waitFor(() => expect(figure("units")).toHaveTextContent("40 pcs"));
     await expect(restockReadScenario.sellingStatCalls).toHaveLength(1);
+  },
+};
+
+// A STATUS'S FIGURES ARE COPIED (a-status-tabs-figures-copy-as-bare-numbers) — each card's figure lands as the bare number a sheet takes;
+// Semua's piles are not pressed at all. Rincian › stands in the value card under its figure, after what it adds up.
+export const AStatussFiguresAreCopied: Story = {
+  name: "Per tab · copied bare",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+    const summary = await openStatistics(canvas);
+    await expect(within(summary).queryByRole("button")).toBeNull();
+
+    await userEvent.click(canvas.getByTestId("restock-tab-accepted"));
+    const measures = await canvas.findByTestId("restock-summary-measures");
+    const copied = (id: string) => within(measures).getByTestId(`restock-summary-measure-${id}-copy`);
+    await expect(copied("units")).toHaveAccessibleName("Copy: 45");
+    await expect(copied("goods")).toHaveAccessibleName("Copy: 1175000");
+    await expect(copied("value")).toHaveAccessibleName("Copy: 1215000");
+
+    const figure = within(measures).getByTestId("restock-summary-measure-value-value").getBoundingClientRect();
+    const note = within(measures).getByTestId("restock-summary-measure-value-note").getBoundingClientRect();
+    const details = within(measures).getByTestId("restock-summary-payments").getBoundingClientRect();
+    await expect(note.top).toBeGreaterThanOrEqual(figure.bottom - 1);
+    await expect(details.bottom).toBeGreaterThan(note.top);
   },
 };
 

@@ -54,3 +54,26 @@ export const ADepletedBatchKeepsItsRow: Story = {
     await expect(canvas.getByTestId("selling-batches-available-7002")).toHaveTextContent("Available");
   },
 };
+
+/**
+ * WHAT IS READY OF WHAT ARRIVED (a-batch-row-reads-ready-of-arrived) — *25 / 40*, the ready in bold and the rest quiet; what those
+ * units are worth, over what the whole arrival was worth under it.
+ */
+export const ReadyOfWhatArrived: Story = {
+  name: "Ready of what arrived",
+  play: async ({ canvasElement }) => {
+    const canvas = await loaded(canvasElement);
+
+    const ready = canvas.getByTestId("selling-batches-ready-7002");
+    const arrived = canvas.getByTestId("selling-batches-arrived-7002");
+    await expect(ready.parentElement).toHaveTextContent("25 / 40");
+    await expect(Number(getComputedStyle(ready).fontWeight)).toBeGreaterThan(Number(getComputedStyle(arrived).fontWeight));
+
+    await expect(canvas.getByTestId("selling-batches-ready-value-7002")).toHaveTextContent("Rp 1.180.000");
+    const whole = canvas.getByTestId("selling-batches-arrived-value-7002");
+    await expect(whole).toHaveTextContent("/ Rp 1.888.000");
+    await expect(whole.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      canvas.getByTestId("selling-batches-ready-value-7002").getBoundingClientRect().bottom - 1,
+    );
+  },
+};

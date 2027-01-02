@@ -83,7 +83,7 @@ const unitsIn = (note: GoodsMissingNote) => note.lines.reduce((sum, l) => sum + 
 
 /**
  * A list row's status line — the status badge ALONE without an open note (the very element it drew before), and the
- * badge beside it while the parcel waits on the team (the *No settlement account* badge's place: one line, nowrap).
+ * badge beside it while the parcel waits on the team (the *No settlement* badge's place: one line, nowrap).
  */
 export function StatusWithGoodsMissing({ shipment, status }: { shipment: NoteHolder; status: ReactNode }) {
   const open = useOpenGoodsMissing(shipment);

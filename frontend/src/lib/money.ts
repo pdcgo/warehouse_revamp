@@ -109,6 +109,12 @@ export function formatRupiahBare(amount: number): string {
   return formatRupiahNumber(amount).replace("Rp ", "");
 }
 
+// rupiahToCopy is an amount as the bare number a sheet or a form takes — "763000", "1200.5" — to the places the screen
+// shows it at.
+export function rupiahToCopy(amount: Rupiah): string {
+  return String(Math.round(rupiahNumber(amount) * DISPLAY_SCALE) / DISPLAY_SCALE);
+}
+
 // The Indonesian short-scale suffixes, largest first so the first match wins.
 const COMPACT_UNITS: Array<{ limit: number; suffix: string }> = [
   { limit: 1e12, suffix: "T" }, // triliun

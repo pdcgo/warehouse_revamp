@@ -1,5 +1,4 @@
 import { useRef, useState } from "react";
-import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -12,7 +11,9 @@ import {
   Flex,
   HStack,
   Portal,
+  Span,
   Stack,
+  Table,
   Text,
   Textarea,
 } from "@chakra-ui/react";
@@ -29,7 +30,7 @@ import { formatRupiah, formatSignedRupiah } from "../../lib/money";
 import { useBatchRevalue } from "./queries";
 
 export const description =
-  "Correct Price — a batch's revaluation by the owning team's Owner or Admin (or Root): the current unit price, the new one, a required reason, and what changes (the units left, unchanged, and their value, by units × the difference); a confirm before it posts, since it is never rolled back; the server's refusal stays in the form. A bottom sheet on a phone.";
+  "Correct Price — a batch's revaluation by the owning team's Owner or Admin (or Root): the current unit price and the units left, the new price, a required reason, and what changes (the price, and the units left's value, by units × the difference); a confirm before it posts, since it is never rolled back; the server's refusal stays in the form. A bottom sheet on a phone.";
 
 /** The reason's limit — the box stops where the server would refuse (a-limited-field-shows-its-count). */
 export const REASON_MAX = 200;
@@ -47,6 +48,8 @@ export interface CorrectPriceBatch {
   productName: string;
   /** The units left — the only units a correction reprices (a-late-cost-is-an-expense-not-a-revaluation). */
   units: bigint;
+  /** What arrived in the batch — the units left are read out of it. */
+  arrived: bigint;
   /** The batch's unit price now. */
   price: number;
   /** The units left's value now — the batch's `stock_valuation`. */
@@ -57,18 +60,23 @@ export interface CorrectPriceBatch {
 // owning team's Owner or Admin. It is for a typo or a markdown only — a cost that arrived late is an expense
 // (a-late-cost-is-an-expense-not-a-revaluation) — and it reprices ONLY the units left: no unit moves, no rack changes
 // (revaluation-and-opname-are-transaction-types), and the units already used or sold keep the price they left at. So the
-// form says, before anything posts, what changes: the units (unchanged) and their value, by units × the difference
+// form says, before anything posts, what changes: the price and the units left's value, by units × the difference
 // (batch.md §Change Price Flow: change_valuation = delta_price_unit × stock_count).
 //
 //   Koreksi Harga                                                ×
-//   Minyak Goreng Sawit 2L
-//   Batch #7001 · Gudang Pusat
-//   Harga satuan sekarang  Rp 45.700
+//   ┌─────────────────────────────────────────────────────────┐
+//   │ Minyak Goreng Sawit 2L                                  │
+//   │ Batch #7001 · Gudang Pusat                              │
+//   ├─────────────────────────────────────────────────────────┤
+//   │ Harga / pcs saat ini                               Siap │
+//   │ Rp 45.700                                       30 / 60 │
+//   └─────────────────────────────────────────────────────────┘
 //   Harga satuan baru *    [Rp 44.500                       ]
-//   Alasan *               [Contoh: …                       ]  0/200
-//   ┌ Yang berubah ───────────────────────────────────────────┐
-//   │ Unit tersisa  30 pcs · tetap                            │
-//   │ Nilai stok    Rp 1.371.000 → Rp 1.335.000   −Rp 36.000  │
+//   Alasan *               [Ingin mengoreksi / …            ]  0/200
+//   ┌ Yang berubah ─────────── Sekarang ───────────── Menjadi ┐
+//   │ Harga                   Rp 45.700             Rp 44.500 │
+//   │ Nilai stok (30)      Rp 1.371.000          Rp 1.335.000 │
+//   │ Selisih                                      −Rp 36.000 │
 //   └─────────────────────────────────────────────────────────┘
 //                                         [Batal] [Simpan Harga]
 //
@@ -127,7 +135,7 @@ export function CorrectPriceDialog({
   const priceOk = typed && priceError === "";
   const canSave = !noUnits && priceOk && !reasonMissing && !revalue.isPending;
 
-  // WHAT CHANGES — the units left, unchanged, and their value: units × the difference.
+  // WHAT CHANGES — the price, and the units left's value: units × the difference.
   const delta = priceOk ? Number(batch.units) * (newPrice - batch.price) : 0;
   const valueAfter = batch.value + delta;
 
@@ -159,18 +167,24 @@ export function CorrectPriceDialog({
     }
   }
 
-  const fact = (label: string, value: ReactNode, testId: string) => (
-    <Flex justify="space-between" align="baseline" gap="card" fontSize="sm">
-      <Text color="fg.muted">{label}</Text>
-      <Box textAlign="end" fontVariantNumeric="tabular-nums" data-testid={testId}>
-        {value}
-      </Box>
-    </Flex>
+  // One figure, now and after — a dash until a price is typed that would be saved.
+  const change = (key: "price" | "value", now: number, after: number) => (
+    <Table.Row data-testid={`correct-price-effect-${key}`}>
+      <Table.Cell color="fg.muted">{t(`correctPrice.effect.${key}`, { n: batch.units.toString() })}</Table.Cell>
+      <Table.Cell textAlign="end" whiteSpace="nowrap">
+        {formatRupiah(now)}
+      </Table.Cell>
+      <Table.Cell textAlign="end" whiteSpace="nowrap" fontWeight={priceOk ? "bold" : undefined} color={priceOk ? undefined : "fg.subtle"}>
+        {priceOk ? formatRupiah(after) : "—"}
+      </Table.Cell>
+    </Table.Row>
   );
 
   const body = (
     <Stack gap="field">
-      {/* WHICH BATCH — the product, then the batch's OWN number and where it is held (a-batch-is-picked-by-its-own-number). */}
+      {/* WHICH BATCH — the product, then the batch's OWN number and where it is held (a-batch-is-picked-by-its-own-number);
+          under a line, where it stands: the price now at the left, the units a correction reprices at the right, out of
+          what arrived. */}
       <IdentityCard
         icon={Layers}
         title={
@@ -182,6 +196,27 @@ export function CorrectPriceDialog({
           <Text fontSize="sm" color="fg.muted" data-testid="correct-price-batch">
             {t("correctPrice.batchLine", { id: batch.id.toString(), warehouse: batch.warehouseName })}
           </Text>
+        }
+        foot={
+          <Flex justify="space-between" gap="card" fontVariantNumeric="tabular-nums">
+            <Stack gap="0.5" align="start">
+              <Text fontSize="xs" color="fg.muted">
+                {t("correctPrice.current")}
+              </Text>
+              <Text fontWeight="bold" data-testid="correct-price-current">
+                {formatRupiah(batch.price)}
+              </Text>
+            </Stack>
+            <Stack gap="0.5" align="end">
+              <Text fontSize="xs" color="fg.muted">
+                {t("correctPrice.ready")}
+              </Text>
+              <Text whiteSpace="nowrap" data-testid="correct-price-ready">
+                <Span fontWeight="bold">{batch.units.toString()}</Span>
+                <Span color="fg.muted">{` / ${batch.arrived}`}</Span>
+              </Text>
+            </Stack>
+          </Flex>
         }
         testId="correct-price-subject"
       />
@@ -195,8 +230,6 @@ export function CorrectPriceDialog({
         </Alert.Root>
       )}
 
-      {fact(t("correctPrice.current"), <Text fontWeight="bold">{formatRupiah(batch.price)}</Text>, "correct-price-current")}
-
       <Field.Root required invalid={priceError !== ""} disabled={noUnits}>
         <Field.Label>{t("correctPrice.newPrice")}</Field.Label>
         <CurrencyInput
@@ -208,18 +241,13 @@ export function CorrectPriceDialog({
           }}
           data-testid="correct-price-new"
         />
-        {priceError ? (
-          <Field.ErrorText data-testid="correct-price-new-error">{priceError}</Field.ErrorText>
-        ) : (
-          // What a correction is for, and what it is not (a-late-cost-is-an-expense-not-a-revaluation).
-          <Field.HelperText>{t("correctPrice.newPriceHelper")}</Field.HelperText>
-        )}
+        {priceError && <Field.ErrorText data-testid="correct-price-new-error">{priceError}</Field.ErrorText>}
       </Field.Root>
 
       <Field.Root required invalid={reasonTouched && reasonMissing} disabled={noUnits}>
         <Field.Label>{t("correctPrice.reason")}</Field.Label>
         <Textarea
-          rows={2}
+          rows={3}
           value={reason}
           maxLength={REASON_MAX}
           placeholder={t("correctPrice.reasonPlaceholder")}
@@ -242,50 +270,43 @@ export function CorrectPriceDialog({
         </HStack>
       </Field.Root>
 
-      {/* WHAT CHANGES — never a blind commit, as the stock dialog's preview (#211). A quiet box, not a card in a card. */}
-      <Stack
-        gap="1.5"
-        borderWidth="1px"
-        borderColor="border"
-        borderRadius="md"
-        bg="bg.muted"
-        p="card"
-        data-testid="correct-price-effect"
-      >
-        <Text fontSize="xs" fontWeight="bold" color="fg.label">
-          {t("correctPrice.effect.title")}
-        </Text>
-        {fact(
-          t("correctPrice.effect.units"),
-          t("correctPrice.effect.unitsValue", { n: batch.units.toString() }),
-          "correct-price-effect-units",
-        )}
-        {fact(
-          t("correctPrice.effect.value"),
-          priceOk ? (
-            <>
-              {formatRupiah(batch.value)} → <b>{formatRupiah(valueAfter)}</b>
-            </>
-          ) : (
-            formatRupiah(batch.value)
-          ),
-          "correct-price-effect-value",
-        )}
-        {fact(
-          t("correctPrice.effect.delta"),
-          priceOk ? (
-            <Text as="span" fontWeight="bold" color={delta < 0 ? "error.fg" : delta > 0 ? "success.fg" : undefined}>
-              {formatSignedRupiah(delta)}
-            </Text>
-          ) : (
-            <Text as="span" color="fg.subtle">
-              —
-            </Text>
-          ),
-          "correct-price-effect-delta",
-        )}
-        <Text fontSize="xs" color="fg.muted" pt="1">
-          {t("correctPrice.effect.sold")}
+      {/* WHAT CHANGES — never a blind commit, as the stock dialog's preview (#211): now beside after, the difference as
+          the table's foot. A quiet box, not a card in a card. */}
+      <Stack gap="1.5">
+        <Box borderWidth="1px" borderRadius="md" overflow="hidden" data-testid="correct-price-effect">
+          <Table.Root size="sm" fontVariantNumeric="tabular-nums">
+            <Table.Header>
+              <Table.Row bg="bg.muted">
+                <Table.ColumnHeader>{t("correctPrice.effect.title")}</Table.ColumnHeader>
+                <Table.ColumnHeader textAlign="end">{t("correctPrice.effect.now")}</Table.ColumnHeader>
+                <Table.ColumnHeader textAlign="end">{t("correctPrice.effect.after")}</Table.ColumnHeader>
+              </Table.Row>
+            </Table.Header>
+            <Table.Body>
+              {change("price", batch.price, newPrice)}
+              {change("value", batch.value, valueAfter)}
+            </Table.Body>
+            <Table.Footer>
+              <Table.Row>
+                <Table.Cell colSpan={2} borderBottomWidth="0" fontWeight="bold">
+                  {t("correctPrice.effect.delta")}
+                </Table.Cell>
+                <Table.Cell
+                  borderBottomWidth="0"
+                  textAlign="end"
+                  whiteSpace="nowrap"
+                  fontWeight="bold"
+                  color={delta < 0 ? "error.fg" : delta > 0 ? "success.fg" : "fg.subtle"}
+                  data-testid="correct-price-effect-delta"
+                >
+                  {priceOk ? formatSignedRupiah(delta) : "—"}
+                </Table.Cell>
+              </Table.Row>
+            </Table.Footer>
+          </Table.Root>
+        </Box>
+        <Text fontSize="xs" color="fg.muted">
+          {t("correctPrice.effect.readyOnly")}
         </Text>
       </Stack>
 

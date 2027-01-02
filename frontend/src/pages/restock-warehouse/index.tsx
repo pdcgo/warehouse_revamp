@@ -161,7 +161,7 @@ const ACTOR_ROLE_CODEC = oneOfCodec<ActorRole>(["created", "accepted"]);
 //   ⓘ Filter team mempengaruhi statistik, kecuali bagian Ongkir COD.
 //   [⌕ Cari restok, resi, order ID, atau SKU      ] [Dari semua tim ⌄] [Tag ⌄] [Dibuat oleh ⌄│Siapa saja] [Dibuat · 7 hari terakhir] [↺ Reset]
 //                                                    ← the search fills the strip, Reset ends it (a-list-search-fills-the-strip-and-reset-ends-it)
-//   Semua Status · Dalam Perjalanan · Tiba · Diterima · Hilang · Dibatalkan
+//   Semua · Dalam Perjalanan · Tiba · Diterima · Hilang · Dibatalkan
 //           Dari          Pengiriman     Order ID     Produk   Status         Tag   Dibuat        Sampai        Aksi
 //   #501    Toko Melati   [JNE]          INV/2026… ⧉  …        [Dalam Perj.]  …     2 Nov 14:47   3 Nov 09:10   [Tandai Tiba] ⋯
 //           [SL-01]       JNE012… ⧉                                                 oleh Ani      oleh Budi    ← two lines, never three

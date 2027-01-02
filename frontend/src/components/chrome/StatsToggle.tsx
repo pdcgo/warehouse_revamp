@@ -4,10 +4,10 @@ import { BarChart3, ChevronDown } from "lucide-react";
 // THE STATISTIK BUTTON — what opens a list's statistics under its status tabs (owner, on the restock list: *"kurasa banyak
 // ruang kosong"*, then *"samakan"* for the order list; a-statistics-button-ends-the-tab-row):
 //
-//   a desktop   Semua Status · Dibuat · Diproses · …                 [📊 Statistik ⌄]   ← the end of the tab row
+//   a desktop   Semua · Dibuat · Diproses · …                 [📊 Statistik ⌄]   ← the end of the tab row
 //   a phone     [⌕ Cari …] [⚙ Filter] [📊]                                            ← an icon beside Filter
 //
-// It had a row of its own under the tabs, holding one small button. On a phone the tab row already scrolls sideways, so
+// It had a row of its own under the tabs, holding one small button. On a phone the statuses take rows of their own, so
 // the button goes to the search row, where the other control that reshapes the list is, and is drawn in the main tone
 // while open — an icon alone has no chevron to say so.
 //

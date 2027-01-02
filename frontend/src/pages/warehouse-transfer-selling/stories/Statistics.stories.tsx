@@ -4,7 +4,7 @@ import { expect, waitFor, within } from "storybook/test";
 import { userEvent } from "../../../lib/userEventStory";
 import { SELLING_META, loaded } from "./kit";
 
-// THE STATISTICS — the selling restock list's: shut under the tabs until Statistik opens them; on Semua Status a card
+// THE STATISTICS — the selling restock list's: shut under the tabs until Statistik opens them; on Semua a card
 // per status, on a status that status's figures. Counted from THE ROWS OF THIS PAGE, under the filter above — there is
 // no statistics read for transfers yet, and the caption and its ⚠ say so (an-interim-read-is-marked).
 
@@ -47,5 +47,8 @@ export const AStatusFigures: Story = {
     await waitFor(() => expect(within(panel).getByTestId("transfer-summary")).toHaveAttribute("data-pile", "shipped"));
     await waitFor(() => expect(within(panel).getByTestId("transfer-summary-measure-transfers")).toHaveTextContent("2"));
     await expect(within(panel).getByTestId("transfer-summary-measure-shipping")).toHaveTextContent("28.000");
+    // Copied as the bare number a sheet takes (a-status-tabs-figures-copy-as-bare-numbers).
+    await expect(within(panel).getByTestId("transfer-summary-measure-transfers-copy")).toHaveAccessibleName("Copy: 2");
+    await expect(within(panel).getByTestId("transfer-summary-measure-shipping-copy")).toHaveAccessibleName("Copy: 28000");
   },
 };

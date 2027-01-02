@@ -111,7 +111,7 @@ export const ALiveOrderOnTheRefWarns: Story = {
     await expect(link).toHaveAttribute("href", "/orders/101");
     await expect(link).toHaveAttribute("target", "_blank");
     const row = within(dialog).getByTestId("duplicate-ref-order-101");
-    await expect(row).toHaveTextContent("Pending");
+    await expect(row).toHaveTextContent("To confirm");
     await expect(row).toHaveTextContent(`created ${formatUnixDate(LIVE_ORDER.createdAtUnix)}`);
     await expect(within(dialog).queryAllByTestId(/^not-implemented-/)).toHaveLength(0);
 
@@ -336,7 +336,7 @@ export const FinalizingADraftWarnsAboutALiveOrder: Story = {
     await userEvent.click(create);
 
     const dialog = await warning();
-    await expect(within(dialog).getByTestId("duplicate-ref-order-102")).toHaveTextContent("Processed");
+    await expect(within(dialog).getByTestId("duplicate-ref-order-102")).toHaveTextContent("Picking");
     await expect(within(dialog).queryByTestId("duplicate-ref-draft-202")).toBeNull();
   },
 };

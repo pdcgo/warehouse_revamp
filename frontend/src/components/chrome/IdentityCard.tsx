@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
-import { Flex, Icon, Stack } from "@chakra-ui/react";
+import { Box, Flex, Icon, Stack } from "@chakra-ui/react";
 import type { LucideIcon } from "lucide-react";
 
 export const description =
-  "WHICH RECORD a dialog is about, in one muted card: a 40px tile (an icon, or a product's picture) at the left, what names the record over a quieter line, its status at the right.";
+  "WHICH RECORD a dialog is about, in one muted card: a 40px tile (an icon, or a product's picture) at the left, what names the record over a quieter line, its status at the right; the record's own figures under a line, where a dialog works from them.";
 
 /** The frame of the identity cards — the record's own card (an order's, a product's) fills it. */
 export function IdentityCard({
@@ -12,6 +12,7 @@ export function IdentityCard({
   title,
   under,
   status,
+  foot,
   testId,
 }: {
   /** The tile's icon — the record's own menu icon. */
@@ -21,10 +22,12 @@ export function IdentityCard({
   title: ReactNode;
   under?: ReactNode;
   status?: ReactNode;
+  /** The record's own figures, under a line across the card. */
+  foot?: ReactNode;
   testId: string;
 }) {
-  return (
-    <Flex align="center" gap="3" bg="bg.muted" borderWidth="1px" borderColor="border" borderRadius="l2" px="4" py="3" data-testid={testId}>
+  const identity = (
+    <Flex align="center" gap="3" px="4" py="3">
       {picture ??
         (icon && (
           <Flex boxSize="10" flexShrink={0} align="center" justify="center" borderRadius="l2" bg="bg.emphasized" color="fg.muted">
@@ -49,5 +52,16 @@ export function IdentityCard({
         </Flex>
       )}
     </Flex>
+  );
+
+  return (
+    <Box bg="bg.muted" borderWidth="1px" borderColor="border" borderRadius="l2" data-testid={testId}>
+      {identity}
+      {foot && (
+        <Box px="4" py="3" borderTopWidth="1px" borderColor="border" data-testid={`${testId}-foot`}>
+          {foot}
+        </Box>
+      )}
+    </Box>
   );
 }

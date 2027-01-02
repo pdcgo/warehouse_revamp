@@ -2,22 +2,23 @@ import { create } from "@bufbuild/protobuf";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, spyOn, waitFor, within } from "storybook/test";
 
-import { asTeam, marker, routedPage } from "../../../.storybook/pageStory";
-import { orders, teams } from "../../../.storybook/fixtures";
-import { orderClient } from "../../api/clients";
-import { formatMarginPct, orderMargin, orderMarginPct } from "../../features/orders/margin";
-import { orderBuyerPaid, orderSale } from "../../features/orders/orderSale";
-import { OrderIncomeBreakdownSchema } from "../../gen/warehouse/selling/v1/order_pb";
-import i18n from "../../i18n/config";
-import { formatRupiah } from "../../lib/money";
-import { OrdersPage } from "./index";
-import { testsAt } from "../../../.storybook/testViewport";
+import { asTeam, marker, routedPage } from "../../../../.storybook/pageStory";
+import { orders, teams } from "../../../../.storybook/fixtures";
+import { TAG_VIEWPORTS } from "../../../../.storybook/restockTagKit";
+import { orderClient } from "../../../api/clients";
+import { formatMarginPct, orderMargin, orderMarginPct } from "../../../features/orders/margin";
+import { orderBuyerPaid, orderSale } from "../../../features/orders/orderSale";
+import { OrderIncomeBreakdownSchema } from "../../../gen/warehouse/selling/v1/order_pb";
+import i18n from "../../../i18n/config";
+import { formatRupiah } from "../../../lib/money";
+import { OrdersPage } from "../index";
+import { testsAt } from "../../../../.storybook/testViewport";
 
 // THE ORDER LIST'S PRICE WHEN AN ORDER CARRIES THE MARKETPLACE'S BREAKDOWN (#498 —
-// harga-jual-is-the-subtotal-when-the-order-has-its-deductions). The Total MP · Margin cell reads the order's Harga jual,
-// `orderSale` — Shopee's *Subtotal Pesanan* for such an order — and the margin under it is measured against it
-// (the-margin-is-mp-minus-total-beli); under the margin, a smaller muted line says what the buyer paid,
-// *Dibayar pembeli* (`orderBuyerPaid`). An order without a breakdown draws exactly today's two lines.
+// harga-jual-is-the-subtotal-when-the-order-has-its-deductions). The Total MP cell reads the order's Harga jual, `orderSale` —
+// Shopee's *Subtotal Pesanan* for such an order — and under it a smaller muted line says what the buyer paid,
+// *Dibayar pembeli* (`orderBuyerPaid`). The margin, in its own column, is measured against the Harga jual
+// (the-margin-is-mp-minus-total-beli, the-margin-has-its-own-column). An order without a breakdown has no buyer's line.
 //
 // One order of each kind on Toko Melati's list, fed through THIS story's own OrderList spy — no shared stub changes:
 //   101 → Order C: the buyer paid 105.000; the breakdown's subtotal 100.000 (Voucher & Subsidi +2.000 · Biaya Platform
@@ -25,8 +26,7 @@ import { testsAt } from "../../../.storybook/testViewport";
 //   102 → Order B: no breakdown, the buyer paid 102.000; total beli 60.000
 // Every other row is the fixture's, untouched — today's cell.
 //
-// ⚠ A phone has no block of its own for an order: the same table scrolls sideways (SellerOrders.tsx), so the phone
-// story scrolls the money column into view for the picture.
+// A phone's card says the same three on lines of its own (a-phone-reads-an-order-as-a-card).
 //
 // Indonesian (`globals.locale`), as the owner reads it: every word is read through `i18n.t`, never a literal.
 
@@ -99,7 +99,7 @@ const Routed = routedPage(
 const meta = {
   title: "Pages/Selling/Orders/List/Buyer Paid",
   component: OrdersPage,
-  parameters: { signedIn: true, dataRouter: true, layout: "fullscreen" },
+  parameters: { signedIn: true, dataRouter: true, layout: "fullscreen", viewport: { options: TAG_VIEWPORTS } },
   beforeEach: () => {
     asTeam(TEAM.id)();
     return feedTheList();
@@ -112,23 +112,26 @@ type Story = StoryObj<typeof meta>;
 
 type Canvas = ReturnType<typeof within>;
 
-/** One row's Total MP · Margin cell: the Harga jual, the margin under it, and the buyer's line only with a breakdown. */
-async function cellReads(canvas: Canvas, k: (typeof KINDS)[number]) {
+/**
+ * ONE ORDER'S MONEY — what it cost, the Harga jual, the margin with its share in a badge, and the buyer's line only with a
+ * breakdown; on a phone each behind its name.
+ */
+async function moneyReads(canvas: Canvas, k: (typeof KINDS)[number], phone: boolean) {
   const row = within(await canvas.findByTestId(`order-row-${k.id}`, {}, { timeout: 5000 }));
   const sale = orderSale(k);
   const buyerPaid = orderBuyerPaid(k);
+  const named = (key: string, amount: number) => norm(`${phone ? `${t(key)} ` : ""}${formatRupiah(amount)}`);
 
   await waitFor(() => expect(row.getByTestId("order-total-mp")).toHaveTextContent(norm(formatRupiah(sale))), {
     timeout: 5000,
   });
-  await expect(row.getByTestId("order-spend")).toHaveTextContent(norm(formatRupiah(TOTAL_BELI)));
+  await expect(row.getByTestId("order-spend")).toHaveTextContent(named("orders.cost", TOTAL_BELI));
 
   // margin = Harga jual − total beli, as a share of the Harga jual — the made-up figures add up through margin.ts.
   const margin = orderMargin(sale, TOTAL_BELI)!;
   await expect(margin).toBe(sale - TOTAL_BELI);
-  await expect(row.getByTestId("order-margin")).toHaveTextContent(
-    norm(`${formatRupiah(margin)} · ${formatMarginPct(orderMarginPct(sale, TOTAL_BELI))}`),
-  );
+  await expect(row.getByTestId("order-margin")).toHaveTextContent(named("orders.margin", margin));
+  await expect(row.getByTestId("order-margin-pct")).toHaveTextContent(formatMarginPct(orderMarginPct(sale, TOTAL_BELI))!);
 
   if (buyerPaid === undefined) {
     await expect(row.queryByTestId("order-buyer-paid")).toBeNull();
@@ -136,33 +139,32 @@ async function cellReads(canvas: Canvas, k: (typeof KINDS)[number]) {
   }
 
   const line = row.getByTestId("order-buyer-paid");
-  // Two rows, each whole: *Dibayar pembeli*, then the amount under it.
-  const [label, amount] = Array.from(line.children) as HTMLElement[];
-  await expect(label).toHaveTextContent(t("orders.buyerPaid"));
-  await expect(amount).toHaveTextContent(norm(formatRupiah(buyerPaid)));
-  await expect(amount!.getBoundingClientRect().top).toBeGreaterThanOrEqual(label!.getBoundingClientRect().bottom);
-  // Never clamped to *Dibayar pembeli Rp…* (one row once cut the amount at 1181, a wrapping row cut it on a phone):
-  // nothing overflows its box.
+  await expect(line).toHaveTextContent(norm(`${t("orders.buyerPaid")}${phone ? " " : ""}${formatRupiah(buyerPaid)}`));
+  // Nothing overflows its box: one row once cut the amount at 1181, a wrapping row cut it on a phone.
   await expect(line.scrollWidth).toBeLessThanOrEqual(line.clientWidth);
   await expect(line.scrollHeight).toBeLessThanOrEqual(line.clientHeight);
-  // UNDER the margin line, in the margin line's own quiet style.
-  const marginLine = row.getByTestId("order-margin");
-  await expect(line.getBoundingClientRect().top).toBeGreaterThanOrEqual(marginLine.getBoundingClientRect().bottom);
-  await expect(getComputedStyle(line).fontSize).toBe(getComputedStyle(marginLine).fontSize);
-  await expect(getComputedStyle(line).color).toBe(getComputedStyle(marginLine).color);
+
+  if (phone) return;
+
+  // In the table it is UNDER the Harga jual, as two whole rows: *Dibayar pembeli*, then the amount.
+  const [label, amount] = Array.from(line.children) as HTMLElement[];
+  await expect(amount!.getBoundingClientRect().top).toBeGreaterThanOrEqual(label!.getBoundingClientRect().bottom);
+  await expect(line.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    row.getByTestId("order-total-mp").getBoundingClientRect().bottom,
+  );
 }
 
-async function everyKindReads(canvasElement: HTMLElement) {
+async function everyKindReads(canvasElement: HTMLElement, phone = false) {
   const canvas = within(canvasElement);
 
-  // Order C: Harga jual 100.000 (not the 105.000 the buyer paid), margin 40.000 · 40%, Dibayar pembeli Rp 105.000.
+  // Order C: Harga jual 100.000 (not the 105.000 the buyer paid), margin 40.000 (40%), Dibayar pembeli Rp 105.000.
   await expect(orderSale(ORDER_C)).toBe(BREAKDOWN.subTotal);
   await expect(BREAKDOWN.subTotal + BREAKDOWN.deductions.reduce((sum, d) => sum + d.amount, 0)).toBe(BREAKDOWN.total);
-  await cellReads(canvas, ORDER_C);
+  await moneyReads(canvas, ORDER_C, phone);
   // Order B: Harga jual 102.000 — what the buyer paid — margin 42.000, no second figure.
-  await cellReads(canvas, ORDER_B);
+  await moneyReads(canvas, ORDER_B, phone);
 
-  // Every other row: today's cell — its own platform_total, and never a buyer's line.
+  // Every other row: its own platform_total, and never a buyer's line.
   for (const o of REST) {
     const row = canvas.queryByTestId(`order-row-${o.id}`);
     if (!row) continue;
@@ -171,8 +173,6 @@ async function everyKindReads(canvasElement: HTMLElement) {
       await expect(within(row).getByTestId("order-total-mp")).toHaveTextContent(norm(formatRupiah(o.platformTotal)));
     }
   }
-
-  return canvas;
 }
 
 /** THE SELLER'S LIST — one order with its breakdown (C), one without (B), the rest as they are. */
@@ -184,20 +184,12 @@ export const OneOrderOfEachKind: Story = {
   },
 };
 
-/** The same list at 390: the table scrolls sideways, so the play ends with it scrolled to its end — the money in view. */
+/** The same list at 390 — the cards. */
 export const OneOrderOfEachKindOnAPhone: Story = {
   name: "Phone · Order C with its breakdown, Order B without",
   globals: PHONE,
   play: async ({ canvasElement }) => {
-    const canvas = await everyKindReads(canvasElement);
-
-    // The table's own sideways scroll area (the page itself never scrolls sideways), scrolled to its end.
-    let area: HTMLElement | null = within(canvas.getByTestId(`order-row-${ORDER_C.id}`)).getByTestId("order-buyer-paid");
-    while (area && getComputedStyle(area).overflowX !== "auto") {
-      area = area.parentElement;
-    }
-    await expect(area).not.toBeNull();
-    area!.scrollLeft = area!.scrollWidth;
+    await everyKindReads(canvasElement, true);
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
   },
 };
