@@ -219,6 +219,8 @@ stateDiagram-v2
 [the-courier-is-paid-by-the-team-or-by-the-warehouse](../../business/custom_shipments/context_decision.md#the-courier-is-paid-by-the-team-or-by-the-warehouse)
 has two ways. The mark says so (`conflict: true`).
 
+🔄 *(2027-01-01, owner A in revamp_dev's Telegram chat)* **The 📝 open above is answered: yes — the server learns *Tanpa ongkir* as a third payer** (charge 0, no account, nothing billed), recorded in [the-courier-is-paid-by-the-team-or-by-the-warehouse](../../business/custom_shipments/context_decision.md#the-courier-is-paid-by-the-team-or-by-the-warehouse). The ⚠ today row goes once it is built: the pill saves what it says, and the `noFreight` / `dropped` / `conflict` marks come off.
+
 ## ubah-ongkir-asks-who-pays
 
 > Owner, 2026-12-23 — as understood: who pays may be changed if it can be — but the account must be weighed: money taken
@@ -245,3 +247,5 @@ has two ways. The mark says so (`conflict: true`).
 | pinned by | *…/Custom Shipments/Detail*: `We pay edits the cost until handover`, `Ubah Ongkir · a changed payer waits` |
 
 The conflict is the one above: the team picks who pays when it creates the parcel.
+
+🔄 *(2027-01-01, owner A in revamp_dev's Telegram chat)* **Ubah Ongkir may change who pays, until the handover, and the money follows.** Asked A (recommended) the payer can change until the handover: leaving *Dibayar tim* returns the cost to the team's account, moving to *Dibayar tim* takes the cost from the account picked, *Dibayar gudang* and *Tanpa ongkir* have nothing to move before the handover (the warehouse types its cost only then); the dialog shows what each account gets back or gives · B the payer is fixed once the parcel is created, Ubah Ongkir edits only the account and the cost — he answered A (his 2026-12-23 words: *who pays may be changed if it can be — but the account must be weighed: money taken from it has to come back to it*). So *Simpan* no longer waits on a changed payer: the `payerChange` mark (`dropped`, `conflict`) comes off once it is built.
